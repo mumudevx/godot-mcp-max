@@ -1,0 +1,116 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { EditorClient } from "./bridge/editor-client.js";
+import { findProject } from "./bridge/discovery.js";
+import { GodotError } from "./bridge/errors.js";
+import { SERVER_NAME, SERVER_VERSION, type ServerConfig } from "./config.js";
+import { waitForEditor } from "./tools/connection.js";
+import { compareVersions, selectTools, toolsetNames, type ToolContext, type ToolDefinition } from "./tools/manifest.js";
+import { getProjectInfo } from "./tools/project.js";
+
+/** Every tool the server knows, in registration order. */
+export const ALL_TOOLS: readonly ToolDefinition[] = [waitForEditor, getProjectInfo];
+
+export interface CreateServerOptions {
+  /** Defaults to ALL_TOOLS. Tests pass their own lists. */
+  tools?: readonly ToolDefinition[];
+  /** Defaults to a client that discovers the project from the config. */
+  editor?: EditorClient;
+  /** Diagnostics sink; defaults to stderr. */
+  log?: (message: string) => void;
+}
+
+export interface CreatedServer {
+  server: McpServer;
+  editor: EditorClient;
+  /** The tools that were registered. */
+  tools: ToolDefinition[];
+}
+
+function logToStderr(message: string): void {
+  process.stderr.write(`[${SERVER_NAME}] ${message}\n`);
+}
+
+/** Text block plus structuredContent carrying the same JSON. */
+export function successResult(result: Record<string, unknown>): CallToolResult {
+  return {
+    content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+    structuredContent: result,
+  };
+}
+
+/** isError result with code, message and hint in the text. */
+export function errorResult(error: unknown): CallToolResult {
+  const godotError =
+    error instanceof GodotError
+      ? error
+      : new GodotError("internal", error instanceof Error ? error.message : String(error));
+  const info = godotError.toJSON();
+  return {
+    isError: true,
+    content: [{ type: "text", text: JSON.stringify({ error: info }, null, 2) }],
+    structuredContent: { error: info },
+  };
+}
+
+async function checkMinGodot(tool: ToolDefinition, ctx: ToolContext): Promise<void> {
+  if (!tool.usesEditor || !tool.minGodot) return;
+  const hello = await ctx.editor.connect();
+  if (compareVersions(hello.godot_version, tool.minGodot) < 0) {
+    throw new GodotError(
+      "unsupported_version",
+      `${tool.name} needs Godot ${tool.minGodot} or newer; the editor is ${hello.godot_version}.`,
+      `Open the project in Godot ${tool.minGodot} or newer.`,
+    );
+  }
+}
+
+/** Builds the MCP server and registers the selected tools. */
+export function createServer(config: ServerConfig, options: CreateServerOptions = {}): CreatedServer {
+  const log = options.log ?? logToStderr;
+  const allTools = options.tools ?? ALL_TOOLS;
+  const tools = selectTools(allTools, { includeWip: config.includeWip, toolsets: config.toolsets });
+
+  if (config.toolsets) {
+    const known = new Set(toolsetNames(allTools));
+    for (const name of config.toolsets) {
+      if (!known.has(name)) log(`unknown toolset "${name}" ignored; known toolsets: ${[...known].join(", ")}`);
+    }
+  }
+
+  const editor =
+    options.editor ??
+    new EditorClient({
+      locateProject: () => findProject({ projectArg: config.projectArg, env: config.env, cwd: config.cwd }),
+      requestTimeoutMs: config.requestTimeoutMs,
+      log,
+    });
+  const ctx: ToolContext = { editor, config };
+
+  const server = new McpServer(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { capabilities: { tools: {} } },
+  );
+
+  for (const tool of tools) {
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: tool.input,
+      },
+      async (args: unknown): Promise<CallToolResult> => {
+        try {
+          await checkMinGodot(tool, ctx);
+          const result = await tool.handler(args as never, ctx);
+          return successResult(result);
+        } catch (error) {
+          return errorResult(error);
+        }
+      },
+    );
+  }
+
+  return { server, editor, tools };
+}

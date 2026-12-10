@@ -1,0 +1,235 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { endpointPath, type Endpoint } from "../../src/bridge/discovery.js";
+import { ADDON_DIR, FIXTURE_PROJECT, TEMP_PREFIX } from "./paths.js";
+import { isAlive, recordExit, recordStart } from "./pid-registry.js";
+
+export const GODOT_BIN = process.env.GODOT_BIN || "godot";
+
+const IMPORT_TIMEOUT_MS = 120_000;
+const ENDPOINT_TIMEOUT_MS = 60_000;
+const KILL_ESCALATION_MS = 5_000;
+
+/** Pids started by this worker that have not been seen to exit. */
+const liveInThisWorker = new Set<number>();
+
+export interface CreateProjectOptions {
+  /** Edit the copied project before it is imported. */
+  mutate?: (projectDir: string) => void;
+}
+
+/**
+ * Copies the fixture project to a new temp folder, copies the addon into it,
+ * and runs one headless import. Returns the real (symlink-free) path.
+ */
+export async function createTestProject(options: CreateProjectOptions = {}): Promise<string> {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX)));
+  fs.cpSync(FIXTURE_PROJECT, dir, { recursive: true });
+  fs.cpSync(ADDON_DIR, path.join(dir, "addons", "godot_mcp_max"), { recursive: true });
+  options.mutate?.(dir);
+  const result = await runGodot(["--headless", "--path", dir, "--import"], { timeoutMs: IMPORT_TIMEOUT_MS, projectDir: dir });
+  if (result.code !== 0) {
+    throw new Error(`godot --import failed with code ${result.code}:\n${result.output}`);
+  }
+  return dir;
+}
+
+export function removeTestProject(dir: string): void {
+  if (!path.basename(dir).startsWith(TEMP_PREFIX)) {
+    throw new Error(`Refusing to remove ${dir}: not a test project folder.`);
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+export interface RunResult {
+  code: number | null;
+  output: string;
+}
+
+/** Runs Godot to completion (import, --script runs). Ends it by pid on timeout. */
+export async function runGodot(
+  args: string[],
+  options: { timeoutMs?: number; projectDir: string; env?: NodeJS.ProcessEnv },
+): Promise<RunResult> {
+  const child = spawn(GODOT_BIN, args, {
+    env: { ...process.env, ...options.env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const pid = track(child, options.projectDir);
+  let output = "";
+  child.stdout?.on("data", (d: Buffer) => (output += d.toString()));
+  child.stderr?.on("data", (d: Buffer) => (output += d.toString()));
+  const exited = new Promise<number | null>((resolve) => child.once("exit", (code) => resolve(code)));
+  const timeoutMs = options.timeoutMs ?? IMPORT_TIMEOUT_MS;
+  const winner = await Promise.race([exited, sleep(timeoutMs).then(() => "timeout" as const)]);
+  if (winner === "timeout") {
+    await endByPid(pid, exited);
+    throw new Error(`godot ${args.join(" ")} did not finish within ${timeoutMs} ms:\n${output}`);
+  }
+  return { code: winner, output };
+}
+
+function track(child: ChildProcess, projectDir: string): number {
+  const pid = child.pid;
+  if (pid === undefined) throw new Error(`Could not start ${GODOT_BIN}. Set GODOT_BIN to the Godot executable.`);
+  recordStart(pid, projectDir);
+  liveInThisWorker.add(pid);
+  child.once("exit", () => {
+    liveInThisWorker.delete(pid);
+    recordExit(pid);
+  });
+  return pid;
+}
+
+/** SIGTERM by pid, then SIGKILL after KILL_ESCALATION_MS. Never by name. */
+async function endByPid(pid: number, exited: Promise<unknown>): Promise<void> {
+  if (!liveInThisWorker.has(pid)) return;
+  try {
+    process.kill(pid, "SIGTERM");
+  } catch {
+    // Already gone.
+  }
+  const done = await Promise.race([exited.then(() => true), sleep(KILL_ESCALATION_MS).then(() => false)]);
+  if (!done) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // Already gone.
+    }
+    await exited;
+  }
+}
+
+export interface StartEditorOptions {
+  /** Reuse an existing test project; by default a fresh one is created. */
+  projectDir?: string;
+  /** Remove projectDir on stop() even though the caller created it. */
+  removeProjectOnStop?: boolean;
+  /** Default true. Windowed editors are for later milestones. */
+  headless?: boolean;
+  /** Set GODOT_MCP_MAX_TEST=1 (default true). */
+  testMode?: boolean;
+  env?: NodeJS.ProcessEnv;
+  /** Wait for the endpoint file (default true). */
+  waitForEndpoint?: boolean;
+  timeoutMs?: number;
+}
+
+export class GodotEditor {
+  private outputText = "";
+  readonly exited: Promise<number | null>;
+  endpoint: Endpoint | null = null;
+
+  constructor(
+    readonly child: ChildProcess,
+    readonly pid: number,
+    readonly projectDir: string,
+    /** True when the helper created the project and should delete it. */
+    readonly ownsProject: boolean,
+  ) {
+    child.stdout?.on("data", (d: Buffer) => (this.outputText += d.toString()));
+    child.stderr?.on("data", (d: Buffer) => (this.outputText += d.toString()));
+    this.exited = new Promise((resolve) => {
+      if (child.exitCode !== null) resolve(child.exitCode);
+      else child.once("exit", (code) => resolve(code));
+    });
+  }
+
+  /** Everything the editor printed so far. */
+  get output(): string {
+    return this.outputText;
+  }
+
+  get running(): boolean {
+    return liveInThisWorker.has(this.pid);
+  }
+
+  /** Waits until the endpoint file names this editor's pid. */
+  async waitForEndpoint(timeoutMs: number = ENDPOINT_TIMEOUT_MS): Promise<Endpoint> {
+    const file = endpointPath(this.projectDir);
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (!this.running) {
+        throw new Error(`The editor (pid ${this.pid}) exited before writing ${file}. Output:\n${this.output}`);
+      }
+      try {
+        const endpoint = JSON.parse(fs.readFileSync(file, "utf8")) as Endpoint;
+        if (endpoint.pid === this.pid) {
+          this.endpoint = endpoint;
+          return endpoint;
+        }
+      } catch {
+        // Not there yet, or half written by an older run.
+      }
+      await sleep(100);
+    }
+    throw new Error(`Timed out after ${timeoutMs} ms waiting for ${file} from pid ${this.pid}. Output:\n${this.output}`);
+  }
+
+  /** Waits until the editor's output contains the text. */
+  async waitForOutput(text: string | RegExp, timeoutMs = 30_000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    const matches = (): boolean => (typeof text === "string" ? this.output.includes(text) : text.test(this.output));
+    while (Date.now() < deadline) {
+      if (matches()) return;
+      if (!this.running) break;
+      await sleep(100);
+    }
+    if (!matches()) throw new Error(`Editor output never contained ${String(text)}. Output:\n${this.output}`);
+  }
+
+  /** Ends the process abruptly (SIGKILL), like a crash. Keeps the project. */
+  async crash(): Promise<void> {
+    if (this.running) {
+      try {
+        process.kill(this.pid, "SIGKILL");
+      } catch {
+        // Already gone.
+      }
+    }
+    await this.exited;
+  }
+
+  /**
+   * Ends the editor by pid (SIGTERM, SIGKILL after 5 s), waits for it to exit,
+   * and removes the project if the helper created it.
+   */
+  async stop(options: { keepProject?: boolean } = {}): Promise<void> {
+    await endByPid(this.pid, this.exited);
+    await this.exited;
+    if (this.ownsProject && !options.keepProject) removeTestProject(this.projectDir);
+  }
+}
+
+/** Starts `godot --headless --editor --path <project>` and waits for its endpoint file. */
+export async function startEditor(options: StartEditorOptions = {}): Promise<GodotEditor> {
+  const ownsProject = options.projectDir === undefined || options.removeProjectOnStop === true;
+  const projectDir = options.projectDir ?? (await createTestProject());
+  const args = [...(options.headless === false ? [] : ["--headless"]), "--editor", "--path", projectDir];
+  const env: NodeJS.ProcessEnv = { ...process.env, ...options.env };
+  if (options.testMode !== false) env.GODOT_MCP_MAX_TEST = "1";
+  else delete env.GODOT_MCP_MAX_TEST;
+  const child = spawn(GODOT_BIN, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  const pid = track(child, projectDir);
+  const editor = new GodotEditor(child, pid, projectDir, ownsProject);
+  if (options.waitForEndpoint !== false) {
+    try {
+      await editor.waitForEndpoint(options.timeoutMs);
+    } catch (err) {
+      await editor.stop();
+      throw err;
+    }
+  }
+  return editor;
+}
+
+/** Throws if any Godot process started by this worker is still running. */
+export function assertNoEditorsLeft(): void {
+  const alive = [...liveInThisWorker].filter(isAlive);
+  if (alive.length > 0) {
+    throw new Error(`Godot processes still running after the test file: ${alive.join(", ")}`);
+  }
+}

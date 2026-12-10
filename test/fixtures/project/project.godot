@@ -1,0 +1,32 @@
+; Engine configuration file.
+; Fixture project for the godot-mcp-max test suites.
+
+config_version=5
+
+[application]
+
+config/name="MCP Max Fixture"
+config/description="Fixture project for godot-mcp-max tests."
+config/version="1.2.3"
+run/main_scene="uid://b8mcpmaxmain1"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[autoload]
+
+Game="*res://game.gd"
+Settings="res://settings.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_mcp_max/plugin.cfg")
+
+[rendering]
+
+renderer/rendering_method="forward_plus"

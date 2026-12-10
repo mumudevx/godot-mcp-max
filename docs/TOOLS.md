@@ -4,7 +4,7 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 
 | # | Tool | Category | Milestone | Status | Note |
 |---|---|---|---|---|---|
-| 1 | `get_project_info` | Project | M0 | planned |  |
+| 1 | `get_project_info` | Project | M0 | stable | [wiki](wiki/Project.md) |
 | 2 | `get_filesystem_tree` | Project | M1 | planned |  |
 | 3 | `search_files` | Project | M1 | planned |  |
 | 4 | `search_in_files` | Project | M1 | planned |  |
@@ -200,7 +200,7 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 194 | `list_android_devices` | Android | M8 | deferred | needs adb |
 | 195 | `get_android_preset_info` | Android | M8 | deferred | needs adb |
 | 196 | `deploy_to_android` | Android | M8 | deferred | needs adb |
-| 197 | `wait_for_editor` | Connection | M0 | planned |  |
+| 197 | `wait_for_editor` | Connection | M0 | stable | [wiki](wiki/Connection.md) |
 
 ## Count by milestone
 

@@ -125,9 +125,8 @@ TileMap (6), Theme and UI (8, `add_virtual_joystick` needs Godot 4.7+), Batch an
 
 ## Working method
 
-- Analysis, specs, review and verification: Fable 5.2.
-- Implementation: one Opus 5.5 agent at a time, one tool or one small group of closely related tools per task. No parallel fan-out.
-- A tool is reported to the owner only after its tests have been re-run and its output checked by the reviewer, not on the implementer's word.
+- One tool, or one small group of closely related tools, at a time. No parallel work streams.
+- Implementation and verification are done by different people or passes. A tool is released only after its tests have been re-run and its output checked by the reviewer, not on the implementer's word.
 
 ## Tracking
 

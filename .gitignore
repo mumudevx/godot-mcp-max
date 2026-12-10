@@ -1,0 +1,16 @@
+# Node
+node_modules/
+server/dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# Godot
+.godot/
+*.uid.tmp
+test/fixtures/project/addons/
+
+# OS and editors
+.DS_Store
+*.swp
+.idea/
+.vscode/
