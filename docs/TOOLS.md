@@ -1,0 +1,218 @@
+# Tool tracker
+
+Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`, `wip`, `stable`, `deferred`.
+
+| # | Tool | Category | Milestone | Status | Note |
+|---|---|---|---|---|---|
+| 1 | `get_project_info` | Project | M0 | planned |  |
+| 2 | `get_filesystem_tree` | Project | M1 | planned |  |
+| 3 | `search_files` | Project | M1 | planned |  |
+| 4 | `search_in_files` | Project | M1 | planned |  |
+| 5 | `get_project_settings` | Project | M1 | planned |  |
+| 6 | `set_project_setting` | Project | M1 | planned |  |
+| 7 | `uid_to_project_path` | Project | M1 | planned |  |
+| 8 | `project_path_to_uid` | Project | M1 | planned |  |
+| 9 | `add_autoload` | Project | M1 | planned |  |
+| 10 | `remove_autoload` | Project | M1 | planned |  |
+| 11 | `get_scene_tree` | Scene | M1 | planned |  |
+| 12 | `get_scene_file_content` | Scene | M1 | planned |  |
+| 13 | `create_scene` | Scene | M1 | planned |  |
+| 14 | `open_scene` | Scene | M1 | planned |  |
+| 15 | `delete_scene` | Scene | M1 | planned |  |
+| 16 | `add_scene_instance` | Scene | M1 | planned |  |
+| 17 | `play_scene` | Scene | M1 | planned |  |
+| 18 | `stop_scene` | Scene | M1 | planned |  |
+| 19 | `save_scene` | Scene | M1 | planned |  |
+| 20 | `get_scene_exports` | Scene | M1 | planned |  |
+| 21 | `add_node` | Node | M1 | planned |  |
+| 22 | `delete_node` | Node | M1 | planned |  |
+| 23 | `duplicate_node` | Node | M1 | planned |  |
+| 24 | `move_node` | Node | M1 | planned |  |
+| 25 | `update_property` | Node | M1 | planned |  |
+| 26 | `get_node_properties` | Node | M1 | planned |  |
+| 27 | `add_resource` | Node | M1 | planned |  |
+| 28 | `set_anchor_preset` | Node | M1 | planned |  |
+| 29 | `rename_node` | Node | M1 | planned |  |
+| 30 | `connect_signal` | Node | M1 | planned |  |
+| 31 | `disconnect_signal` | Node | M1 | planned |  |
+| 32 | `get_node_groups` | Node | M1 | planned |  |
+| 33 | `set_node_groups` | Node | M1 | planned |  |
+| 34 | `find_nodes_in_group` | Node | M1 | planned |  |
+| 35 | `get_editor_selection` | Node | M1 | planned |  |
+| 36 | `select_nodes` | Node | M1 | planned |  |
+| 37 | `clear_editor_selection` | Node | M1 | planned |  |
+| 38 | `list_scripts` | Script | M2 | planned |  |
+| 39 | `read_script` | Script | M2 | planned |  |
+| 40 | `create_script` | Script | M2 | planned |  |
+| 41 | `edit_script` | Script | M2 | planned |  |
+| 42 | `attach_script` | Script | M2 | planned |  |
+| 43 | `validate_script` | Script | M2 | planned |  |
+| 44 | `lint_gdscript` | Script | M2 | planned |  |
+| 45 | `get_class_reference` | Script | M2 | planned |  |
+| 46 | `build_csharp` | Script | M8 | deferred | needs Godot .NET |
+| 47 | `close_script` | Script | M2 | planned |  |
+| 48 | `reload_open_scripts` | Script | M2 | planned |  |
+| 49 | `get_open_scripts` | Script | M2 | planned |  |
+| 50 | `get_editor_errors` | Editor | M2 | planned |  |
+| 51 | `get_output_log` | Editor | M2 | planned |  |
+| 52 | `get_editor_screenshot` | Editor | M2 | planned |  |
+| 53 | `get_game_screenshot` | Editor | M3 | planned |  |
+| 54 | `execute_editor_script` | Editor | M2 | planned |  |
+| 55 | `clear_output` | Editor | M2 | planned |  |
+| 56 | `get_signals` | Editor | M2 | planned |  |
+| 57 | `reload_plugin` | Editor | M2 | planned |  |
+| 58 | `reload_project` | Editor | M2 | planned |  |
+| 59 | `compare_screenshots` | Editor | M2 | planned |  |
+| 60 | `set_auto_dismiss` | Editor | M2 | planned |  |
+| 61 | `get_editor_camera` | Editor | M2 | planned |  |
+| 62 | `set_editor_camera` | Editor | M2 | planned |  |
+| 63 | `get_unsaved_state` | Editor | M2 | planned |  |
+| 64 | `save_all` | Editor | M2 | planned |  |
+| 65 | `show_editor_dock` | Editor | M2 | planned |  |
+| 66 | `simulate_key` | Input | M5 | planned |  |
+| 67 | `simulate_mouse_click` | Input | M5 | planned |  |
+| 68 | `simulate_mouse_move` | Input | M5 | planned |  |
+| 69 | `simulate_action` | Input | M5 | planned |  |
+| 70 | `simulate_sequence` | Input | M5 | planned |  |
+| 71 | `get_input_actions` | Input Map | M5 | planned |  |
+| 72 | `set_input_action` | Input Map | M5 | planned |  |
+| 73 | `get_game_scene_tree` | Runtime | M3 | planned |  |
+| 74 | `get_game_node_properties` | Runtime | M3 | planned |  |
+| 75 | `set_game_node_property` | Runtime | M3 | planned |  |
+| 76 | `execute_game_script` | Runtime | M3 | planned |  |
+| 77 | `capture_frames` | Runtime | M3 | planned |  |
+| 78 | `record_frames` | Runtime | M3 | planned |  |
+| 79 | `monitor_properties` | Runtime | M5 | planned |  |
+| 80 | `watch_signals` | Runtime | M5 | planned |  |
+| 81 | `start_recording` | Runtime | M5 | planned |  |
+| 82 | `stop_recording` | Runtime | M5 | planned |  |
+| 83 | `replay_recording` | Runtime | M5 | planned |  |
+| 84 | `find_nodes_by_script` | Runtime | M3 | planned |  |
+| 85 | `get_autoload` | Runtime | M3 | planned |  |
+| 86 | `find_ui_elements` | Runtime | M5 | planned |  |
+| 87 | `click_button_by_text` | Runtime | M5 | planned |  |
+| 88 | `wait_for_node` | Runtime | M3 | planned |  |
+| 89 | `find_nearby_nodes` | Runtime | M5 | planned |  |
+| 90 | `navigate_to` | Runtime | M5 | planned |  |
+| 91 | `move_to` | Runtime | M5 | planned |  |
+| 92 | `batch_get_properties` | Runtime | M3 | planned |  |
+| 93 | `list_animations` | Animation | M6 | planned |  |
+| 94 | `create_animation` | Animation | M6 | planned |  |
+| 95 | `add_animation_track` | Animation | M6 | planned |  |
+| 96 | `set_animation_keyframe` | Animation | M6 | planned |  |
+| 97 | `get_animation_info` | Animation | M6 | planned |  |
+| 98 | `remove_animation` | Animation | M6 | planned |  |
+| 99 | `tilemap_set_cell` | TileMap | M7 | planned |  |
+| 100 | `tilemap_fill_rect` | TileMap | M7 | planned |  |
+| 101 | `tilemap_get_cell` | TileMap | M7 | planned |  |
+| 102 | `tilemap_clear` | TileMap | M7 | planned |  |
+| 103 | `tilemap_get_info` | TileMap | M7 | planned |  |
+| 104 | `tilemap_get_used_cells` | TileMap | M7 | planned |  |
+| 105 | `create_theme` | Theme & UI | M7 | planned |  |
+| 106 | `set_theme_color` | Theme & UI | M7 | planned |  |
+| 107 | `set_theme_constant` | Theme & UI | M7 | planned |  |
+| 108 | `set_theme_font_size` | Theme & UI | M7 | planned |  |
+| 109 | `set_theme_stylebox` | Theme & UI | M7 | planned |  |
+| 110 | `setup_control` | Theme & UI | M7 | planned |  |
+| 111 | `add_virtual_joystick` | Theme & UI | M7 | planned |  |
+| 112 | `set_theme_sound` | Theme & UI | M8 | deferred | needs Godot 4.8 |
+| 113 | `get_theme_info` | Theme & UI | M7 | planned |  |
+| 114 | `get_performance_monitors` | Profiling | M3 | planned |  |
+| 115 | `get_editor_performance` | Profiling | M3 | planned |  |
+| 116 | `find_nodes_by_type` | Batch & Refactoring | M7 | planned |  |
+| 117 | `find_signal_connections` | Batch & Refactoring | M7 | planned |  |
+| 118 | `batch_set_property` | Batch & Refactoring | M7 | planned |  |
+| 119 | `batch_add_nodes` | Batch & Refactoring | M7 | planned |  |
+| 120 | `find_node_references` | Batch & Refactoring | M7 | planned |  |
+| 121 | `get_scene_dependencies` | Batch & Refactoring | M7 | planned |  |
+| 122 | `cross_scene_set_property` | Batch & Refactoring | M7 | planned |  |
+| 123 | `create_shader` | Shader | M4 | planned |  |
+| 124 | `read_shader` | Shader | M4 | planned |  |
+| 125 | `edit_shader` | Shader | M4 | planned |  |
+| 126 | `assign_shader_material` | Shader | M4 | planned |  |
+| 127 | `set_shader_param` | Shader | M4 | planned |  |
+| 128 | `get_shader_params` | Shader | M4 | planned |  |
+| 129 | `list_export_presets` | Export | M8 | planned |  |
+| 130 | `export_project` | Export | M8 | planned |  |
+| 131 | `export_patch_pck` | Export | M8 | planned |  |
+| 132 | `get_export_info` | Export | M8 | planned |  |
+| 133 | `read_resource` | Resource | M4 | planned |  |
+| 134 | `edit_resource` | Resource | M4 | planned |  |
+| 135 | `create_resource` | Resource | M4 | planned |  |
+| 136 | `get_resource_preview` | Resource | M4 | planned |  |
+| 137 | `wait_for_import` | Resource | M4 | planned |  |
+| 138 | `setup_collision` | Physics | M6 | planned |  |
+| 139 | `set_physics_layers` | Physics | M6 | planned |  |
+| 140 | `get_physics_layers` | Physics | M6 | planned |  |
+| 141 | `add_raycast` | Physics | M6 | planned |  |
+| 142 | `setup_physics_body` | Physics | M6 | planned |  |
+| 143 | `get_collision_info` | Physics | M6 | planned |  |
+| 144 | `add_mesh_instance` | 3D Scene | M4 | planned |  |
+| 145 | `setup_lighting` | 3D Scene | M4 | planned |  |
+| 146 | `set_material_3d` | 3D Scene | M4 | planned |  |
+| 147 | `setup_environment` | 3D Scene | M4 | planned |  |
+| 148 | `setup_camera_3d` | 3D Scene | M4 | planned |  |
+| 149 | `add_gridmap` | 3D Scene | M4 | planned |  |
+| 150 | `get_gridmap_info` | 3D Scene | M4 | planned |  |
+| 151 | `add_trail_3d` | 3D Scene | M8 | deferred | needs Godot 4.8 |
+| 152 | `focus_node` | 3D Scene | M4 | planned |  |
+| 153 | `create_particles` | Particle | M4 | planned |  |
+| 154 | `set_particle_material` | Particle | M4 | planned |  |
+| 155 | `set_particle_color_gradient` | Particle | M4 | planned |  |
+| 156 | `apply_particle_preset` | Particle | M4 | planned |  |
+| 157 | `get_particle_info` | Particle | M4 | planned |  |
+| 158 | `setup_navigation_region` | Navigation | M6 | planned |  |
+| 159 | `bake_navigation_mesh` | Navigation | M6 | planned |  |
+| 160 | `setup_navigation_agent` | Navigation | M6 | planned |  |
+| 161 | `set_navigation_layers` | Navigation | M6 | planned |  |
+| 162 | `get_navigation_info` | Navigation | M6 | planned |  |
+| 163 | `get_audio_bus_layout` | Audio | M6 | planned |  |
+| 164 | `add_audio_bus` | Audio | M6 | planned |  |
+| 165 | `set_audio_bus` | Audio | M6 | planned |  |
+| 166 | `add_audio_bus_effect` | Audio | M6 | planned |  |
+| 167 | `add_audio_player` | Audio | M6 | planned |  |
+| 168 | `get_audio_info` | Audio | M6 | planned |  |
+| 169 | `create_animation_tree` | AnimationTree | M6 | planned |  |
+| 170 | `get_animation_tree_structure` | AnimationTree | M6 | planned |  |
+| 171 | `add_state_machine_state` | AnimationTree | M6 | planned |  |
+| 172 | `remove_state_machine_state` | AnimationTree | M6 | planned |  |
+| 173 | `add_state_machine_transition` | AnimationTree | M6 | planned |  |
+| 174 | `remove_state_machine_transition` | AnimationTree | M6 | planned |  |
+| 175 | `set_blend_tree_node` | AnimationTree | M6 | planned |  |
+| 176 | `set_tree_parameter` | AnimationTree | M6 | planned |  |
+| 177 | `setup_ik_modifier` | AnimationTree | M6 | planned |  |
+| 178 | `find_unused_resources` | Analysis & Search | M7 | planned |  |
+| 179 | `analyze_signal_flow` | Analysis & Search | M7 | planned |  |
+| 180 | `analyze_scene_complexity` | Analysis & Search | M7 | planned |  |
+| 181 | `find_script_references` | Analysis & Search | M7 | planned |  |
+| 182 | `detect_circular_dependencies` | Analysis & Search | M7 | planned |  |
+| 183 | `get_project_statistics` | Analysis & Search | M7 | planned |  |
+| 184 | `run_test_scenario` | Testing & QA | M5 | planned |  |
+| 185 | `assert_node_state` | Testing & QA | M5 | planned |  |
+| 186 | `assert_screen_text` | Testing & QA | M5 | planned |  |
+| 187 | `run_stress_test` | Testing & QA | M5 | planned |  |
+| 188 | `set_game_speed` | Testing & QA | M5 | planned |  |
+| 189 | `get_test_report` | Testing & QA | M5 | planned |  |
+| 190 | `run_headless_scene` | Headless | M8 | planned |  |
+| 191 | `run_headless_script` | Headless | M8 | planned |  |
+| 192 | `get_godot_executable` | Headless | M8 | planned |  |
+| 193 | `run_gut_tests` | Headless | M8 | planned |  |
+| 194 | `list_android_devices` | Android | M8 | deferred | needs adb |
+| 195 | `get_android_preset_info` | Android | M8 | deferred | needs adb |
+| 196 | `deploy_to_android` | Android | M8 | deferred | needs adb |
+| 197 | `wait_for_editor` | Connection | M0 | planned |  |
+
+## Count by milestone
+
+| Milestone | Tools |
+|---|---|
+| M0 | 2 |
+| M1 | 36 |
+| M2 | 26 |
+| M3 | 13 |
+| M4 | 24 |
+| M5 | 23 |
+| M6 | 32 |
+| M7 | 27 |
+| M8 | 14 |
+| Total | 197 |
