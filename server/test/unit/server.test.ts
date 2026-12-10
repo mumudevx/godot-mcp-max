@@ -50,10 +50,19 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the two M0 tools with input schemas", async () => {
+  it("lists the eight stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(["wait_for_editor", "get_project_info"]);
+    expect(tools.map((t) => t.name)).toEqual([
+      "wait_for_editor",
+      "get_project_info",
+      "get_filesystem_tree",
+      "search_files",
+      "search_in_files",
+      "get_project_settings",
+      "uid_to_project_path",
+      "project_path_to_uid",
+    ]);
     const wait = tools.find((t) => t.name === "wait_for_editor");
     expect(wait?.inputSchema.properties).toHaveProperty("timeout_seconds");
     expect(wait?.title).toBe("Wait for the Godot editor");
@@ -83,6 +92,77 @@ describe("MCP server over the fake editor", () => {
     expect(tooBig.isError).toBe(true);
     expect(fake.helloCount).toBe(0);
     expect(fake.requests).toHaveLength(0);
+  });
+
+  it("rejects schema violations of the project read tools before they reach the editor", async () => {
+    const { client, fake } = await connect();
+    const bad: Array<[string, Record<string, unknown>]> = [
+      ["get_filesystem_tree", { max_depth: 0 }],
+      ["get_filesystem_tree", { max_depth: 21 }],
+      ["get_filesystem_tree", { max_depth: 2.5 }],
+      ["get_filesystem_tree", { max_depth: "3" }],
+      ["get_filesystem_tree", { max_entries: 0 }],
+      ["get_filesystem_tree", { max_entries: 10001 }],
+      ["get_filesystem_tree", { include: "*.gd" }],
+      ["get_filesystem_tree", { include_hidden: "yes" }],
+      ["get_filesystem_tree", { path: 5 }],
+      ["search_files", {}],
+      ["search_files", { query: "" }],
+      ["search_files", { query: "a", match: "regex" }],
+      ["search_files", { query: "a", limit: 0 }],
+      ["search_files", { query: "a", limit: 1001 }],
+      ["search_files", { query: "a", types: "Texture2D" }],
+      ["search_in_files", {}],
+      ["search_in_files", { query: "a", context_lines: 6 }],
+      ["search_in_files", { query: "a", context_lines: -1 }],
+      ["search_in_files", { query: "a", limit: 0 }],
+      ["search_in_files", { query: "a", limit: 2001 }],
+      ["search_in_files", { query: "a", regex: "true" }],
+      ["get_project_settings", { limit: 0 }],
+      ["get_project_settings", { limit: 2001 }],
+      ["get_project_settings", { keys: "application/config/name" }],
+      ["get_project_settings", { changed_only: 1 }],
+      ["uid_to_project_path", {}],
+      ["uid_to_project_path", { uid: 5 }],
+      ["project_path_to_uid", {}],
+      ["project_path_to_uid", { path: "" }],
+    ];
+    for (const [name, args] of bad) {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name} ${JSON.stringify(args)}`).toBe(true);
+    }
+    expect(fake.helloCount).toBe(0);
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("forwards valid project read calls with the schema defaults filled in", async () => {
+    const { client, fake } = await connect();
+    for (const method of ["get_filesystem_tree", "search_files", "search_in_files", "get_project_settings", "uid_to_project_path", "project_path_to_uid"]) {
+      fake.on(method, (params) => ({ result: { echoed: params } }));
+    }
+    const call = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, JSON.stringify(result)).toBeFalsy();
+      return (result.structuredContent as { echoed: unknown }).echoed;
+    };
+    expect(await call("get_filesystem_tree", {})).toEqual({
+      path: "res://", max_depth: 3, include_hidden: false, include_import_files: false, max_entries: 2000,
+    });
+    expect(await call("get_filesystem_tree", { max_depth: 20, max_entries: 10000, include: ["*.gd"] })).toMatchObject({
+      max_depth: 20, max_entries: 10000, include: ["*.gd"],
+    });
+    expect(await call("search_files", { query: "x" })).toEqual({
+      query: "x", match: "substring", path: "res://", limit: 100, include_hidden: false,
+    });
+    expect(await call("search_in_files", { query: "x" })).toEqual({
+      query: "x", regex: false, case_sensitive: false, whole_word: false, path: "res://", context_lines: 0, limit: 200, include_hidden: false,
+    });
+    expect(await call("get_project_settings", {})).toEqual({ changed_only: true, limit: 300 });
+    expect(await call("uid_to_project_path", { uid: "uid://abc" })).toEqual({ uid: "uid://abc" });
+    expect(await call("project_path_to_uid", { path: "main.tscn" })).toEqual({ path: "main.tscn" });
+    expect(fake.requests.map((r) => r.method)).toEqual([
+      "get_filesystem_tree", "get_filesystem_tree", "search_files", "search_in_files", "get_project_settings", "uid_to_project_path", "project_path_to_uid",
+    ]);
   });
 
   it("wait_for_editor returns hello fields plus waited_seconds", async () => {

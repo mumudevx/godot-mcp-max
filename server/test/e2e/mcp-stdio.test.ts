@@ -5,6 +5,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { assertNoEditorsLeft, createTestProject, removeTestProject, startEditor, type GodotEditor } from "../helpers/godot.js";
+import { writeGeneratedFiles } from "../helpers/project-tools.js";
 import { BUILT_SERVER } from "../helpers/paths.js";
 
 let project: string;
@@ -13,7 +14,7 @@ const clients: Client[] = [];
 
 beforeAll(async () => {
   if (!fs.existsSync(BUILT_SERVER)) throw new Error(`${BUILT_SERVER} is missing; run npm run build first.`);
-  project = await createTestProject();
+  project = await createTestProject({ mutate: writeGeneratedFiles });
 });
 
 afterEach(async () => {
@@ -54,10 +55,44 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly wait_for_editor and get_project_info, with input schemas", async () => {
+  it("tools/list returns exactly the eight stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["get_project_info", "wait_for_editor"]);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "get_filesystem_tree",
+      "get_project_info",
+      "get_project_settings",
+      "project_path_to_uid",
+      "search_files",
+      "search_in_files",
+      "uid_to_project_path",
+      "wait_for_editor",
+    ]);
+    const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
+    expect(schema("get_filesystem_tree")).toMatchObject({
+      path: { type: "string", default: "res://" },
+      max_depth: { type: "integer", minimum: 1, maximum: 20, default: 3 },
+      max_entries: { type: "integer", minimum: 1, maximum: 10000, default: 2000 },
+      include: { type: "array" },
+      exclude: { type: "array" },
+      include_hidden: { type: "boolean", default: false },
+      include_import_files: { type: "boolean", default: false },
+    });
+    expect(schema("search_files")).toMatchObject({
+      query: { type: "string", minLength: 1 },
+      match: { enum: ["substring", "glob", "fuzzy"], default: "substring" },
+      limit: { type: "integer", minimum: 1, maximum: 1000, default: 100 },
+    });
+    expect(schema("search_in_files")).toMatchObject({
+      context_lines: { type: "integer", minimum: 0, maximum: 5, default: 0 },
+      limit: { type: "integer", minimum: 1, maximum: 2000, default: 200 },
+    });
+    expect(schema("get_project_settings")).toMatchObject({
+      changed_only: { type: "boolean", default: true },
+      limit: { type: "integer", minimum: 1, maximum: 2000, default: 300 },
+    });
+    expect(tools.find((t) => t.name === "uid_to_project_path")?.inputSchema.required).toEqual(["uid"]);
+    expect(tools.find((t) => t.name === "project_path_to_uid")?.inputSchema.required).toEqual(["path"]);
     const wait = tools.find((t) => t.name === "wait_for_editor");
     expect(wait?.inputSchema).toMatchObject({
       type: "object",
@@ -121,6 +156,82 @@ describe("MCP over stdio against a real editor", () => {
       ],
       headless: true,
     });
+  });
+
+  it("each project read tool works through the MCP client", async () => {
+    const client = await connectClient();
+    const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name}: ${JSON.stringify(result.content)}`).toBeFalsy();
+      const first = result.content[0];
+      expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+      return result.structuredContent as Record<string, unknown>;
+    };
+    expect(await call("get_filesystem_tree", { path: "res://scenes" })).toEqual({
+      root: {
+        name: "scenes",
+        path: "res://scenes",
+        dirs: [{ name: "ui", path: "res://scenes/ui", dirs: [], files: [{ name: "hud.tscn", type: "PackedScene" }], file_count: 1 }],
+        files: [{ name: "level_one.tscn", type: "PackedScene" }],
+        file_count: 1,
+      },
+      total_entries: 3,
+      returned_entries: 3,
+      truncated: false,
+    });
+    expect(await call("search_files", { query: "**/*.tscn", match: "glob" })).toEqual({
+      matches: [
+        { path: "res://main.tscn", type: "PackedScene" },
+        { path: "res://scenes/level_one.tscn", type: "PackedScene" },
+        { path: "res://scenes/ui/hud.tscn", type: "PackedScene" },
+      ],
+      total: 3,
+      truncated: false,
+    });
+    expect(await call("search_in_files", { query: "health", path: "res://docs", whole_word: true })).toEqual({
+      matches: [
+        { path: "res://docs/notes.txt", line: 2, column: 5, text: "The health of the player is tracked in scripts/player.gd." },
+        { path: "res://docs/notes.txt", line: 3, column: 24, text: "healthy, unhealthy and health are different words." },
+      ],
+      files_searched: 2,
+      files_matched: 1,
+      skipped: 0,
+      truncated: false,
+    });
+    expect(await call("get_project_settings", { keys: ["display/window/size/viewport_width", "missing/key"] })).toEqual({
+      settings: { "display/window/size/viewport_width": { value: 1280, type: "int", default: 1152, changed: true } },
+      total: 1,
+      truncated: false,
+      missing: ["missing/key"],
+    });
+    expect(await call("uid_to_project_path", { uid: "uid://c1mcpmaxlvl1" })).toEqual({ uid: "uid://c1mcpmaxlvl1", path: "res://scenes/level_one.tscn" });
+    expect(await call("project_path_to_uid", { path: "scripts/player.gd" })).toEqual({ path: "res://scripts/player.gd", uid: "uid://b3mcpmaxplyr" });
+    const missing = (await client.callTool({ name: "project_path_to_uid", arguments: { path: "res://nope.gd" } })) as CallToolResult;
+    expect(JSON.parse(errorText(missing)).error).toMatchObject({ code: "not_found", data: { path: "res://nope.gd" } });
+  });
+
+  it("rejects schema violations in the server, before the editor sees them", async () => {
+    const client = await connectClient();
+    const bad: Array<[string, Record<string, unknown>]> = [
+      ["get_filesystem_tree", { max_depth: 0 }],
+      ["get_filesystem_tree", { max_depth: "3" }],
+      ["get_filesystem_tree", { max_entries: 10001 }],
+      ["search_files", { query: "" }],
+      ["search_files", { query: "a", limit: 1001 }],
+      ["search_files", { query: "a", match: "regex" }],
+      ["search_in_files", { query: "a", context_lines: 6 }],
+      ["search_in_files", { query: 5 }],
+      ["get_project_settings", { limit: 0 }],
+      ["uid_to_project_path", { uid: 12 }],
+      ["project_path_to_uid", {}],
+    ];
+    for (const [name, args] of bad) {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      const text = errorText(result);
+      // The SDK's input validation answers; an editor error would be JSON with an error code.
+      expect(text, `${name} ${JSON.stringify(args)}`).toMatch(/Input validation error|Invalid arguments/i);
+      expect(text).not.toContain('"code"');
+    }
   });
 
   it("recovers after the editor is killed and restarted mid-session", async () => {

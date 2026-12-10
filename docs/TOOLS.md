@@ -5,13 +5,13 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | # | Tool | Category | Milestone | Status | Note |
 |---|---|---|---|---|---|
 | 1 | `get_project_info` | Project | M0 | stable | [wiki](wiki/Project.md) |
-| 2 | `get_filesystem_tree` | Project | M1 | planned |  |
-| 3 | `search_files` | Project | M1 | planned |  |
-| 4 | `search_in_files` | Project | M1 | planned |  |
-| 5 | `get_project_settings` | Project | M1 | planned |  |
+| 2 | `get_filesystem_tree` | Project | M1 | stable | [wiki](wiki/Project.md) |
+| 3 | `search_files` | Project | M1 | stable | [wiki](wiki/Project.md) |
+| 4 | `search_in_files` | Project | M1 | stable | [wiki](wiki/Project.md) |
+| 5 | `get_project_settings` | Project | M1 | stable | [wiki](wiki/Project.md) |
 | 6 | `set_project_setting` | Project | M1 | planned |  |
-| 7 | `uid_to_project_path` | Project | M1 | planned |  |
-| 8 | `project_path_to_uid` | Project | M1 | planned |  |
+| 7 | `uid_to_project_path` | Project | M1 | stable | [wiki](wiki/Project.md) |
+| 8 | `project_path_to_uid` | Project | M1 | stable | [wiki](wiki/Project.md) |
 | 9 | `add_autoload` | Project | M1 | planned |  |
 | 10 | `remove_autoload` | Project | M1 | planned |  |
 | 11 | `get_scene_tree` | Scene | M1 | planned |  |

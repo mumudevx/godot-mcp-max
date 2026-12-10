@@ -1,15 +1,28 @@
 @tool
 extends RefCounted
-## Project-level methods: get_project_info.
+## Project-level methods: get_project_info, get_project_settings,
+## uid_to_project_path, project_path_to_uid.
 
 const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 const CommandRouter := preload("res://addons/godot_mcp_max/core/command_router.gd")
+const Params := preload("res://addons/godot_mcp_max/core/params.gd")
+const Paths := preload("res://addons/godot_mcp_max/core/paths.gd")
+const VariantCodec := preload("res://addons/godot_mcp_max/core/variant_codec.gd")
+const EditorFiles := preload("res://addons/godot_mcp_max/core/editor_files.gd")
 
 const AUTOLOAD_PREFIX: String = "autoload/"
+const PROJECT_FILE: String = "res://project.godot"
+const SETTINGS_MAX_LIMIT: int = 2000
+const SETTINGS_DEFAULT_LIMIT: int = 300
+const UID_PREFIX: String = "uid://"
+const UID_MAX_DIGITS: int = 13
 
 
 func register(router: CommandRouter) -> void:
 	router.register("get_project_info", get_project_info)
+	router.register("get_project_settings", get_project_settings)
+	router.register("uid_to_project_path", uid_to_project_path)
+	router.register("project_path_to_uid", project_path_to_uid)
 
 
 ## Returns name, version, paths, features, display settings, autoloads and
@@ -109,3 +122,174 @@ static func _resolve_uid(uid_text: String) -> Variant:
 	if id == ResourceUID.INVALID_ID or not ResourceUID.has_id(id):
 		return null
 	return ResourceUID.get_id_path(id)
+
+
+## Returns {"settings": {name: {"value", "type", "default"?, "changed"}},
+## "total", "truncated", "missing"?}. Names in keys are always returned when
+## they exist; prefix matches and the full listing honour changed_only.
+func get_project_settings(params: Dictionary) -> Variant:
+	var prefix_param: Variant = Params.optional_string(params, "prefix", "")
+	if prefix_param is Errors.McpError:
+		return prefix_param
+	var keys_param: Variant = Params.optional_string_array(params, "keys", PackedStringArray(), SETTINGS_MAX_LIMIT)
+	if keys_param is Errors.McpError:
+		return keys_param
+	var changed_param: Variant = Params.optional_bool(params, "changed_only", true)
+	if changed_param is Errors.McpError:
+		return changed_param
+	var limit_param: Variant = Params.optional_int(params, "limit", SETTINGS_DEFAULT_LIMIT, 1, SETTINGS_MAX_LIMIT)
+	if limit_param is Errors.McpError:
+		return limit_param
+	var prefix: String = prefix_param
+	prefix = prefix.strip_edges().trim_suffix("/")
+	var keys: PackedStringArray = keys_param
+	var changed_only: bool = changed_param
+	var limit: int = limit_param
+
+	var stored: Dictionary = stored_setting_names()
+	var selected: Dictionary = {}
+	var missing: Array = []
+	for key: String in keys:
+		if ProjectSettings.has_setting(key):
+			selected[key] = true
+		elif not missing.has(key):
+			missing.append(key)
+	if not prefix.is_empty() or keys.is_empty():
+		for prop: Dictionary in ProjectSettings.get_property_list():
+			var name: String = prop["name"]
+			if selected.has(name) or not ProjectSettings.has_setting(name):
+				continue
+			if not prefix.is_empty() and name != prefix and not name.begins_with(prefix + "/"):
+				continue
+			if changed_only and not _setting_changed(name, stored):
+				continue
+			selected[name] = true
+
+	var names: PackedStringArray = PackedStringArray(selected.keys())
+	names.sort()
+	var settings: Dictionary = {}
+	for i: int in mini(limit, names.size()):
+		var name: String = names[i]
+		var value: Variant = ProjectSettings.get_setting(name)
+		var entry: Dictionary = {"value": VariantCodec.encode(value), "type": VariantCodec.type_name(value)}
+		var default_value: Variant = _setting_default(name)
+		if default_value != null:
+			entry["default"] = VariantCodec.encode(default_value)
+		entry["changed"] = _setting_changed(name, stored)
+		settings[name] = entry
+	var out: Dictionary = {"settings": settings, "total": names.size(), "truncated": names.size() > limit}
+	if not missing.is_empty():
+		out["missing"] = missing
+	return out
+
+
+## Names of the settings written in project.godot, as a set.
+static func stored_setting_names() -> Dictionary:
+	var out: Dictionary = {}
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(PROJECT_FILE) != OK:
+		return out
+	for section: String in cfg.get_sections():
+		for key: String in cfg.get_section_keys(section):
+			out[key if section.is_empty() else section + "/" + key] = true
+	return out
+
+
+## The engine default of a setting, or null when the engine knows none.
+static func _setting_default(name: String) -> Variant:
+	if not ProjectSettings.property_can_revert(name):
+		return null
+	return ProjectSettings.property_get_revert(name)
+
+
+static func _setting_changed(name: String, stored: Dictionary) -> bool:
+	if stored.has(name):
+		return true
+	var default_value: Variant = _setting_default(name)
+	if default_value == null:
+		return false
+	return not _same_value(ProjectSettings.get_setting(name), default_value)
+
+
+static func _same_value(a: Variant, b: Variant) -> bool:
+	var ta: int = typeof(a)
+	var tb: int = typeof(b)
+	if (ta == TYPE_INT or ta == TYPE_FLOAT) and (tb == TYPE_INT or tb == TYPE_FLOAT):
+		var fa: float = a
+		var fb: float = b
+		return fa == fb
+	if ta != tb:
+		return false
+	return a == b
+
+
+## Returns {"uid", "path"} for a uid:// text.
+func uid_to_project_path(params: Dictionary) -> Variant:
+	var raw: Variant = Params.required_string(params, "uid")
+	if raw is Errors.McpError:
+		return raw
+	var uid: String = raw
+	uid = uid.strip_edges()
+	var id: int = ResourceUID.text_to_id(uid) if _well_formed_uid(uid) else ResourceUID.INVALID_ID
+	if id == ResourceUID.INVALID_ID:
+		return Errors.invalid_params(
+			"%s is not a valid UID." % raw,
+			"A UID looks like uid://b8mcpmaxmain1: \"uid://\" followed by lower-case letters and digits."
+		)
+	var not_ready: Errors.McpError = await EditorFiles.wait_until_ready()
+	if not_ready != null:
+		return not_ready
+	if not ResourceUID.has_id(id):
+		return Errors.not_found("No file has the UID %s." % uid, "Find the file with search_files, then read its UID with project_path_to_uid.", {"uid": uid})
+	var path: String = ResourceUID.get_id_path(id)
+	if not Paths.file_exists(path):
+		return Errors.not_found(
+			"The UID %s points to %s, which no longer exists." % [uid, path],
+			"The file was moved or deleted outside the editor.",
+			{"uid": uid, "path": path}
+		)
+	return {"uid": uid, "path": path}
+
+
+## "uid://" plus 1 to 13 characters from a-z and 0-9: the form
+## ResourceUID.id_to_text() writes for a 63-bit id.
+static func _well_formed_uid(text: String) -> bool:
+	if not text.begins_with(UID_PREFIX):
+		return false
+	var body: String = text.substr(UID_PREFIX.length())
+	if body.is_empty() or body.length() > UID_MAX_DIGITS:
+		return false
+	for c: String in body:
+		if not ((c >= "a" and c <= "z") or (c >= "0" and c <= "9")):
+			return false
+	return true
+
+
+## Returns {"path", "uid"}; uid is null, with a reason, for files that have
+## no UID.
+func project_path_to_uid(params: Dictionary) -> Variant:
+	var raw: Variant = Params.required_string(params, "path")
+	if raw is Errors.McpError:
+		return raw
+	var raw_path: String = raw
+	var normalized: Variant = Paths.normalize(raw_path)
+	if normalized is Errors.McpError:
+		return normalized
+	var path: String = normalized
+	if Paths.dir_exists(path):
+		return Errors.invalid_params("%s is a folder; folders have no UID." % path, "Pass the path of a file.")
+	if not Paths.file_exists(path):
+		return Paths.not_found(path, "file")
+	var not_ready: Errors.McpError = await EditorFiles.wait_until_ready()
+	if not_ready != null:
+		return not_ready
+	var id: int = ResourceLoader.get_resource_uid(path)
+	if id == ResourceUID.INVALID_ID:
+		var type: String = EditorFiles.file_type(path)
+		var reason: String = "Godot assigns no UID to this file"
+		if type.is_empty():
+			reason += "; the editor does not track it as a resource."
+		else:
+			reason += " (type %s); only resources with a UID in their file, .import or .uid file have one." % type
+		return {"path": path, "uid": null, "reason": reason}
+	return {"path": path, "uid": ResourceUID.id_to_text(id)}

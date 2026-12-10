@@ -56,7 +56,7 @@ Any local process, and any web page, can open a WebSocket to `127.0.0.1`. The to
 
 and the plugin answers `hello_ok` with its version, the Godot version, the project path and whether the editor is headless. A wrong token, a first frame that is not `hello`, or no `hello` within 3 seconds gets `hello_error` with code `unauthorized` and the connection is closed; a different protocol number gets `protocol_mismatch`. Nothing sent before a successful `hello` is ever executed. Tokens are compared in constant time.
 
-Only processes that can read the project folder can read the token. Godot 4.7 does not let the plugin read the HTTP headers of the WebSocket upgrade request, so it cannot refuse connections by their `Origin` header; the token is the control that keeps browser pages out.
+Only processes that can read the endpoint file can read the token. On macOS and Linux the plugin makes the `.godot/mcp_max` folder private to the user running the editor (mode 0700) before writing into it, and the endpoint file owner-only (0600) before renaming it into place, so other users on the same machine cannot read the token. Godot 4.7 does not let the plugin read the HTTP headers of the WebSocket upgrade request, so it cannot refuse connections by their `Origin` header; the token is the control that keeps browser pages out.
 
 ## Liveness and timeouts
 

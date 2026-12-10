@@ -36,6 +36,14 @@ describe("endpoint file", () => {
     expect(raw.protocol).toBe(1);
   });
 
+  it.skipIf(process.platform === "win32")("is readable by its owner only (0600), inside a 0700 folder", () => {
+    const file = endpointPath(editor.projectDir);
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(fs.statSync(path.dirname(file)).mode & 0o777).toBe(0o700);
+    // The atomic write leaves no temp file behind.
+    expect(fs.readdirSync(path.dirname(file))).toEqual(["endpoint.json"]);
+  });
+
   it("listens on 127.0.0.1 only", async () => {
     const external = Object.values(os.networkInterfaces())
       .flat()

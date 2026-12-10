@@ -4,11 +4,20 @@ extends RefCounted
 ##
 ## The MCP server reads this file to learn the port and token of the running
 ## editor. It is written atomically: first to a temp file, then renamed.
+## It holds the session token, so on Unix the folder is made private (0700)
+## before anything is written into it, and the file is made owner-only
+## (0600) before it is renamed into place. Godot writes files through a
+## temporary file of its own and only creates the target on close, so the
+## permissions cannot be set any earlier; the private folder covers that
+## window.
 
 const JsonSafe := preload("res://addons/godot_mcp_max/core/json_safe.gd")
 
 const DIR_PATH: String = "res://.godot/mcp_max"
 const FILE_NAME: String = "endpoint.json"
+
+const DIR_MODE: int = FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER | FileAccess.UNIX_EXECUTE_OWNER
+const FILE_MODE: int = FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER
 
 var _written_token: String = ""
 
@@ -24,6 +33,11 @@ func write(data: Dictionary) -> Error:
 	if err != OK:
 		push_error("[godot-mcp-max] Cannot create %s: %s" % [dir_abs, error_string(err)])
 		return err
+	var unix: bool = _is_unix()
+	if unix:
+		err = FileAccess.set_unix_permissions(dir_abs, DIR_MODE)
+		if err != OK:
+			push_warning("[godot-mcp-max] Cannot restrict the permissions of %s: %s" % [dir_abs, error_string(err)])
 	var final_path: String = dir_abs.path_join(FILE_NAME)
 	var tmp_path: String = "%s.%d.tmp" % [final_path, OS.get_process_id()]
 	var file: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
@@ -33,6 +47,12 @@ func write(data: Dictionary) -> Error:
 		return err
 	file.store_string(JsonSafe.encode(data))
 	file.close()
+	if unix:
+		err = FileAccess.set_unix_permissions(tmp_path, FILE_MODE)
+		if err != OK:
+			DirAccess.remove_absolute(tmp_path)
+			push_error("[godot-mcp-max] Cannot make %s private: %s" % [tmp_path, error_string(err)])
+			return err
 	err = DirAccess.rename_absolute(tmp_path, final_path)
 	if err != OK:
 		DirAccess.remove_absolute(tmp_path)
@@ -56,3 +76,7 @@ func remove() -> void:
 			if str(on_disk.get("token", "")) == _written_token:
 				DirAccess.remove_absolute(path)
 	_written_token = ""
+
+
+static func _is_unix() -> bool:
+	return OS.get_name() != "Windows"

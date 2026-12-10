@@ -11,6 +11,7 @@ const CommandRouter := preload("res://addons/godot_mcp_max/core/command_router.g
 const WsServer := preload("res://addons/godot_mcp_max/transport/ws_server.gd")
 const EndpointFile := preload("res://addons/godot_mcp_max/transport/endpoint_file.gd")
 const ProjectCommands := preload("res://addons/godot_mcp_max/commands/project_commands.gd")
+const FilesystemCommands := preload("res://addons/godot_mcp_max/commands/filesystem_commands.gd")
 const InternalCommands := preload("res://addons/godot_mcp_max/commands/internal_commands.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
@@ -37,6 +38,9 @@ func _enter_tree() -> void:
 	var project_commands: ProjectCommands = ProjectCommands.new()
 	project_commands.register(_router)
 	_command_sets.append(project_commands)
+	var filesystem_commands: FilesystemCommands = FilesystemCommands.new()
+	filesystem_commands.register(_router)
+	_command_sets.append(filesystem_commands)
 	if OS.get_environment(TEST_ENV) == "1":
 		var internal_commands: InternalCommands = InternalCommands.new(_log_buffer)
 		internal_commands.register(_router)

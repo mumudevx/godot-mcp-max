@@ -9,12 +9,20 @@ It has two parts:
 
 ## Status
 
-Milestone M0 (foundation). Two tools are available, both in the `core` toolset:
+Milestones M0 (foundation) and M1a (project read tools). Eight tools are available, all read-only and in the `core` toolset:
 
 | Tool | What it does |
 |---|---|
 | `wait_for_editor` | Waits until the editor for the project is open and reachable; returns its versions and project path. |
 | `get_project_info` | Returns the project's name, version, Godot version, main scene, features, display settings, autoloads and enabled plugins. |
+| `get_filesystem_tree` | Lists folders and files as a tree, with the resource type of each file. |
+| `search_files` | Finds files by path: substring, glob or fuzzy, filtered by resource type or extension. |
+| `search_in_files` | Finds text or a regular expression in project files, with line, column and context. |
+| `get_project_settings` | Reads project settings with their types and engine defaults. |
+| `uid_to_project_path` | Resolves a `uid://` to its `res://` path. |
+| `project_path_to_uid` | Returns the `uid://` of a file. |
+
+Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md).
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md); the per-tool tracker is [docs/TOOLS.md](docs/TOOLS.md). Tool documentation lives in [docs/wiki](docs/wiki/Home.md).
 

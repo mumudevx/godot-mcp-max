@@ -53,7 +53,10 @@ describe("GDScript analyzer", () => {
 
   it("reports no warnings or errors in any addon script, with every warning treated as an error", async () => {
     const scripts = listScripts(ADDON_DIR);
-    expect(scripts.length).toBeGreaterThanOrEqual(9);
+    expect(scripts.length).toBeGreaterThanOrEqual(15);
+    for (const required of ["core/variant_codec.gd", "core/paths.gd", "core/params.gd", "core/fuzzy.gd", "core/editor_files.gd", "commands/filesystem_commands.gd"]) {
+      expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
+    }
     const problems: string[] = [];
     for (const script of scripts) {
       const res = `res://addons/godot_mcp_max/${script.split(path.sep).join("/")}`;

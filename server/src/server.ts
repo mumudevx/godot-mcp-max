@@ -6,10 +6,20 @@ import { GodotError } from "./bridge/errors.js";
 import { SERVER_NAME, SERVER_VERSION, type ServerConfig } from "./config.js";
 import { waitForEditor } from "./tools/connection.js";
 import { compareVersions, selectTools, toolsetNames, type ToolContext, type ToolDefinition } from "./tools/manifest.js";
-import { getProjectInfo } from "./tools/project.js";
+import { getFilesystemTree, searchFiles, searchInFiles } from "./tools/files.js";
+import { getProjectInfo, getProjectSettings, projectPathToUid, uidToProjectPath } from "./tools/project.js";
 
 /** Every tool the server knows, in registration order. */
-export const ALL_TOOLS: readonly ToolDefinition[] = [waitForEditor, getProjectInfo];
+export const ALL_TOOLS: readonly ToolDefinition[] = [
+  waitForEditor,
+  getProjectInfo,
+  getFilesystemTree,
+  searchFiles,
+  searchInFiles,
+  getProjectSettings,
+  uidToProjectPath,
+  projectPathToUid,
+];
 
 export interface CreateServerOptions {
   /** Defaults to ALL_TOOLS. Tests pass their own lists. */

@@ -8,12 +8,16 @@ extends RefCounted
 ## as 1e99999. This encoder writes JSON itself:
 ## - every character below U+0020 and U+007F is escaped,
 ## - non-finite floats become null,
-## - StringName and NodePath become strings, packed arrays become arrays,
-##   dictionary keys become strings, other engine types use var_to_str().
+## - every other engine type is first converted by variant_codec.gd, the
+##   documented value encoding (docs/wiki/Values.md).
 ##
 ## Godot strings cannot hold U+0000 or unpaired surrogates (the engine turns
 ## both into U+FFFD when a string is built), so neither can reach the output.
 
+const VariantCodec := preload("res://addons/godot_mcp_max/core/variant_codec.gd")
+
+## Nesting limit for whole messages. Tools apply the stricter
+## VariantCodec.MAX_DEPTH to the engine values they report.
 const MAX_DEPTH: int = 128
 
 const _SHORT_ESCAPES: Dictionary[int, String] = {
@@ -36,7 +40,7 @@ static func _compile(pattern: String) -> RegEx:
 ## Encodes any Variant as JSON text that strict parsers accept.
 static func encode(value: Variant) -> String:
 	var parts: PackedStringArray = PackedStringArray()
-	_write(value, parts, 0)
+	_write(VariantCodec.encode(value, MAX_DEPTH), parts, 0)
 	return "".join(parts)
 
 
@@ -71,6 +75,8 @@ static func decode(text: String) -> Dictionary:
 	return {"ok": true, "value": parser.data}
 
 
+## Writes a value that VariantCodec.encode() produced: null, bool, int,
+## float, String, Array, or Dictionary with String keys.
 static func _write(value: Variant, parts: PackedStringArray, depth: int) -> void:
 	if depth > MAX_DEPTH:
 		parts.append("null")
@@ -89,7 +95,7 @@ static func _write(value: Variant, parts: PackedStringArray, depth: int) -> void
 			else:
 				# Finite floats: the engine's number formatting is valid JSON.
 				parts.append(JSON.stringify(f, "", false, true))
-		TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH:
+		TYPE_STRING:
 			parts.append(quote(str(value)))
 		TYPE_DICTIONARY:
 			var dict: Dictionary = value
@@ -103,24 +109,16 @@ static func _write(value: Variant, parts: PackedStringArray, depth: int) -> void
 				parts.append(":")
 				_write(dict[key], parts, depth + 1)
 			parts.append("}")
-		TYPE_ARRAY, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, \
-		TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_STRING_ARRAY, \
-		TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_VECTOR3_ARRAY, TYPE_PACKED_COLOR_ARRAY, \
-		TYPE_PACKED_VECTOR4_ARRAY:
+		TYPE_ARRAY:
+			var arr: Array = value
 			parts.append("[")
 			var first_item: bool = true
-			for item: Variant in value:
+			for item: Variant in arr:
 				if not first_item:
 					parts.append(",")
 				first_item = false
 				_write(item, parts, depth + 1)
 			parts.append("]")
-		TYPE_OBJECT:
-			if not is_instance_valid(value):
-				parts.append("null")
-			else:
-				parts.append(quote(str(value)))
 		_:
-			# Math and engine types. A structured value format arrives with the
-			# value parser in a later milestone; until then use Godot's text form.
+			# Unreachable after VariantCodec.encode(); kept so output stays JSON.
 			parts.append(quote(var_to_str(value)))
