@@ -63,20 +63,20 @@ Each preset says which effect groups are on; the groups it does not list (glow, 
 
 ### Particle presets
 
-Values are in metres and seconds for 3D. In 2D, lengths and speeds are multiplied by 40 pixels per metre, y points down, and the particle size becomes the scale of a 64-pixel soft dot texture. `scale` in `apply_particle_preset` multiplies sizes, distances and speeds; `color` tints the ramp.
+Values are in metres and seconds for 3D. In 2D, lengths and speeds are multiplied by 40 pixels per metre, y points down, and the particle size becomes the scale of the 64-pixel shape texture. `scale` in `apply_particle_preset` multiplies sizes, distances and speeds; `color` tints the ramp.
 
-| Preset | Amount, lifetime | Motion | Colours | Draw |
+| Preset | Amount, lifetime | Motion | Colours | Draw (size, shape, blend) |
 |---|---|---|---|---|
-| `fire` | 48, 1.0 s | up, spread 12°, speed 1 to 1.8, rises (gravity +1.5), sphere 0.25, grows then shrinks, damping | `#fff2a8` → `#ffa030` → `#e84a1c` → `#40181a`, fades out | 0.5, additive |
-| `smoke` | 24, 3.0 s | up, spread 15°, speed 0.5 to 0.9, sphere 0.3, grows ×4, turbulence | greys `#5c5c5c` → `#b8b8b8`, fades in and out | 1.0, mix |
-| `sparks` | 40, 0.6 s | up, spread 60°, speed 4 to 7, gravity −9.8, from a point | `#fffbe0` → `#ffc23a` → `#ff6a00`, fades out | 0.15, additive |
-| `explosion` | 80, 0.9 s, one shot, explosiveness 1 | all directions, speed 3 to 6, sphere 0.3, damping 2 to 3, shrinks | white → `#ffd060` → `#ff5a1f` → `#402020`, fades out | 0.8, additive |
-| `rain` | 200, 1.2 s | down, speed 12 to 15, box 12 × 12 m | `#a8c8ff`, fades in and out | 0.03 × 0.4 streaks (2D: 0.1), mix |
-| `snow` | 150, 6.0 s | down, speed 0.4 to 0.8, box 12 × 12 m, turbulence | white, fades in and out | 0.15, mix |
-| `magic` | 60, 1.6 s | up from a ring (radius 0.8; 2D: circle outline 0.7), tangential acceleration, hue variation | `#8ef6ff` → `#b06bff` → `#ff6bd6`, fades in and out | 0.2, additive |
-| `dust` | 40, 4.0 s | drifts in all directions, speed 0.05 to 0.15, box 4 × 1 × 4 m, turbulence | `#d9c9a3` at half alpha, fades in and out | 0.1, mix |
-| `embers` | 30, 2.5 s | up, spread 30°, speed 0.6 to 1.2, rises, sphere 0.4, turbulence | `#ffd27a` → `#ff7a1a` → `#b3200d`, fades out | 0.12, additive |
-| `fountain` | 120, 2.0 s | up, spread 12°, speed 5 to 6.5, gravity −9.8 | `#e8f6ff` → `#8cc8ff`, fades out | 0.15, mix |
+| `fire` | 48, 1.0 s | up, spread 12°, speed 1 to 1.8, rises (gravity +1.5), sphere 0.25, grows then shrinks, damping | `#fff2a8` → `#ffa030` → `#e84a1c` → `#40181a`, fades out | 0.5, soft, additive |
+| `smoke` | 24, 3.0 s | up, spread 15°, speed 0.5 to 0.9, sphere 0.3, grows ×4, turbulence | greys `#5c5c5c` → `#b8b8b8`, fades in and out | 1.0, soft, mix |
+| `sparks` | 40, 0.6 s | up, spread 60°, speed 4 to 7, gravity −9.8, from a point | `#fffbe0` → `#ffc23a` → `#ff6a00`, fades out | 0.15, glow, additive |
+| `explosion` | 80, 0.9 s, one shot, explosiveness 1 | all directions, speed 3 to 6, sphere 0.3, damping 2 to 3, shrinks | white → `#ffd060` → `#ff5a1f` → `#402020`, fades out | 0.8, soft, additive |
+| `rain` | 200, 1.2 s | down, speed 12 to 15, box 12 × 12 m | `#a8c8ff`, fades in and out | 0.03 × 0.4 streaks (2D: 0.1), round, mix |
+| `snow` | 150, 6.0 s | down, speed 0.4 to 0.8, box 12 × 12 m, turbulence | white, fades in and out | 0.15, soft, mix |
+| `magic` | 60, 1.6 s | up from a ring (radius 0.8; 2D: circle outline 0.7), tangential acceleration, hue variation | `#8ef6ff` → `#b06bff` → `#ff6bd6`, fades in and out | 0.2, glow, additive |
+| `dust` | 40, 4.0 s | drifts in all directions, speed 0.05 to 0.15, box 4 × 1 × 4 m, turbulence | `#d9c9a3` at half alpha, fades in and out | 0.1, soft, mix |
+| `embers` | 30, 2.5 s | up, spread 30°, speed 0.6 to 1.2, rises, sphere 0.4, turbulence | `#ffd27a` → `#ff7a1a` → `#b3200d`, fades out | 0.12, glow, additive |
+| `fountain` | 120, 2.0 s | up, spread 12°, speed 5 to 6.5, gravity −9.8 | `#e8f6ff` → `#8cc8ff`, fades out | 0.15, round, mix |
 
 A one-shot system (`explosion`) emits once when `emitting` turns on. The editor plays the shot right away and then turns `emitting` off, so a scene saved after that starts with `emitting = false`; the tools say so in `warnings`. Start it from code (`restart()`), or set `emitting` to true just before saving.
 
@@ -475,7 +475,18 @@ The particle tools work on `GPUParticles3D`, `GPUParticles2D`, `CPUParticles3D` 
 
 A key a class does not have is not an error: it is skipped and named in `warnings`.
 
-**Visible from the start.** A new system shows coloured particles with no more calls. 3D systems draw a `QuadMesh` with a billboarded `StandardMaterial3D` that takes its albedo from the vertex colour (so the colour ramp and its alpha show), is transparent and unshaded; `blend: "add"` makes it additive. 2D systems draw a soft round `GradientTexture2D` (64 pixels), with a `CanvasItemMaterial` for additive blending. GPU systems get visibility bounds sized to how far the particles travel (`visibility_aabb` or `visibility_rect`), so they do not vanish when the emitter leaves the view.
+**Visible and soft from the start.** A new system shows soft, round, coloured particles with no more calls. 3D systems draw a `QuadMesh` with a billboarded `StandardMaterial3D` that takes its albedo from the vertex colour (so the colour ramp and its alpha show), is transparent and unshaded, and has a round shape texture as albedo texture; `blend: "add"` makes it additive. 2D systems draw the same shape texture, with a `CanvasItemMaterial` for additive blending.
+
+**Shapes.** `draw.shape` picks the particle's look without a texture file; each preset picks one (table above), and a system made without a preset is `soft`:
+
+| Shape | Look | Alpha from the centre to the edge |
+|---|---|---|
+| `soft` | a soft blob (smoke, fire, dust) | 1 → 0.4 at half the radius → 0 |
+| `glow` | a bright core with a faint halo (sparks, magic, embers) | 1 → 0.35 at a fifth of the radius → 0 |
+| `round` | a round dot with a thin soft rim (rain, droplets) | 1 up to 80 % of the radius → 0 |
+| `square` | the plain quad (3D: no texture; 2D: a solid texture) | 1 everywhere |
+
+A shape texture is a white `GradientTexture2D` of 64 × 64 pixels with a radial fill. It is generated when the scene loads, so a scene stores only the gradient's few numbers (two small sub-resources, about ten lines), and particle systems of one scene that use the same shape share one texture. `draw.texture` sets a texture file of your own instead (not together with `shape`). `get_particle_info` reports `shape` per draw pass: a shape name, `custom` for any other texture, and in 2D `none` for no texture. GPU systems get visibility bounds sized to how far the particles travel (`visibility_aabb` or `visibility_rect`), so they do not vanish when the emitter leaves the view.
 
 **Configuration warnings.** `get_particle_info` reports the warnings the Scene dock shows next to the node (for example a GPU system without a process material, or a material that ignores the colour ramp). Godot has no call that returns them for a node in the editor, so the tool reads them from the Scene dock's tooltip; `configuration_warnings` is null if the dock cannot be read.
 
@@ -522,7 +533,9 @@ Adds a particle node: `kind` `gpu` (default) or `cpu`, `dimension` `3d` or `2d` 
       "vertex_color": true,
       "transparency": true,
       "unshaded": true,
-      "blend": "add"
+      "blend": "add",
+      "texture": {"class": "GradientTexture2D"},
+      "shape": "soft"
     }
   ],
   "warnings": [],
@@ -543,13 +556,15 @@ Adds a particle node: `kind` `gpu` (default) or `cpu`, `dimension` `3d` or `2d` 
 
 ## `set_particle_material`
 
-Changes the settings of a particle system with the [friendly keys](#particles), `properties` (real property names: on the process material first for GPU particles, else on the node), and `draw` (`texture`, `blend`: `mix` or `add`, `billboard`, `size` (3D quad size), `unshaded`). `shader` puts a `ShaderMaterial` with a `particles` shader on `process_material` instead; `params` sets its uniforms.
+Changes the settings of a particle system with the [friendly keys](#particles), `properties` (real property names: on the process material first for GPU particles, else on the node), and `draw` (`shape`: [a shape](#particles), `texture`, `blend`: `mix` or `add`, `billboard`, `size` (3D quad size), `unshaded`). `shader` puts a `ShaderMaterial` with a `particles` shader on `process_material` instead; `params` sets its uniforms.
 
-A process material saved in its own file is edited and saved there, as one step in the global history (like `set_shader_param` on a material file); `draw` then needs a separate call, because the draw setup lives in the scene.
+When the new settings carry GPU particles beyond the visibility bounds, the bounds grow to hold them in the same undo step (`fit_bounds`, default true): the new `visibility_aabb` (or `visibility_rect`) is the old one merged with a box around the emitter sized like `create_particles` sizes it, so the bounds never shrink. `changes` then lists the new bounds and `bounds_fitted` is true. With `fit_bounds: false`, or when `properties` sets the bounds itself, they are left alone and `warnings` says the particles may leave them. CPU particles have no visibility bounds. `set_particle_color_gradient` does not change how far particles travel, so it never touches the bounds.
+
+A process material saved in its own file is edited and saved there, as one step in the global history (like `set_shader_param` on a material file); `draw` then needs a separate call, because the draw setup lives in the scene. The node's bounds cannot change in that step either, so then only the warning is given.
 
 ### Result
 
-`{"path", "written_to", "changes", "draw_changes", "warnings"}` plus the edit fields (or `resource`, `saved` for a process material file).
+`{"path", "written_to", "changes", "draw_changes", "bounds_fitted", "warnings"}` plus the edit fields (or `resource`, `saved` for a process material file).
 
 ### Example
 
@@ -565,6 +580,26 @@ A process material saved in its own file is edited and saved there, as one step 
     {"property": "emission_sphere_radius", "old_value": 0.25, "value": 0.30000001192092896}
   ],
   "draw_changes": [],
+  "bounds_fitted": false,
+  "warnings": [],
+  "scene": "res://visual/level.tscn",
+  "unsaved": true,
+  "undo_action": "Set particle material of Fire"
+}
+```
+
+Faster particles after the preset below, `{"path": "Fire", "velocity": [6, 8]}`, grow the bounds in the same step:
+
+```json
+{
+  "path": "Fire",
+  "written_to": "process_material",
+  "changes": [
+    {"property": "initial_velocity", "old_value": "Vector2(1.2, 2.4)", "value": "Vector2(6, 8)"},
+    {"property": "visibility_aabb", "old_value": "AABB(-15.37, -15.37, -15.37, 30.74, 30.74, 30.74)", "value": "AABB(-30.77, -30.77, -30.77, 61.54, 61.54, 61.54)"}
+  ],
+  "draw_changes": [],
+  "bounds_fitted": true,
   "warnings": [],
   "scene": "res://visual/level.tscn",
   "unsaved": true,
@@ -574,7 +609,7 @@ A process material saved in its own file is edited and saved there, as one step 
 
 ### Errors
 
-`invalid_params` for a call with nothing to change, an unknown key (with the list of friendly keys), `shader` together with friendly keys, a shader that is not a `particles` shader, `shader` on CPU particles, `params` without `shader`, a `ShaderMaterial` process material with friendly keys (use `set_shader_param`, or `apply_particle_preset` to put a `ParticleProcessMaterial` back), a process material file together with `draw` or node properties (make two calls), a draw mesh or material saved in its own file, or a node that is not a particle system.
+`invalid_params` for a call with nothing to change, an unknown key (with the list of friendly keys), an unknown `draw.shape` (`data.allowed`), `draw.shape` together with `draw.texture`, `shader` together with friendly keys, a shader that is not a `particles` shader, `shader` on CPU particles, `params` without `shader`, a `ShaderMaterial` process material with friendly keys (use `set_shader_param`, or `apply_particle_preset` to put a `ParticleProcessMaterial` back), a process material file together with `draw` or node properties (make two calls), a draw mesh or material saved in its own file, or a node that is not a particle system.
 
 ## `set_particle_color_gradient`
 
@@ -649,7 +684,8 @@ Applies a [preset](#particle-presets) to an existing system of any of the four c
   ],
   "draw_changes": [
     {"property": "draw_pass_1:size", "old_value": "Vector2(0.5, 0.5)", "value": "Vector2(0.24, 0.24)"},
-    {"property": "draw_pass_1:material:blend_mode", "old_value": 1, "value": 1, "unchanged": true}
+    {"property": "draw_pass_1:material:blend_mode", "old_value": 1, "value": 1, "unchanged": true},
+    {"property": "draw_pass_1:material:albedo_texture", "old_value": {"$resource": null, "class": "GradientTexture2D"}, "value": {"$resource": null, "class": "GradientTexture2D"}}
   ],
   "warnings": [],
   "scene": "res://visual/level.tscn",
@@ -700,7 +736,7 @@ Describes a particle system: `emitting`, `amount`, `lifetime`, `one_shot`, `expl
   ],
   "color_initial_ramp": null,
   "process_material": {"class": "ParticleProcessMaterial"},
-  "draw": [{"pass": "draw_pass_1", "mesh": {"class": "QuadMesh"}, "size": "Vector2(0.24, 0.24)", "material": {"class": "StandardMaterial3D"}, "billboard": true, "vertex_color": true, "transparency": true, "unshaded": true, "blend": "add"}],
+  "draw": [{"pass": "draw_pass_1", "mesh": {"class": "QuadMesh"}, "size": "Vector2(0.24, 0.24)", "material": {"class": "StandardMaterial3D"}, "billboard": true, "vertex_color": true, "transparency": true, "unshaded": true, "blend": "add", "texture": {"class": "GradientTexture2D"}, "shape": "glow"}],
   "estimated_max_particles": 30,
   "visibility_aabb": "AABB(-15.37, -15.37, -15.37, 30.74, 30.74, 30.74)",
   "configuration_warnings": [],
@@ -738,4 +774,5 @@ With `GODOT_MCP_MAX_WINDOWED_TESTS=1` the suite runs these tools in a windowed e
 - `setup_environment` with a colour sky fills the background with that colour, and `clear_day` gives a blue sky;
 - a material file whose shader parameters are all saved as `null` renders with the shader's defaults;
 - in a running game, a fountain's frames differ over time and show its ramp colour, and a one-shot explosion is bright at first and gone after its lifetime;
+- in a running game, a still white particle with the default shape fades from its centre (about nine in ten of its lit pixels are in between dark and full white), while one with `shape: "square"` has none in between;
 - the worked example: every step changes the expected part of the view, the game shows the shader's colour and moving particles, and `get_editor_errors` stays empty.

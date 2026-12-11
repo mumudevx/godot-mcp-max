@@ -14,6 +14,19 @@ extends RefCounted
 const PIXELS_PER_UNIT: float = 40.0
 ## Width of the soft round texture new 2D particle systems draw.
 const DOT_TEXTURE_SIZE: int = 64
+## Particle shapes (draw.shape): the alpha profile of a round white
+## DOT_TEXTURE_SIZE texture, from the centre (offset 0) to the edge (offset
+## 1, half the texture width). "square" draws no texture in 3D (the quad
+## itself) and a solid texture in 2D. The texture is a GradientTexture2D, so a
+## scene stores only these few numbers, not pixels.
+const SHAPES: Dictionary = {
+	"soft": {"offsets": [0.0, 0.5, 1.0], "alphas": [1.0, 0.4, 0.0]},
+	"glow": {"offsets": [0.0, 0.2, 1.0], "alphas": [1.0, 0.35, 0.0]},
+	"round": {"offsets": [0.0, 0.8, 1.0], "alphas": [1.0, 1.0, 0.0]},
+	"square": {},
+}
+const DEFAULT_SHAPE: String = "soft"
+
 ## The settings of a new particle system made without a preset.
 const DEFAULT: Dictionary = {
 	"amount": 32, "lifetime": 1.2, "one_shot": false, "explosiveness": 0.0,
@@ -22,7 +35,7 @@ const DEFAULT: Dictionary = {
 		"emission_shape": {"shape": "sphere", "radius": 0.1}, "scale": [0.8, 1.2],
 	},
 	"colors": ["#ffffff", "#ffffff"], "alpha_fade": "out",
-	"draw": {"size": 0.2, "blend": "mix"},
+	"draw": {"shape": "soft", "size": 0.2, "blend": "mix"},
 }
 
 const PRESETS: Dictionary = {
@@ -35,7 +48,7 @@ const PRESETS: Dictionary = {
 			"angular_velocity": [-40.0, 40.0],
 		},
 		"colors": ["#fff2a8", "#ffa030", "#e84a1c", "#40181a"], "alpha_fade": "out",
-		"draw": {"size": 0.5, "blend": "add"},
+		"draw": {"shape": "soft", "size": 0.5, "blend": "add"},
 	},
 	"smoke": {
 		"amount": 24, "lifetime": 3.0, "one_shot": false, "explosiveness": 0.0,
@@ -46,7 +59,7 @@ const PRESETS: Dictionary = {
 			"turbulence": {"strength": 0.6, "scale": 2.0, "speed": 0.5},
 		},
 		"colors": ["#5c5c5c", "#8c8c8c", "#b8b8b8"], "alpha_fade": "in_out",
-		"draw": {"size": 1.0, "blend": "mix"},
+		"draw": {"shape": "soft", "size": 1.0, "blend": "mix"},
 	},
 	"sparks": {
 		"amount": 40, "lifetime": 0.6, "one_shot": false, "explosiveness": 0.1,
@@ -55,7 +68,7 @@ const PRESETS: Dictionary = {
 			"emission_shape": "point", "scale": [0.5, 1.0],
 		},
 		"colors": ["#fffbe0", "#ffc23a", "#ff6a00"], "alpha_fade": "out",
-		"draw": {"size": 0.15, "blend": "add"},
+		"draw": {"shape": "glow", "size": 0.15, "blend": "add"},
 	},
 	"explosion": {
 		"amount": 80, "lifetime": 0.9, "one_shot": true, "explosiveness": 1.0,
@@ -65,7 +78,7 @@ const PRESETS: Dictionary = {
 			"scale_curve": [[0.0, 1.0], [1.0, 0.2]], "damping": [2.0, 3.0],
 		},
 		"colors": ["#ffffff", "#ffd060", "#ff5a1f", "#402020"], "alpha_fade": "out",
-		"draw": {"size": 0.8, "blend": "add"},
+		"draw": {"shape": "soft", "size": 0.8, "blend": "add"},
 	},
 	"rain": {
 		"amount": 200, "lifetime": 1.2, "one_shot": false, "explosiveness": 0.0,
@@ -74,7 +87,7 @@ const PRESETS: Dictionary = {
 			"emission_shape": {"shape": "box", "extents": [6.0, 0.1, 6.0]}, "scale": [0.8, 1.2],
 		},
 		"colors": ["#a8c8ff", "#a8c8ff"], "alpha_fade": "in_out",
-		"draw": {"size": [0.03, 0.4], "blend": "mix"},
+		"draw": {"shape": "round", "size": [0.03, 0.4], "blend": "mix"},
 		"2d": {"draw": {"size": 0.1}},
 	},
 	"snow": {
@@ -85,7 +98,7 @@ const PRESETS: Dictionary = {
 			"turbulence": {"strength": 0.3, "scale": 3.0, "speed": 0.3},
 		},
 		"colors": ["#ffffff", "#ffffff"], "alpha_fade": "in_out",
-		"draw": {"size": 0.15, "blend": "mix"},
+		"draw": {"shape": "soft", "size": 0.15, "blend": "mix"},
 	},
 	"magic": {
 		"amount": 60, "lifetime": 1.6, "one_shot": false, "explosiveness": 0.0,
@@ -95,7 +108,7 @@ const PRESETS: Dictionary = {
 			"scale": [0.6, 1.0], "tangential_accel": [1.0, 2.0], "hue_variation": [-0.05, 0.05],
 		},
 		"colors": ["#8ef6ff", "#b06bff", "#ff6bd6"], "alpha_fade": "in_out",
-		"draw": {"size": 0.2, "blend": "add"},
+		"draw": {"shape": "glow", "size": 0.2, "blend": "add"},
 		"2d": {"settings": {"emission_shape": {"shape": "sphere", "radius": 0.7, "surface": true}}},
 	},
 	"dust": {
@@ -106,7 +119,7 @@ const PRESETS: Dictionary = {
 			"turbulence": {"strength": 0.2, "scale": 1.5, "speed": 0.2},
 		},
 		"colors": ["#d9c9a380", "#d9c9a380"], "alpha_fade": "in_out",
-		"draw": {"size": 0.1, "blend": "mix"},
+		"draw": {"shape": "soft", "size": 0.1, "blend": "mix"},
 	},
 	"embers": {
 		"amount": 30, "lifetime": 2.5, "one_shot": false, "explosiveness": 0.0,
@@ -116,7 +129,7 @@ const PRESETS: Dictionary = {
 			"turbulence": {"strength": 0.8, "scale": 1.2, "speed": 0.6},
 		},
 		"colors": ["#ffd27a", "#ff7a1a", "#b3200d"], "alpha_fade": "out",
-		"draw": {"size": 0.12, "blend": "add"},
+		"draw": {"shape": "glow", "size": 0.12, "blend": "add"},
 	},
 	"fountain": {
 		"amount": 120, "lifetime": 2.0, "one_shot": false, "explosiveness": 0.0,
@@ -125,7 +138,7 @@ const PRESETS: Dictionary = {
 			"emission_shape": {"shape": "sphere", "radius": 0.05}, "scale": [0.6, 1.0],
 		},
 		"colors": ["#e8f6ff", "#8cc8ff"], "alpha_fade": "out",
-		"draw": {"size": 0.15, "blend": "mix"},
+		"draw": {"shape": "round", "size": 0.15, "blend": "mix"},
 	},
 }
 

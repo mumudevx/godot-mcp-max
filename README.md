@@ -144,8 +144,8 @@ In the `visual` toolset (see [docs/wiki/Visual.md](docs/wiki/Visual.md)):
 | `add_gridmap` | Creates a `GridMap` and paints cells and boxes by item name or id, with orientations. |
 | `get_gridmap_info` | A `GridMap`'s items with use counts, bounds and cells. |
 | `focus_node` | Selects a node and moves the 2D or 3D editor view so the node fills it. |
-| `create_particles` | Adds a GPU or CPU, 3D or 2D particle system that shows coloured particles at once, optionally from one of ten presets. |
-| `set_particle_material` | Changes particle settings with the same friendly keys for all four particle classes, the draw setup, or a particles shader. |
+| `create_particles` | Adds a GPU or CPU, 3D or 2D particle system that shows soft, coloured particles at once, optionally from one of ten presets. |
+| `set_particle_material` | Changes particle settings with the same friendly keys for all four particle classes, the draw setup (shapes such as soft or glow), or a particles shader; grows the visibility bounds to fit. |
 | `set_particle_color_gradient` | Sets the colour ramp over lifetime or the initial colour ramp, with alpha fades. |
 | `apply_particle_preset` | Turns a particle system into a preset (fire, smoke, sparks, explosion, rain, snow, ...), scaled and tinted. |
 | `get_particle_info` | Settings, ramps, draw setup, bounds and the Scene dock's configuration warnings of a particle system. |

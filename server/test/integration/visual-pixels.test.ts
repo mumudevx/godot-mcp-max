@@ -5,7 +5,7 @@ import { centerX, centerY, expectColor, foundBox, GREEN, MAGENTA, readPixels, RE
 import type { ToolSession } from "../helpers/project-tools.js";
 import { addResourceFixture, FLAT } from "../helpers/resource-tools.js";
 import { playGame, RUNTIME_ALLOWED_ERRORS, startRuntimeSession } from "../helpers/runtime-tools.js";
-import { addVisualFixture, changedFraction, luminance, regionMean, vis } from "../helpers/visual-tools.js";
+import { addVisualFixture, changedFraction, luminance, regionMean, softFraction, vis } from "../helpers/visual-tools.js";
 
 // Real pixels for the visual tools: a windowed editor and a windowed game
 // open on the screen for a few seconds. Run only with
@@ -22,6 +22,7 @@ const LIT = vis("pix_lit.tscn");
 const SKY = vis("pix_sky.tscn");
 const GAME = vis("pix_game.tscn");
 const BURST = vis("pix_burst.tscn");
+const SOFT = vis("pix_soft.tscn");
 const NULL_MATERIAL = vis("null_params.tres");
 
 describe.skipIf(!WINDOWED)("visual tools in a windowed editor and game", () => {
@@ -34,7 +35,7 @@ describe.skipIf(!WINDOWED)("visual tools in a windowed editor and game", () => {
       headlessEditor: false,
       mutate: (dir) => {
         addResourceFixture(dir);
-        addVisualFixture(dir, { "pix.tscn": "world", "pix_lit.tscn": "world", "pix_sky.tscn": "world", "pix_game.tscn": "world", "pix_burst.tscn": "world" });
+        addVisualFixture(dir, { "pix.tscn": "world", "pix_lit.tscn": "world", "pix_sky.tscn": "world", "pix_game.tscn": "world", "pix_burst.tscn": "world", "pix_soft.tscn": "world" });
         // A material file as the headless editor writes it: never-set uniforms saved as null.
         fs.writeFileSync(
           path.join(dir, "visual", "null_params.tres"),
@@ -155,6 +156,32 @@ describe.skipIf(!WINDOWED)("visual tools in a windowed editor and game", () => {
     const lateLight = luminance(await regionMean(session, late.path, [0.25, 0.25, 0.75, 0.75], 10));
     expect(earlyLight, `early ${earlyLight}, late ${lateLight}`).toBeGreaterThan(lateLight + 2);
     expect(lateLight, "nothing is left after the burst").toBeLessThan(3);
+    await session.ok("stop_scene");
+  });
+
+  it("particles draw soft and round by default in a running game; shape square draws hard squares", async () => {
+    await session.ok("open_scene", { path: SOFT });
+    await session.ok("setup_environment", { sky: { type: "color", color: "#000000" }, ambient: { source: "disabled" }, tonemap: { mode: "linear" }, glow: { enabled: false } });
+    await session.ok("setup_camera_3d", { position: [0, 0, 6], look_at: [0, 0, 0], fov: 50, current: true });
+    // One still, white, large particle each: the default (soft) on the left, a square on the right.
+    for (const [name, x, draw] of [
+      ["Soft", -1.5, { size: 2 }],
+      ["Square", 1.5, { size: 2, shape: "square" }],
+    ] as const) {
+      await session.ok("create_particles", { name, position: [x, 0, 0], amount: 1, lifetime: 60, explosiveness: 1 });
+      await session.ok("set_particle_material", { path: name, velocity: 0, gravity: [0, 0, 0], spread: 0, emission_shape: "point", scale: 1, draw });
+      await session.ok("set_particle_color_gradient", { path: name, colors: ["#ffffff", "#ffffff"] });
+    }
+    await session.ok("save_scene");
+    await playGame(session, SOFT);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const shot = await session.ok<Shot>("get_game_screenshot", { max_size: 400, save_path: "res://shots/soft.png" });
+    const soft = await softFraction(session, shot.path, [0.05, 0.1, 0.5, 0.9]);
+    const square = await softFraction(session, shot.path, [0.5, 0.1, 0.95, 0.9]);
+    expect(soft.lit, "the soft particle is drawn").toBeGreaterThan(50);
+    expect(square.lit, "the square particle is drawn").toBeGreaterThan(50);
+    expect(soft.soft, `soft particle: ${soft.soft} of its pixels are in between`).toBeGreaterThan(0.4);
+    expect(square.soft, `square particle: ${square.soft} of its pixels are in between`).toBeLessThan(0.15);
     await session.ok("stop_scene");
   });
 });

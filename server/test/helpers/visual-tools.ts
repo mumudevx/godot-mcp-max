@@ -101,3 +101,18 @@ export async function changedFraction(session: ToolSession, a: string, b: string
   });
   return changed / points.length;
 }
+
+/**
+ * How soft the things drawn in a box are: of the grid points brighter than
+ * the background (luminance above 12), the fraction whose luminance is
+ * between 30 and 220. A hard-edged square is nearly all full or nothing; a
+ * soft round particle fades over a wide ring.
+ */
+export async function softFraction(session: ToolSession, file: string, box: [number, number, number, number], steps = 40): Promise<{ lit: number; soft: number }> {
+  const points: Array<[number, number]> = [];
+  for (let i = 0; i < steps; i++) for (let j = 0; j < steps; j++) points.push([box[0] + ((box[2] - box[0]) * (i + 0.5)) / steps, box[1] + ((box[3] - box[1]) * (j + 0.5)) / steps]);
+  const { pixels } = await readPixels(session, file, points);
+  const lit = pixels.map(luminance).filter((l) => l > 12);
+  const soft = lit.filter((l) => l > 30 && l < 220).length;
+  return { lit: lit.length, soft: lit.length === 0 ? 0 : soft / lit.length };
+}

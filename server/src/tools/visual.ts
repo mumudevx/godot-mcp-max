@@ -351,8 +351,9 @@ export const createParticles = defineTool({
     "Adds a particle node: kind gpu (default) or cpu, dimension 3d or 2d (default from the parent, else the " +
     "scene root), optionally from a preset (" +
     PRESETS.join(", ") +
-    "). A new system shows coloured particles without more calls: 3D ones draw a QuadMesh with a " +
-    "billboarded, vertex-coloured, transparent, unshaded StandardMaterial3D, 2D ones a soft round texture; GPU " +
+    "). A new system shows soft coloured particles without more calls: 3D ones draw a QuadMesh with a " +
+    "billboarded, vertex-coloured, transparent, unshaded StandardMaterial3D with a soft round texture, 2D ones " +
+    "the same texture (the preset picks the shape: soft, glow, round or square); GPU " +
     "visibility bounds are sized to the motion. Result: {path, class, process_material? (GPU), draw, preset?, " +
     "visibility_aabb | visibility_rect (GPU), warnings} (warnings include the node's configuration warnings, and " +
     "for one-shot systems that the editor plays the shot at once and then saves emitting false). " +
@@ -389,18 +390,22 @@ export const setParticleMaterial = defineTool({
     " " +
     FRIENDLY +
     " properties sets real property names (on the process material first for GPU particles, else on the node). " +
-    "draw {texture, blend: mix | add, billboard, size (3D quad size), unshaded} changes how particles are drawn. " +
+    "draw {shape: soft | glow | round | square, texture, blend: mix | add, billboard, size (3D quad size), unshaded} " +
+    "changes how particles are drawn (shape is a small round texture made for you; texture is your own). " +
     "shader puts a ShaderMaterial with a particles shader on process_material instead (params sets its " +
     "uniforms). A process material saved in its own file is edited and saved there, in the editor's global " +
-    "history, as set_shader_param does (draw then needs another call). Result: {path, written_to: " +
-    "process_material | node, changes, draw_changes, warnings}. " +
+    "history, as set_shader_param does (draw then needs another call). When the new settings carry GPU particles " +
+    "beyond the visibility bounds, the bounds grow in the same undo step (fit_bounds, default true; false leaves " +
+    "a warning instead). Result: {path, written_to: process_material | node, changes (with visibility_aabb or " +
+    "visibility_rect when they grew), draw_changes, bounds_fitted, warnings}. " +
     EDIT_RESULT,
   input: z.object({
     scene: sceneTarget,
     path: nodePath("Particle node"),
     ...friendlyInput,
     properties: z.record(z.string(), z.unknown()).optional().describe("Real property names and values."),
-    draw: z.record(z.string(), z.unknown()).optional().describe('Draw settings, for example {"blend": "add", "size": 0.4}.'),
+    draw: z.record(z.string(), z.unknown()).optional().describe('Draw settings, for example {"shape": "glow", "blend": "add", "size": 0.4}.'),
+    fit_bounds: z.boolean().default(true).describe("Grow the visibility bounds to hold the particles' motion. Default true."),
     shader: z.string().min(1).optional().describe("A particles shader file to use as the process material."),
     params: z.record(z.string(), z.unknown()).optional().describe("Uniform values for shader."),
   }),
@@ -470,7 +475,7 @@ export const getParticleInfo = defineTool({
   description:
     "Describes a particle system: emitting, amount, lifetime, one_shot, explosiveness, local_coords, settings " +
     "(the friendly keys of set_particle_material, read back), color_ramp and color_initial_ramp ([{offset, " +
-    "color}] or null), process_material {class, path?, shader?}, draw (per draw pass: mesh, material, billboard, " +
+    "color}] or null), process_material {class, path?, shader?}, draw (per draw pass: mesh, material, shape, billboard, " +
     "vertex_color, transparency, blend; in 2D: texture and material), visibility_aabb | visibility_rect (GPU), " +
     "estimated_max_particles, configuration_warnings (the warnings the Scene dock shows; null when they could " +
     "not be read) and warnings (those plus the tool's own: colours that would not show, particles that may " +

@@ -41,18 +41,8 @@ const KINDS: PackedStringArray = ["gpu", "cpu"]
 const BLENDS: PackedStringArray = ["mix", "add"]
 const RAMP_TARGETS: Dictionary[String, String] = {"over_lifetime": "color_ramp", "initial": "color_initial_ramp"}
 const ALPHA_FADES: PackedStringArray = ["in", "out", "in_out"]
-const DRAW_KEYS: PackedStringArray = ["texture", "blend", "billboard", "size", "unshaded"]
+const DRAW_KEYS: PackedStringArray = ["shape", "texture", "blend", "billboard", "size", "unshaded"]
 const MAX_STOPS: int = 64
-## The soft round texture of new 2D particle systems.
-const DOT_TEXTURE: Dictionary = {
-	"$new": "GradientTexture2D",
-	"properties": {
-		"width": ParticlePresets.DOT_TEXTURE_SIZE, "height": ParticlePresets.DOT_TEXTURE_SIZE, "fill": "radial",
-		"fill_from": [0.5, 0.5], "fill_to": [1.0, 0.5],
-		"gradient": {"$new": "Gradient", "properties": {"offsets": [0.0, 1.0], "colors": ["Color(1, 1, 1, 1)", "Color(1, 1, 1, 0)"]}},
-	},
-}
-
 var _log_buffer: LogBuffer = null
 
 
@@ -247,7 +237,95 @@ static func new_draw_mesh() -> QuadMesh:
 	return mesh
 
 
-## Applies draw settings ({"texture", "blend", "billboard", "size",
+## A new texture for a particle shape (ParticlePresets.SHAPES): a round
+## white GradientTexture2D whose alpha follows the shape's profile, or (2D
+## "square") a solid white one.
+static func new_shape_texture(shape: String) -> GradientTexture2D:
+	var spec: Dictionary = ParticlePresets.SHAPES[shape]
+	var gradient: Gradient = Gradient.new()
+	var texture: GradientTexture2D = GradientTexture2D.new()
+	texture.width = ParticlePresets.DOT_TEXTURE_SIZE
+	texture.height = ParticlePresets.DOT_TEXTURE_SIZE
+	if spec.is_empty():
+		gradient.offsets = PackedFloat32Array([0.0, 1.0])
+		gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 1)])
+	else:
+		var offsets: Array = spec["offsets"]
+		var alphas: Array = spec["alphas"]
+		var colors: PackedColorArray = PackedColorArray()
+		for alpha: Variant in alphas:
+			colors.append(Color(1, 1, 1, ParticlePresets._f(alpha)))
+		gradient.offsets = PackedFloat32Array(offsets)
+		gradient.colors = colors
+		texture.fill = GradientTexture2D.FILL_RADIAL
+		texture.fill_from = Vector2(0.5, 0.5)
+		texture.fill_to = Vector2(1.0, 0.5)
+	texture.gradient = gradient
+	return texture
+
+
+## The shape (a ParticlePresets.SHAPES name) a texture was made for, or ""
+## for any other texture.
+static func shape_of(value: Variant) -> String:
+	if not value is GradientTexture2D:
+		return ""
+	var texture: GradientTexture2D = value
+	var gradient: Gradient = texture.gradient
+	if gradient == null or texture.width != ParticlePresets.DOT_TEXTURE_SIZE or texture.height != ParticlePresets.DOT_TEXTURE_SIZE:
+		return ""
+	for name: String in ParticlePresets.SHAPES:
+		var spec: Dictionary = ParticlePresets.SHAPES[name]
+		var offsets: Array = [0.0, 1.0] if spec.is_empty() else spec["offsets"]
+		var alphas: Array = [1.0, 1.0] if spec.is_empty() else spec["alphas"]
+		var radial: bool = not spec.is_empty()
+		if (texture.fill == GradientTexture2D.FILL_RADIAL) != radial or gradient.offsets.size() != offsets.size():
+			continue
+		if radial and (not texture.fill_from.is_equal_approx(Vector2(0.5, 0.5)) or not texture.fill_to.is_equal_approx(Vector2(1.0, 0.5))):
+			continue
+		var same: bool = true
+		for i: int in offsets.size():
+			var colour: Color = gradient.colors[i]
+			if not is_equal_approx(gradient.offsets[i], ParticlePresets._f(offsets[i])) or not is_equal_approx(colour.a, ParticlePresets._f(alphas[i])) or not Color(colour.r, colour.g, colour.b).is_equal_approx(Color(1, 1, 1)):
+				same = false
+				break
+		if same:
+			return name
+	return ""
+
+
+## The texture for a shape: a built-in texture of that shape already used by
+## a particle node of the scene (so the scene stores it once), else a new one.
+static func shape_texture(root: Node, shape: String) -> GradientTexture2D:
+	var nodes: Array[Node] = [root]
+	nodes.append_array(root.find_children("*", "", true, false))
+	for candidate: Node in nodes:
+		if candidate != root and candidate.owner != root:
+			continue
+		if ParticleSettings.kind_of(candidate).is_empty():
+			continue
+		var textures: Array = [candidate.get("texture")] if candidate is CanvasItem else []
+		var kind_dim: Array = ParticleSettings.kind_of(candidate)
+		var properties: Array = []
+		if kind_dim[0] == "cpu" and kind_dim[1] == 3:
+			properties.append("mesh")
+		elif kind_dim[0] == "gpu" and kind_dim[1] == 3:
+			var passes: int = candidate.get("draw_passes")
+			for i: int in passes:
+				properties.append("draw_pass_%d" % (i + 1))
+		for property: Variant in properties:
+			var mesh_value: Variant = candidate.get(str(property))
+			if mesh_value is PrimitiveMesh:
+				var mesh: PrimitiveMesh = mesh_value
+				if mesh.material is BaseMaterial3D:
+					var material: BaseMaterial3D = mesh.material
+					textures.append(material.albedo_texture)
+		for texture: Variant in textures:
+			if shape_of(texture) == shape and ResourceFiles.own_file(_res(texture), root).is_empty():
+				return texture
+	return new_shape_texture(shape)
+
+
+## Applies draw settings ({"shape", "texture", "blend", "billboard", "size",
 ## "unshaded"}) to a particle node. fresh replaces the draw setup with the
 ## default one first (create_particles, presets). Returns null or an error.
 static func write_draw(batch: VisualBatch, node: Node, kind: String, dimension: int, node_live: bool, draw_value: Variant, fresh: bool, warnings: Array) -> Errors.McpError:
@@ -255,6 +333,10 @@ static func write_draw(batch: VisualBatch, node: Node, kind: String, dimension: 
 	for key: Variant in draw:
 		if not DRAW_KEYS.has(str(key)):
 			return Errors.invalid_params("draw has no key %s; keys: %s." % [key, ", ".join(DRAW_KEYS)])
+	if draw.has("shape") and not ParticlePresets.SHAPES.has(str(draw["shape"])):
+		return Errors.invalid_params("draw.shape must be one of: %s." % ", ".join(PackedStringArray(ParticlePresets.SHAPES.keys())), "Or pass draw.texture with a texture file.", {"allowed": ParticlePresets.SHAPES.keys()})
+	if draw.has("shape") and draw.has("texture"):
+		return Errors.invalid_params("Pass draw.shape or draw.texture, not both: a shape is a texture made for you.")
 	if draw.has("blend") and not BLENDS.has(str(draw["blend"])):
 		return Errors.invalid_params("draw.blend must be mix or add.", "", {"allowed": Array(BLENDS)})
 	for key: String in ["billboard", "unshaded"]:
@@ -296,10 +378,19 @@ static func _write_draw_3d(batch: VisualBatch, node: Node, kind: String, node_li
 		values.append(["material:billboard_mode", "particle_billboard" if draw["billboard"] == true else "disabled", "draw.billboard"])
 	if draw.has("unshaded"):
 		values.append(["material:shading_mode", "unshaded" if draw["unshaded"] == true else "per_pixel", "draw.unshaded"])
+	# The texture of a shape ("square" is none); a fresh draw setup without
+	# a texture gets the default shape.
+	var shape: String = str(draw.get("shape", ""))
+	if shape.is_empty() and fresh and not draw.has("texture"):
+		shape = ParticlePresets.DEFAULT_SHAPE
+	var shape_tex: GradientTexture2D = null
+	if not shape.is_empty() and shape != "square":
+		shape_tex = shape_texture(batch.root, shape)
 	if fresh or not editable:
 		if not fresh and mesh != null and draw.is_empty():
 			return null
 		var made: QuadMesh = new_draw_mesh()
+		(made.material as StandardMaterial3D).albedo_texture = shape_tex
 		for item: Array in values:
 			var err: Errors.McpError = batch.set_new(made, str(item[0]), item[1], "%s:%s" % [property, item[0]], str(item[2]))
 			if err != null:
@@ -322,6 +413,12 @@ static func _write_draw_3d(batch: VisualBatch, node: Node, kind: String, node_li
 			err = batch.set_new(mesh, str(item[0]), item[1], "%s:%s" % [property, item[0]], str(item[2]))
 		if err != null:
 			return err
+	if not shape.is_empty():
+		var label: String = "%s:material:albedo_texture" % property
+		if node_live:
+			batch.assign(material, "albedo_texture", shape_tex, label)
+		else:
+			(material as BaseMaterial3D).albedo_texture = shape_tex
 	return null
 
 
@@ -334,10 +431,17 @@ static func _write_draw_2d(batch: VisualBatch, node: Node, node_live: bool, draw
 			return batch.set_live(node, property, raw, property, label)
 		return batch.set_new(node, property, raw, property, label)
 	var err: Errors.McpError = null
+	var shape: String = str(draw.get("shape", ""))
+	if shape.is_empty() and fresh and not draw.has("texture") and node.get("texture") == null:
+		shape = ParticlePresets.DEFAULT_SHAPE
 	if draw.has("texture"):
 		err = put.call("texture", draw["texture"], "draw.texture")
-	elif fresh and node.get("texture") == null:
-		err = put.call("texture", DOT_TEXTURE, "draw.texture")
+	elif not shape.is_empty():
+		var texture: GradientTexture2D = shape_texture(batch.root, shape)
+		if node_live:
+			batch.assign(node, "texture", texture, "texture")
+		else:
+			node.set("texture", texture)
 	if err != null:
 		return err
 	var wants_material: bool = draw.has("blend") or draw.has("unshaded")
@@ -389,6 +493,7 @@ static func draw_summary(node: Node, kind: String, dimension: int) -> Array:
 		var texture: Variant = node.get("texture")
 		if texture is Texture2D:
 			entry["texture"] = VisualSceneCommands.summary(_res(texture))
+		entry["shape"] = _shape_name(texture, 2)
 		var material: Variant = node.get("material")
 		if material is Material:
 			entry["material"] = VisualSceneCommands.summary(_res(material))
@@ -432,8 +537,21 @@ static func draw_summary(node: Node, kind: String, dimension: int) -> Array:
 				entry["blend"] = ["mix", "add", "subtract", "multiply", "premultiplied_alpha"][base.blend_mode]
 				if base.albedo_texture != null:
 					entry["texture"] = VisualSceneCommands.summary(base.albedo_texture)
+				entry["shape"] = _shape_name(base.albedo_texture, 3)
 		out.append(entry)
 	return out
+
+
+## The draw.shape of a texture as get_particle_info reports it: a shape
+## name, "square" for no texture in 3D, "custom" for any other texture,
+## "none" for a 2D node without a texture.
+static func _shape_name(texture: Variant, dimension: int) -> String:
+	if texture == null:
+		return "square" if dimension == 3 else "none"
+	var shape: String = shape_of(texture)
+	if shape == "square" and dimension == 3:
+		return "custom"
+	return shape if not shape.is_empty() else "custom"
 
 
 ## Warnings when the draw setup of a 3D particle node would not show the
@@ -613,6 +731,31 @@ static func visibility_value(node: Node, kind: String, dimension: int) -> Varian
 	if kind != "gpu":
 		return null
 	return VariantCodec.encode(node.get("visibility_aabb" if dimension == 3 else "visibility_rect"))
+
+
+## Grows the visibility bounds of a GPU particle node so they hold the
+## motion of its current settings (with the room write_visibility leaves),
+## keeping any part of the old bounds. Does nothing (returns null) when the
+## bounds already hold it or the motion cannot be estimated; returns the new
+## encoded bounds, or an error.
+static func fit_visibility(batch: VisualBatch, node: Node, kind: String, dimension: int) -> Variant:
+	if kind != "gpu" or visibility_warning(node, kind, dimension).is_empty():
+		return null
+	var e: float = ceilf(maxf(Params.num(current_extent(node, kind, dimension)), 0.1) * 110.0) / 100.0
+	var raw: String = ""
+	var property: String = "visibility_aabb" if dimension == 3 else "visibility_rect"
+	if dimension == 3:
+		var old_box: AABB = node.get(property)
+		var box: AABB = old_box.merge(AABB(Vector3(-e, -e, -e), Vector3(2.0 * e, 2.0 * e, 2.0 * e)))
+		raw = "AABB(%s, %s, %s, %s, %s, %s)" % [box.position.x, box.position.y, box.position.z, box.size.x, box.size.y, box.size.z]
+	else:
+		var old_rect: Rect2 = node.get(property)
+		var rect: Rect2 = old_rect.merge(Rect2(-e, -e, 2.0 * e, 2.0 * e))
+		raw = "Rect2(%s, %s, %s, %s)" % [rect.position.x, rect.position.y, rect.size.x, rect.size.y]
+	var err: Errors.McpError = batch.set_value(node, true, property, raw, property, "visibility")
+	if err != null:
+		return err
+	return raw
 
 
 ## A warning when the particles may move beyond the visibility bounds (they
@@ -847,6 +990,9 @@ func set_particle_material(params: Dictionary) -> Variant:
 	var shader_param: Variant = Params.optional_string(params, "shader", "")
 	if shader_param is Errors.McpError:
 		return shader_param
+	var fit_bounds: Variant = Params.optional_bool(params, "fit_bounds", true)
+	if fit_bounds is Errors.McpError:
+		return fit_bounds
 	var shader_params: Variant = params.get("params")
 	if shader_params != null and not shader_params is Dictionary:
 		return Errors.invalid_params("params must be an object of uniform name to value.")
@@ -897,6 +1043,19 @@ func set_particle_material(params: Dictionary) -> Variant:
 	var settings_count: int = batch.plans.size()
 	if err == null and draw_param is Dictionary:
 		err = write_draw(batch, node, kind, dimension, true, draw_param, false, warnings)
+	var draw_end: int = batch.plans.size()
+	# Grow the visibility bounds in the same step, unless the caller set them
+	# or asked not to. A process material file is saved on its own, so the
+	# node's bounds cannot change in that step: then only the warning is left.
+	var fitted: Variant = null
+	var sets_bounds: bool = false
+	if properties_param is Dictionary:
+		var given: Dictionary = properties_param
+		sets_bounds = given.has("visibility_aabb") or given.has("visibility_rect")
+	if err == null and fit_bounds == true and not sets_bounds and batch.file.is_empty():
+		fitted = fit_visibility(batch, node, kind, dimension)
+		if fitted is Errors.McpError:
+			err = fitted
 	if err != null:
 		batch.discard()
 		return err
@@ -910,8 +1069,9 @@ func set_particle_material(params: Dictionary) -> Variant:
 	var result: Dictionary = {
 		"path": node_label,
 		"written_to": written_to,
-		"changes": all_changes.slice(0, settings_count),
-		"draw_changes": all_changes.slice(settings_count),
+		"changes": all_changes.slice(0, settings_count) + all_changes.slice(draw_end),
+		"draw_changes": all_changes.slice(settings_count, draw_end),
+		"bounds_fitted": fitted != null,
 		"warnings": warnings,
 	}
 	return VisualSceneCommands.finish(result, fields, info["flags"])

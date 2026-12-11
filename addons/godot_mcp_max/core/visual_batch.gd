@@ -71,6 +71,21 @@ func set_live(node: Node, path: String, raw: Variant, label: String, value_label
 	return null
 
 
+## Sets a property of a live object (a node of the scene or a resource built
+## into it) to an object the caller made or found, such as a shared texture,
+## and records it like set_live.
+func assign(object: Object, property: String, value: Object, label: String) -> void:
+	var old: Variant = object.get(property)
+	var unchanged: bool = PropertyAccess.same_value(old, value)
+	if not unchanged:
+		_snapshot(object)
+		object.set(property, value)
+	plans.append({
+		"object": object, "property": property, "sub": "", "indexed": property, "property_path": property,
+		"old": old, "old_whole": old, "new": value, "unchanged": unchanged, "label": label, "live": true,
+	})
+
+
 ## Plans a property of a resource saved in the batch's file (file mode).
 func set_in_file(resource: Resource, path: String, raw: Variant, label: String, value_label: String = "") -> Errors.McpError:
 	var planned: Variant = ResourceCommands._plan(resource, file, path, raw, value_label if not value_label.is_empty() else label)

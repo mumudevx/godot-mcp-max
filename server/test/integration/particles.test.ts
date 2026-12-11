@@ -77,7 +77,21 @@ const SCENES: Record<string, SceneKind> = {
   "presets3d.tscn": "world",
   "presets2d.tscn": "canvas",
   "pedits.tscn": "world",
+  "pshape3d.tscn": "world",
+  "pshape2d.tscn": "canvas",
+  "pbounds.tscn": "world",
+  "pbounds2d.tscn": "canvas",
 };
+const SHAPE_3D = vis("pshape3d.tscn");
+const SHAPE_2D = vis("pshape2d.tscn");
+const BOUNDS = vis("pbounds.tscn");
+const BOUNDS_2D = vis("pbounds2d.tscn");
+
+interface Fitted extends MaterialEdit {
+  bounds_fitted: boolean;
+}
+
+const subResources = (text: string, type: string): number => text.split(`[sub_resource type="${type}"`).length - 1;
 
 const close = (a: unknown, b: number): boolean => Math.abs(Number(a) - b) < 1e-4;
 
@@ -147,7 +161,12 @@ describe("particle tools", () => {
     await session.restart();
     for (const [scene, saved] of Object.entries(dumps)) {
       await session.ok("open_scene", { path: scene });
-      expect(comparable(await dump(session))).toEqual(comparable(saved));
+      // The editor plays one-shot systems and turns emitting off when the shot ends, at a time of its own.
+      const withoutShot = (d: SceneDump): unknown =>
+        (comparable(d) as Array<{ path: string; properties: Record<string, unknown> }>).map((n) =>
+          n.path.endsWith("_explosion") ? { ...n, properties: { ...n.properties, emitting: null } } : n,
+        );
+      expect(withoutShot(await dump(session))).toEqual(withoutShot(saved));
     }
     expect((await session.ok<{ errors: unknown[] }>("get_editor_errors")).errors).toEqual([]);
   });
@@ -373,5 +392,115 @@ describe("particle tools", () => {
     await rejected(session, "create_particles", { amount: "many" }, "invalid_params");
     await rejected(session, "create_particles", { texture: "res://nope.png" });
     await reopenClean(session, EDITS);
+  });
+
+  it("new systems draw a soft round texture, presets pick their shape, and a scene stores each shape once", async () => {
+    await session.ok("open_scene", { path: SHAPE_3D });
+    const fire = await session.ok<Created>("create_particles", { preset: "fire", name: "Fire" });
+    expect(fire.draw[0]).toMatchObject({ shape: "soft", texture: { class: "GradientTexture2D" }, vertex_color: true, transparency: true });
+    const plain = await session.ok<Created>("create_particles", { kind: "cpu", name: "Plain" });
+    expect(plain.draw[0]).toMatchObject({ pass: "mesh", shape: "soft" });
+    const sparks = await session.ok<Created>("create_particles", { preset: "sparks", name: "Sparks" });
+    expect(sparks.draw[0]?.shape).toBe("glow");
+    const rain = await session.ok<Created>("create_particles", { preset: "rain", name: "Rain", kind: "cpu" });
+    expect(rain.draw[0]?.shape).toBe("round");
+    await session.ok("save_scene");
+    const text = fileText(session, SHAPE_3D);
+    // Four systems, three shapes: Fire and Plain share one soft texture. Each texture is a few numbers, not pixels.
+    expect(subResources(text, "GradientTexture2D")).toBe(3);
+    expect(text).not.toMatch(/PackedByteArray|data = \{/);
+    await reopenClean(session, SHAPE_3D);
+
+    await session.ok("open_scene", { path: SHAPE_2D });
+    const flat = await session.ok<Created>("create_particles", { name: "Flat" });
+    expect(flat.draw[0]).toMatchObject({ shape: "soft", texture: { class: "GradientTexture2D" } });
+    const magic = await session.ok<Created>("create_particles", { preset: "magic", name: "Magic", kind: "cpu" });
+    expect(magic.draw[0]?.shape).toBe("glow");
+    await session.ok("save_scene");
+    await reopenClean(session, SHAPE_2D);
+  });
+
+  it("draw.shape switches the texture as one undo step and round-trips through get_particle_info for all four classes", async () => {
+    await session.ok("open_scene", { path: SHAPE_3D });
+    await editCycle<MaterialEdit>(session, {
+      scene: SHAPE_3D,
+      call: () => session.ok<MaterialEdit>("set_particle_material", { path: "Fire", draw: { shape: "round" } }),
+      live: (result) => {
+        expect(result.draw_changes.filter((c) => !c.unchanged).map((c) => c.property)).toEqual(["draw_pass_1:material:albedo_texture"]);
+      },
+      disk: (text) => expect(subResources(text, "GradientTexture2D")).toBe(3),
+    });
+    for (const c of CLASSES) {
+      await session.ok("open_scene", { path: c.scene });
+      for (const shape of ["round", "glow", "square", "soft"]) {
+        await session.ok("set_particle_material", { path: "Fx", draw: { shape } });
+        const info = await session.ok<Info>("get_particle_info", { path: "Fx" });
+        expect(info.draw[0]?.shape, `${c.cls} ${shape}`).toBe(shape);
+      }
+    }
+    await session.ok("open_scene", { path: CLASSES[0]?.scene as string });
+    await editCycle<MaterialEdit>(session, {
+      scene: CLASSES[0]?.scene as string,
+      call: () => session.ok<MaterialEdit>("set_particle_material", { path: "Fx", draw: { shape: "square" } }),
+      live: (_result, after) => {
+        const quad = builtin(node(after, "Fx").properties.draw_pass_1);
+        expect(builtin(quad.properties.material).properties.albedo_texture ?? null).toBeNull();
+      },
+      restart: false,
+    });
+    const shape = await rejected(session, "set_particle_material", { path: "Fx", draw: { shape: "star" } }, "invalid_params");
+    expect(shape.data).toMatchObject({ allowed: ["soft", "glow", "round", "square"] });
+    await rejected(session, "set_particle_material", { path: "Fx", draw: { shape: "soft", texture: "res://icon.svg" } }, "invalid_params");
+    for (const c of CLASSES) await reopenClean(session, c.scene);
+  });
+
+  it("set_particle_material grows the visibility bounds in the same undo step, unless fit_bounds is false", async () => {
+    await session.ok("open_scene", { path: BOUNDS });
+    await session.ok("create_particles", { name: "Fx" });
+    await session.ok("save_scene");
+    let grown = "";
+    await editCycle<Fitted>(session, {
+      scene: BOUNDS,
+      call: () => session.ok<Fitted>("set_particle_material", { path: "Fx", velocity: [8, 10] }),
+      live: (result, after) => {
+        expect(result.bounds_fitted).toBe(true);
+        expect(result.warnings.join(" ")).not.toContain("beyond the visibility bounds");
+        const change = changed(result);
+        expect(change).toHaveProperty("visibility_aabb");
+        grown = String(node(after, "Fx").properties.visibility_aabb);
+        expect(change.visibility_aabb).toBe(grown);
+      },
+    });
+    const half = Number(/AABB\((-?[\d.]+)/.exec(grown)?.[1]);
+    expect(half).toBeLessThan(-12);
+    const info = await session.ok<Info>("get_particle_info", { path: "Fx" });
+    expect(info.warnings).toEqual([]);
+    // Slower particles never shrink the bounds.
+    const slower = await session.ok<Fitted>("set_particle_material", { path: "Fx", velocity: [1, 2] });
+    expect(slower.bounds_fitted).toBe(false);
+    expect((await session.ok<Info>("get_particle_info", { path: "Fx" })).visibility_aabb).toBe(grown);
+    const kept = await session.ok<Fitted>("set_particle_material", { path: "Fx", velocity: [30, 40], fit_bounds: false });
+    expect(kept.bounds_fitted).toBe(false);
+    expect(kept.warnings.join(" ")).toContain("beyond the visibility bounds");
+    expect(changed(kept)).not.toHaveProperty("visibility_aabb");
+    const own = await session.ok<Fitted>("set_particle_material", { path: "Fx", velocity: [30, 40], properties: { visibility_aabb: [-1, -1, -1, 2, 2, 2] } });
+    expect(own.bounds_fitted).toBe(false);
+    await session.ok("create_particles", { name: "Cpu", kind: "cpu" });
+    expect((await session.ok<Fitted>("set_particle_material", { path: "Cpu", velocity: [30, 40] })).bounds_fitted).toBe(false);
+    await reopenClean(session, BOUNDS);
+
+    await session.ok("open_scene", { path: BOUNDS_2D });
+    await session.ok("create_particles", { name: "Fx" });
+    await session.ok("save_scene");
+    await editCycle<Fitted>(session, {
+      scene: BOUNDS_2D,
+      call: () => session.ok<Fitted>("set_particle_material", { path: "Fx", velocity: [400, 500] }),
+      live: (result) => {
+        expect(result.bounds_fitted).toBe(true);
+        expect(changed(result)).toHaveProperty("visibility_rect");
+      },
+      restart: false,
+    });
+    await reopenClean(session, BOUNDS_2D);
   });
 });
