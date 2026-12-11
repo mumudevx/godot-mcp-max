@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://cmcpscrhold01"]
+
+[ext_resource type="Script" path="res://script_fixture/mover.gd" id="1_mover"]
+
+[node name="Holder" type="Node2D"]
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Moving" type="Node2D" parent="."]
+script = ExtResource("1_mover")
+speed = 9
+
+[node name="Label" type="Label" parent="."]
+text = "hi"

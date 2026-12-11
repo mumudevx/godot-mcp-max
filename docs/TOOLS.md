@@ -41,24 +41,24 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 35 | `get_editor_selection` | Node | M1 | stable | [wiki](wiki/Node.md) |
 | 36 | `select_nodes` | Node | M1 | stable | [wiki](wiki/Node.md) |
 | 37 | `clear_editor_selection` | Node | M1 | stable | [wiki](wiki/Node.md) |
-| 38 | `list_scripts` | Script | M2 | planned |  |
-| 39 | `read_script` | Script | M2 | planned |  |
-| 40 | `create_script` | Script | M2 | planned |  |
-| 41 | `edit_script` | Script | M2 | planned |  |
-| 42 | `attach_script` | Script | M2 | planned |  |
-| 43 | `validate_script` | Script | M2 | planned |  |
-| 44 | `lint_gdscript` | Script | M2 | planned |  |
-| 45 | `get_class_reference` | Script | M2 | planned |  |
+| 38 | `list_scripts` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 39 | `read_script` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 40 | `create_script` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 41 | `edit_script` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 42 | `attach_script` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 43 | `validate_script` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 44 | `lint_gdscript` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 45 | `get_class_reference` | Script | M2a | stable | [wiki](wiki/Script.md) |
 | 46 | `build_csharp` | Script | M8 | deferred | needs Godot .NET |
-| 47 | `close_script` | Script | M2 | planned |  |
-| 48 | `reload_open_scripts` | Script | M2 | planned |  |
-| 49 | `get_open_scripts` | Script | M2 | planned |  |
-| 50 | `get_editor_errors` | Editor | M2 | planned |  |
-| 51 | `get_output_log` | Editor | M2 | planned |  |
+| 47 | `close_script` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 48 | `reload_open_scripts` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 49 | `get_open_scripts` | Script | M2a | stable | [wiki](wiki/Script.md) |
+| 50 | `get_editor_errors` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
+| 51 | `get_output_log` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
 | 52 | `get_editor_screenshot` | Editor | M2 | planned |  |
 | 53 | `get_game_screenshot` | Editor | M3 | planned |  |
 | 54 | `execute_editor_script` | Editor | M2 | planned |  |
-| 55 | `clear_output` | Editor | M2 | planned |  |
+| 55 | `clear_output` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
 | 56 | `get_signals` | Editor | M2 | planned |  |
 | 57 | `reload_plugin` | Editor | M2 | planned |  |
 | 58 | `reload_project` | Editor | M2 | planned |  |

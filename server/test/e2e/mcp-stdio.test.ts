@@ -95,6 +95,22 @@ const SCENE_TOOL_NAMES = [
   "clear_editor_selection",
 ].sort();
 
+const SCRIPT_TOOL_NAMES = [
+  "attach_script",
+  "close_script",
+  "create_script",
+  "edit_script",
+  "get_class_reference",
+  "get_open_scripts",
+  "lint_gdscript",
+  "list_scripts",
+  "read_script",
+  "reload_open_scripts",
+  "validate_script",
+];
+
+const EDITOR_TOOL_NAMES = ["clear_output", "get_editor_errors", "get_output_log"];
+
 function errorText(result: CallToolResult): string {
   expect(result.isError).toBe(true);
   const first = result.content[0];
@@ -102,11 +118,11 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the thirty-eight stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the fifty-two stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([...CORE_TOOLS, ...SCENE_TOOL_NAMES].sort());
-    expect(tools).toHaveLength(38);
+    expect(tools.map((t) => t.name).sort()).toEqual([...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES].sort());
+    expect(tools).toHaveLength(52);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -163,6 +179,10 @@ describe("MCP over stdio against a real editor", () => {
     expect((await core.listTools()).tools.map((t) => t.name).sort()).toEqual(CORE_TOOLS);
     const scene = await connectClient(["--toolsets", "scene"]);
     expect((await scene.listTools()).tools.map((t) => t.name).sort()).toEqual(SCENE_TOOL_NAMES);
+    const script = await connectClient(["--toolsets", "script"]);
+    expect((await script.listTools()).tools.map((t) => t.name).sort()).toEqual(SCRIPT_TOOL_NAMES);
+    const editor = await connectClient(["--toolsets", "editor"]);
+    expect((await editor.listTools()).tools.map((t) => t.name).sort()).toEqual(EDITOR_TOOL_NAMES);
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -419,6 +439,112 @@ describe("MCP over stdio against a real editor", () => {
     await call("delete_scene", { path: scene, permanent: true });
   });
 
+  it("each script and log tool works through the MCP client", async () => {
+    const client = await connectClient();
+    const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name}: ${JSON.stringify(result.content)}`).toBeFalsy();
+      const first = result.content[0];
+      expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+      return result.structuredContent as Record<string, unknown>;
+    };
+    const editor = editors[editors.length - 1] as GodotEditor;
+    const endpoint = editor.endpoint as { port: number; token: string };
+    const raw = await RawClient.authenticated(endpoint.port, endpoint.token);
+    try {
+      const path = "res://e2e/tools/mover.gd";
+      expect(await call("create_script", { path, extends: "Node2D", class_name: "E2eMover" })).toMatchObject({ path, created: true, class_registered: true, valid: true });
+      expect(await call("list_scripts", { path: "res://e2e/tools" })).toMatchObject({ scripts: [{ path, class_name: "E2eMover", extends: "Node2D" }], total: 1 });
+      const read = await call("read_script", { path });
+      expect(read).toMatchObject({ content: "class_name E2eMover\nextends Node2D\n", total_lines: 2 });
+      expect(
+        await call("edit_script", { path, expected_revision: read.revision, replacements: [{ old_text: "extends Node2D\n", new_text: "extends Node2D\n\n@export var speed: int = 4\n" }] }),
+      ).toMatchObject({ changes: 1, valid: true, editor_buffer: "not_open" });
+      expect(await call("validate_script", { path })).toEqual({ path, valid: true, errors: [], diagnostics: "language_server" });
+      expect(await call("lint_gdscript", { code: "extends Node\nfunc f() -> void:\n\tvar x: int = 1\n" })).toMatchObject({
+        valid: true,
+        warnings: [{ line: 3, code: "unused_variable" }],
+        indentation: { style: "tabs", matches_project: true },
+      });
+      expect(await call("get_class_reference", { class: "E2eMover" })).toMatchObject({ kind: "script", properties: [{ name: "speed", type: "int" }] });
+      expect(await call("get_class_reference", { class: "Sprite2D", member: "flip_h", sections: ["properties"] })).toMatchObject({
+        properties: [{ name: "flip_h", type: "bool", description: expect.any(String) }],
+        descriptions: true,
+      });
+      await call("create_scene", { path: "res://e2e/tools/holder.tscn", root_type: "Node2D" });
+      expect(await call("attach_script", { path: ".", script: path })).toMatchObject({ path: ".", script: path, previous_script: null, unsaved: true });
+      await call("save_scene", {});
+      const opened = await raw.request(1, "internal.open_script", { path }, 30_000);
+      expect(opened.ok).toBe(true);
+      expect(await call("get_open_scripts", {})).toEqual({ scripts: [{ path, current: true, unsaved: false }] });
+      fs.writeFileSync(`${project}/e2e/tools/mover.gd`, "class_name E2eMover\nextends Node2D\n\n@export var speed: int = 5\n");
+      expect(await call("reload_open_scripts", {})).toEqual({ reloaded: [path], kept_unsaved: [], changed: [path] });
+      expect(await call("close_script", { path })).toEqual({ path, closed: true, discarded_unsaved: false });
+      const printed = await raw.request(2, "internal.print", { kind: "error", text: "e2e log tool error" }, 30_000);
+      expect(printed.ok).toBe(true);
+      const log = await call("get_output_log", { contains: "e2e log tool" });
+      expect(log).toMatchObject({ entries: [{ kind: "error", source: "editor", text: "e2e log tool error" }] });
+      expect(await call("get_editor_errors", { since: Number(log.next) - 1 })).toMatchObject({ errors: [{ text: "e2e log tool error", count: 1 }] });
+      expect(await call("clear_output", {})).toMatchObject({ panel_cleared: true });
+      expect(await call("get_output_log", {})).toMatchObject({ entries: [] });
+      await call("delete_scene", { path: "res://e2e/tools/holder.tscn", permanent: true });
+    } finally {
+      raw.close();
+    }
+  });
+
+  it("M2a milestone: a broken script is found by file and line, fixed with edit_script, and leaves no new errors", async () => {
+    const client = await connectClient();
+    const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name}: ${JSON.stringify(result.content)}`).toBeFalsy();
+      return result.structuredContent as Record<string, unknown>;
+    };
+    const path = "res://e2e/m2a/spinner.gd";
+    const scene = "res://e2e/m2a/spinner.tscn";
+    const good = "extends Node2D\n\n@export var speed: float = 1.0\n\n\nfunc _ready() -> void:\n\trotation = speed\n\tget_tree().quit()\n";
+    // Written with a deliberate error on line 7.
+    const broken = good.replace("\trotation = speed\n", "\trotation = speed +\n");
+    const created = await call("create_script", { path, content: broken });
+    expect(created).toMatchObject({ valid: false, errors: [{ line: 7, message: expect.stringMatching(/Expected expression/) }] });
+    expect(await call("validate_script", { path })).toMatchObject({ valid: false, errors: [{ line: 7, column: expect.any(Number), message: expect.stringMatching(/Expected expression/) }] });
+    expect(await call("lint_gdscript", { path })).toMatchObject({ valid: false, errors: [{ line: 7 }] });
+    // A broken script cannot be attached.
+    await call("create_scene", { path: scene, root_type: "Node2D" });
+    const refused = (await client.callTool({ name: "attach_script", arguments: { path: ".", script: path } })) as CallToolResult;
+    expect(JSON.parse(errorText(refused))).toMatchObject({ error: { code: "invalid_params", data: { errors: [{ line: 7 }] } } });
+    // Attach a working version, then break it again on disk and run the scene: the game loads it.
+    await call("edit_script", { path, content: good });
+    await call("attach_script", { path: ".", script: path });
+    await call("save_scene", {});
+    expect(await call("edit_script", { path, content: broken })).toMatchObject({ valid: false, errors: [{ line: 7 }] });
+    const before = await call("get_editor_errors", {});
+    await call("set_project_setting", { name: "editor/run/main_run_args", value: "--headless" });
+    try {
+      const played = await call("play_scene", { mode: "custom", path: scene });
+      if (typeof played.pid === "number") trackGame(played.pid, project);
+      let found: Record<string, unknown> | undefined;
+      const deadline = Date.now() + 15_000;
+      while (!found && Date.now() < deadline) {
+        const errors = (await call("get_editor_errors", { since: before.next })).errors as Array<Record<string, unknown>>;
+        found = errors.find((e) => e.source === "game" && e.file === path);
+        if (!found) await new Promise((r) => setTimeout(r, 200));
+      }
+      expect(found).toMatchObject({ kind: "error", file: path, line: 7, text: expect.stringMatching(/Expected expression/) });
+      await call("stop_scene", {});
+    } finally {
+      await call("set_project_setting", { name: "editor/run/main_run_args", reset: true });
+    }
+    // Fix it, check it, and see that nothing new is reported after a clear.
+    const fixed = await call("edit_script", { path, replacements: [{ old_text: "\trotation = speed +\n", new_text: "\trotation = speed\n" }] });
+    expect(fixed).toMatchObject({ valid: true, errors: [], warnings: [], changes: 1 });
+    expect(await call("validate_script", { path })).toMatchObject({ valid: true, errors: [] });
+    const cleared = await call("clear_output", {});
+    expect(await call("lint_gdscript", { path })).toMatchObject({ valid: true, errors: [], warnings: [] });
+    expect(await call("get_editor_errors", {})).toMatchObject({ errors: [], next: cleared.next });
+    await call("delete_scene", { path: scene, permanent: true });
+  });
+
   it("M1 acceptance: builds a 3D scene with stable tools, reloads it in a fresh editor, and undoes back to empty", async () => {
     const client = await connectClient();
     let steps = 0;
@@ -528,6 +654,19 @@ describe("MCP over stdio against a real editor", () => {
       ["set_anchor_preset", { path: "A", preset: "middle" }],
       ["select_nodes", { paths: [] }],
       ["get_node_properties", { path: "A", limit: 1001 }],
+      ["list_scripts", { limit: 2001 }],
+      ["read_script", { path: "res://a.gd", max_lines: 5001 }],
+      ["create_script", { path: "" }],
+      ["edit_script", { path: "res://a.gd", replacements: [] }],
+      ["edit_script", { path: "res://a.gd", line_edits: [{ start_line: 1, text: "x" }] }],
+      ["attach_script", { path: "A" }],
+      ["lint_gdscript", { code: 5 }],
+      ["get_class_reference", { class: "Node", sections: ["methodz"] }],
+      ["close_script", {}],
+      ["reload_open_scripts", { paths: "res://a.gd" }],
+      ["get_output_log", { kinds: ["fatal"] }],
+      ["get_output_log", { source: "both" }],
+      ["get_editor_errors", { limit: 0 }],
     ];
     for (const [name, args] of bad) {
       const result = (await client.callTool({ name, arguments: args })) as CallToolResult;

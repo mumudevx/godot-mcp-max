@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestone M1: M0 (foundation), M1a (project read tools), M1b (project write tools), M1c (scene tools) and M1d (node tools). Thirty-eight tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools) and M2a (script tools and editor logs). Fifty-two tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -56,6 +56,30 @@ In the `scene` toolset:
 | `get_editor_selection` | Returns the nodes selected in the Scene dock. |
 | `select_nodes` | Selects nodes and shows one in the Inspector. |
 | `clear_editor_selection` | Deselects every node. |
+
+In the `script` toolset:
+
+| Tool | What it does |
+|---|---|
+| `list_scripts` | Lists the GDScript files of a folder with `class_name`, base class, `@tool` and line count. |
+| `read_script` | Returns lines of a script as they are on disk, with a revision hash. |
+| `create_script` | Writes a new script; its UID and `class_name` are usable at once; reports errors and warnings. |
+| `edit_script` | Changes a script by exact text replacements, line ranges or whole content, all or nothing, keeping line endings; open script tabs follow. |
+| `attach_script` | Sets or removes the script of a node, as one undo step that restores the old script's values. |
+| `validate_script` | Checks that a script compiles, with line and column of each error. |
+| `lint_gdscript` | Errors, warnings (following the project's warning settings) and indentation of a file or of unsaved text. |
+| `get_class_reference` | Methods, properties, signals, constants, enums and theme items of an engine, built-in or project class, with the editor version's descriptions. |
+| `get_open_scripts` | Lists the script editor's tabs and which have unsaved edits. |
+| `close_script` | Closes a script tab, refusing unsaved edits unless told to drop them (Godot 4.7). |
+| `reload_open_scripts` | Makes open tabs show their files as they are on disk, keeping tabs with unsaved edits, without dialogs (Godot 4.7). |
+
+In the `editor` toolset:
+
+| Tool | What it does |
+|---|---|
+| `get_output_log` | Reads the editor's log and the running game's output, with a cursor, kind, source and text filters. |
+| `get_editor_errors` | Errors and warnings of the editor and the game with script file, line and stack; identical ones folded. |
+| `clear_output` | Clears the log the tools read and the editor's Output panel. |
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept.
 
@@ -131,6 +155,7 @@ server/test/e2e/           an MCP client over stdio against the built server and
 test/fixtures/project/     the Godot project the tests use
 test/fixtures/scenes/      scenes and scripts the scene tests add to it
 test/fixtures/nodes/       scenes, scripts and resources the node tests add to it
+test/fixtures/scripts/     scripts and scenes the script and log tests add to it
 docs/                      analysis, plan, tool tracker, wiki
 ```
 
@@ -157,6 +182,6 @@ Games started by the scene tests run with `--headless` (the test project sets `e
 
 Tests run with an isolated home folder: every Godot process the tests start (import, editors, the analyzer, probes) gets `HOME` (and the XDG folders; `USERPROFILE`, `APPDATA` and `LOCALAPPDATA` on Windows) pointing at a temp folder made for the run and removed afterwards. Editor settings, `app_userdata` and caches therefore go there, never into your own Godot configuration; a test checks this. The `delete_scene` test that uses the real system trash runs only on macOS: macOS moves files on the boot volume to your own Trash whatever `HOME` says, so that test creates a small disk image, mounts it inside the test project, and deletes a file on it, which lands in the image's own trash folder; the image is detached and removed afterwards.
 
-Integration test files run in parallel (four at a time; each has its own temp project and editor port). End-to-end tests run one after another.
+Integration test files run in parallel (four at a time; each has its own temp project and editor port). Every test editor also gets a free port of its own for the GDScript language server (`--lsp-port`), so parallel editors never share one and none talks to an editor you have open on the default port 6005. End-to-end tests run one after another.
 
 The integration suite also runs the GDScript analyzer over the addon with every warning, including the static-typing ones, treated as an error.

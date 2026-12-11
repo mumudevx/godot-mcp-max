@@ -39,14 +39,22 @@ export class ToolSession {
     public client: RawClient,
   ) {}
 
-  static async start(mutate?: (dir: string) => void, options: { env?: NodeJS.ProcessEnv } = {}): Promise<ToolSession> {
+  static async start(
+    mutate?: (dir: string) => void,
+    options: { env?: NodeJS.ProcessEnv; lspPort?: number | false } = {},
+  ): Promise<ToolSession> {
     const projectDir = await createTestProject({
       mutate: (dir) => {
         writeGeneratedFiles(dir);
         mutate?.(dir);
       },
     });
-    const editor = await startEditor({ projectDir, removeProjectOnStop: true, ...(options.env ? { env: options.env } : {}) });
+    const editor = await startEditor({
+      projectDir,
+      removeProjectOnStop: true,
+      ...(options.env ? { env: options.env } : {}),
+      ...(options.lspPort !== undefined ? { lspPort: options.lspPort } : {}),
+    });
     const endpoint = editor.endpoint as Endpoint;
     const client = await RawClient.authenticated(endpoint.port, endpoint.token);
     const session = new ToolSession(editor, client);

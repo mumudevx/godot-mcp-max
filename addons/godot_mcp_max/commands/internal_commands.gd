@@ -95,7 +95,14 @@ func get_logs(params: Dictionary) -> Variant:
 	var raw: Variant = params.get("since", 0)
 	if not (raw is float or raw is int):
 		return Errors.invalid_params("since must be a number.")
-	return _log_buffer.get_since(int(_to_float(raw)))
+	# Every entry the editor logged, also the ones clear_output hid; game
+	# output only when include_game is set (the test harness checks editor
+	# errors, and some tests provoke errors in games on purpose).
+	var result: Dictionary = _log_buffer.get_since(int(_to_float(raw)), true)
+	if params.get("include_game") != true:
+		var entries: Array = result["entries"]
+		result["entries"] = entries.filter(func(entry: Dictionary) -> bool: return entry.get("source") != LogBuffer.SOURCE_GAME)
+	return result
 
 
 ## Asks the editor to quit normally, after this response has been sent. Lets

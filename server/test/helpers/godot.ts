@@ -1,5 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -213,6 +214,26 @@ export interface StartEditorOptions {
   /** Wait for the endpoint file (default true). */
   waitForEndpoint?: boolean;
   timeoutMs?: number;
+  /**
+   * Port of the editor's GDScript language server. By default every test
+   * editor gets a free port of its own (--lsp-port), so parallel editors do
+   * not share one server and none talks to a developer's own editor on the
+   * default port 6005. false starts the editor without --lsp-port.
+   */
+  lspPort?: number | false;
+}
+
+/** A TCP port that is free on 127.0.0.1 right now. */
+export async function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
 }
 
 export class GodotEditor {
@@ -310,6 +331,7 @@ export async function startEditor(options: StartEditorOptions = {}): Promise<God
   const ownsProject = options.projectDir === undefined || options.removeProjectOnStop === true;
   const projectDir = options.projectDir ?? (await createTestProject());
   const args = [...(options.headless === false ? [] : ["--headless"]), "--editor", "--path", projectDir];
+  if (options.lspPort !== false) args.push("--lsp-port", String(options.lspPort ?? (await freePort())));
   const env: NodeJS.ProcessEnv = godotEnv(options.env);
   if (options.testMode !== false) env.GODOT_MCP_MAX_TEST = "1";
   else delete env.GODOT_MCP_MAX_TEST;

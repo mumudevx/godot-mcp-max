@@ -24,17 +24,31 @@ const NodePropertyCommands := preload("res://addons/godot_mcp_max/commands/node_
 const NodeLinkCommands := preload("res://addons/godot_mcp_max/commands/node_link_commands.gd")
 const SelectionCommands := preload("res://addons/godot_mcp_max/commands/selection_commands.gd")
 const GameSession := preload("res://addons/godot_mcp_max/core/game_session.gd")
+const LaunchArgs := preload("res://addons/godot_mcp_max/core/launch_args.gd")
+const GdDiagnostics := preload("res://addons/godot_mcp_max/core/gd_diagnostics.gd")
+const ClassDocs := preload("res://addons/godot_mcp_max/core/class_docs.gd")
+const GameLog := preload("res://addons/godot_mcp_max/core/game_log.gd")
+const ScriptCommands := preload("res://addons/godot_mcp_max/commands/script_commands.gd")
+const ScriptCheckCommands := preload("res://addons/godot_mcp_max/commands/script_check_commands.gd")
+const ScriptEditorCommands := preload("res://addons/godot_mcp_max/commands/script_editor_commands.gd")
+const LogCommands := preload("res://addons/godot_mcp_max/commands/log_commands.gd")
+const InternalScriptCommands := preload("res://addons/godot_mcp_max/commands/internal_script_commands.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
 const TEST_ENV: String = "GODOT_MCP_MAX_TEST"
 const LOG_PREFIX: String = "[godot-mcp-max]"
+## How often the running game's log file is read while a game runs.
+const GAME_LOG_POLL_SECONDS: float = 0.25
 
 var _log_buffer: LogBuffer = null
 var _router: CommandRouter = null
 var _server: WsServer = null
 var _endpoint: EndpointFile = null
 var _game_session: GameSession = null
+var _diagnostics: GdDiagnostics = null
+var _game_log: GameLog = null
+var _game_log_timer: Timer = null
 ## Command objects stay referenced for as long as their Callables are routed.
 var _command_sets: Array[RefCounted] = []
 var _active: bool = false
@@ -79,6 +93,27 @@ func _enter_tree() -> void:
 	var selection_commands: SelectionCommands = SelectionCommands.new(_log_buffer)
 	selection_commands.register(_router)
 	_command_sets.append(selection_commands)
+	_diagnostics = GdDiagnostics.new(_log_buffer)
+	var class_docs: ClassDocs = ClassDocs.new()
+	var script_commands: ScriptCommands = ScriptCommands.new(_diagnostics)
+	script_commands.register(_router)
+	_command_sets.append(script_commands)
+	var script_check_commands: ScriptCheckCommands = ScriptCheckCommands.new(_diagnostics, class_docs)
+	script_check_commands.register(_router)
+	_command_sets.append(script_check_commands)
+	var script_editor_commands: ScriptEditorCommands = ScriptEditorCommands.new(_log_buffer, _diagnostics)
+	script_editor_commands.register(_router)
+	_command_sets.append(script_editor_commands)
+	_game_log = GameLog.new(_log_buffer, _game_session)
+	var log_commands: LogCommands = LogCommands.new(_log_buffer, _game_log)
+	log_commands.register(_router)
+	_command_sets.append(log_commands)
+	_game_log_timer = Timer.new()
+	_game_log_timer.name = "GodotMcpMaxGameLog"
+	_game_log_timer.wait_time = GAME_LOG_POLL_SECONDS
+	_game_log_timer.timeout.connect(_poll_game_log)
+	add_child(_game_log_timer)
+	_game_log_timer.start()
 	if OS.get_environment(TEST_ENV) == "1":
 		var internal_commands: InternalCommands = InternalCommands.new(_log_buffer)
 		internal_commands.register(_router)
@@ -89,6 +124,9 @@ func _enter_tree() -> void:
 		var internal_scene_commands: InternalSceneCommands = InternalSceneCommands.new(_log_buffer, _game_session)
 		internal_scene_commands.register(_router)
 		_command_sets.append(internal_scene_commands)
+		var internal_script_commands: InternalScriptCommands = InternalScriptCommands.new(_diagnostics)
+		internal_script_commands.register(_router)
+		_command_sets.append(internal_script_commands)
 
 	var token: String = Crypto.new().generate_random_bytes(32).hex_encode()
 	var project_path: String = ProjectCommands.project_path()
@@ -138,8 +176,21 @@ func _exit_tree() -> void:
 	_teardown()
 
 
+func _poll_game_log() -> void:
+	if _game_log != null:
+		_game_log.poll()
+
+
 func _teardown() -> void:
 	_active = false
+	if _game_log_timer != null:
+		_game_log_timer.stop()
+		_game_log_timer.queue_free()
+		_game_log_timer = null
+	_game_log = null
+	if _diagnostics != null:
+		_diagnostics.close()
+		_diagnostics = null
 	if _endpoint != null:
 		_endpoint.remove()
 		_endpoint = null
@@ -162,7 +213,7 @@ func _teardown() -> void:
 static func _should_run() -> bool:
 	if not Engine.is_editor_hint():
 		return false
-	for arg: String in _launch_arguments():
+	for arg: String in LaunchArgs.arguments():
 		if _is_tool_run_argument(arg):
 			return false
 	return true
@@ -170,34 +221,3 @@ static func _should_run() -> bool:
 
 static func _is_tool_run_argument(arg: String) -> bool:
 	return arg == "--import" or arg.begins_with("--export-")
-
-
-## The editor's launch arguments. OS.get_cmdline_args() drops the engine
-## options it consumed (in Godot 4.7, `--import` is reported as just
-## `--editor`), so the real command line is read from the operating system.
-static func _launch_arguments() -> PackedStringArray:
-	var args: PackedStringArray = OS.get_cmdline_args()
-	var pid: int = OS.get_process_id()
-	match OS.get_name():
-		"Linux", "FreeBSD", "NetBSD", "OpenBSD", "BSD":
-			var raw: PackedByteArray = FileAccess.get_file_as_bytes("/proc/%d/cmdline" % pid)
-			if not raw.is_empty():
-				for part: String in raw.get_string_from_utf8().split(String.chr(0), false):
-					args.append(part)
-			else:
-				args.append_array(_run_for_words("ps", ["-o", "args=", "-p", str(pid)]))
-		"macOS":
-			args.append_array(_run_for_words("ps", ["-o", "command=", "-p", str(pid)]))
-		"Windows":
-			args.append_array(_run_for_words("powershell.exe", [
-				"-NoProfile", "-NonInteractive", "-Command",
-				"(Get-CimInstance Win32_Process -Filter 'ProcessId=%d').CommandLine" % pid,
-			]))
-	return args
-
-
-static func _run_for_words(command: String, arguments: PackedStringArray) -> PackedStringArray:
-	var output: Array = []
-	if OS.execute(command, arguments, output, true) != 0 or output.is_empty():
-		return PackedStringArray()
-	return str(output[0]).strip_edges().split(" ", false)

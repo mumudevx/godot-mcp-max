@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the thirty-eight M0 to M1d tools, all stable", () => {
+  it("has unique names and exactly the fifty-two M0 to M2a tools, all stable", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -101,6 +101,20 @@ describe("the shipped manifest", () => {
       ["get_editor_selection", "scene", "stable"],
       ["select_nodes", "scene", "stable"],
       ["clear_editor_selection", "scene", "stable"],
+      ["list_scripts", "script", "stable"],
+      ["read_script", "script", "stable"],
+      ["create_script", "script", "stable"],
+      ["edit_script", "script", "stable"],
+      ["attach_script", "script", "stable"],
+      ["validate_script", "script", "stable"],
+      ["lint_gdscript", "script", "stable"],
+      ["get_class_reference", "script", "stable"],
+      ["get_open_scripts", "script", "stable"],
+      ["close_script", "script", "stable"],
+      ["reload_open_scripts", "script", "stable"],
+      ["get_output_log", "editor", "stable"],
+      ["get_editor_errors", "editor", "stable"],
+      ["clear_output", "editor", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

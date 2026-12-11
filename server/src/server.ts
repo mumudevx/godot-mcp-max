@@ -18,6 +18,8 @@ import {
 } from "./tools/project.js";
 import { SCENE_TOOLS } from "./tools/scene.js";
 import { NODE_TOOLS } from "./tools/node.js";
+import { SCRIPT_TOOLS } from "./tools/script.js";
+import { EDITOR_TOOLS } from "./tools/editor.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -34,6 +36,8 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   removeAutoload,
   ...SCENE_TOOLS,
   ...NODE_TOOLS,
+  ...SCRIPT_TOOLS,
+  ...EDITOR_TOOLS,
 ];
 
 export interface CreateServerOptions {

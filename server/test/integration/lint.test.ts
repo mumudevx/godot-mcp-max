@@ -53,7 +53,7 @@ describe("GDScript analyzer", () => {
 
   it("reports no warnings or errors in any addon script, with every warning treated as an error", async () => {
     const scripts = listScripts(ADDON_DIR);
-    expect(scripts.length).toBeGreaterThanOrEqual(35);
+    expect(scripts.length).toBeGreaterThanOrEqual(47);
     for (const required of [
       "core/variant_codec.gd", "core/paths.gd", "core/params.gd", "core/fuzzy.gd", "core/editor_files.gd",
       "core/value_parser.gd", "core/editor_ui.gd", "core/reserved_names.gd",
@@ -64,6 +64,10 @@ describe("GDScript analyzer", () => {
       "core/node_rules.gd", "core/node_references.gd", "core/property_access.gd",
       "commands/node_commands.gd", "commands/node_property_commands.gd", "commands/node_link_commands.gd",
       "commands/selection_commands.gd",
+      "core/launch_args.gd", "core/script_text.gd", "core/script_files.gd", "core/script_tabs.gd",
+      "core/gd_diagnostics.gd", "core/class_docs.gd", "core/game_log.gd",
+      "commands/script_commands.gd", "commands/script_check_commands.gd", "commands/script_editor_commands.gd",
+      "commands/log_commands.gd", "commands/internal_script_commands.gd",
     ]) {
       expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
     }

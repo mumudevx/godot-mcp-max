@@ -32,11 +32,27 @@ extends RefCounted
 ##   that tab (not in the Output log, and EditorDebuggerPlugin cannot capture
 ##   them). play_scene reads them from the tab's Tree inside the internal
 ##   ScriptEditorDebugger node.
+##
+## The log tools use two more:
+## - The Output panel (internal class EditorLog) has no API. clear_output
+##   presses the panel's own Clear button, found as the Button inside
+##   EditorLog whose shortcut is the editor shortcut editor/clear_output
+##   (EditorSettings.get_shortcut). Without that button nothing is cleared
+##   and the tool says so. Test support reads the panel's RichTextLabel text.
+## - The debugger's break reason. A parse or compile error in a script the
+##   game loads is sent to the debugger only (the game breaks with it as the
+##   reason; it is not printed, so it is not in the game's log file).
+##   ScriptEditorDebugger emits breaked(reallydid, can_debug, reason,
+##   has_stackdump) and then stack_dump(frames); core/game_log.gd connects to
+##   those signals of every ScriptEditorDebugger node to log the reason with
+##   the script location. Without the signals such errors are not logged.
 
 const PROJECT_SETTINGS_EDITOR: String = "ProjectSettingsEditor"
 const SECTIONED_INSPECTOR: String = "SectionedInspector"
 const AUTOLOAD_SETTINGS: String = "EditorAutoloadSettings"
 const SCRIPT_EDITOR_DEBUGGER: String = "ScriptEditorDebugger"
+const EDITOR_LOG: String = "EditorLog"
+const CLEAR_OUTPUT_SHORTCUT: String = "editor/clear_output"
 ## The Errors tab of a debugger session is named "Errors" or "Errors (n)".
 const ERRORS_TAB_PREFIX: String = "Errors"
 
@@ -165,6 +181,23 @@ static func close_new_dialogs(before: Array[Window]) -> Array:
 # --- debugger errors -------------------------------------------------------
 
 
+## Every ScriptEditorDebugger node (one per debugger session tab). They are
+## siblings in the debugger's tab container.
+static func script_debuggers() -> Array[Node]:
+	var out: Array[Node] = []
+	var first: Node = find_node(SCRIPT_EDITOR_DEBUGGER)
+	if first == null:
+		return out
+	var parent: Node = first.get_parent()
+	if parent == null:
+		out.append(first)
+		return out
+	for child: Node in parent.get_children(true):
+		if child.is_class(SCRIPT_EDITOR_DEBUGGER):
+			out.append(child)
+	return out
+
+
 ## The Tree of the Errors tab of the first debugger session, or null.
 static func debugger_errors_tree() -> Tree:
 	var debugger: Node = find_node(SCRIPT_EDITOR_DEBUGGER)
@@ -207,3 +240,52 @@ static func debugger_errors() -> Array:
 		out.append(entry)
 		item = item.get_next()
 	return out
+
+
+# --- output panel ----------------------------------------------------------
+
+
+## The Clear button of the Output panel, or null.
+static func output_clear_button() -> Button:
+	var panel: Node = find_node(EDITOR_LOG)
+	if panel == null:
+		return null
+	var settings: EditorSettings = EditorInterface.get_editor_settings()
+	var wanted: Shortcut = null
+	if settings != null and settings.has_method("get_shortcut"):
+		var found: Variant = settings.call("get_shortcut", CLEAR_OUTPUT_SHORTCUT)
+		if found is Shortcut:
+			wanted = found
+	if wanted == null:
+		return null
+	var stack: Array[Node] = [panel]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is Button:
+			var button: Button = node
+			if button.shortcut == wanted:
+				return button
+		stack.append_array(node.get_children(true))
+	return null
+
+
+## Clears the Output panel the way its Clear button does. Returns false when
+## the button could not be found.
+static func clear_output_panel() -> bool:
+	var button: Button = output_clear_button()
+	if button == null:
+		return false
+	button.pressed.emit()
+	return true
+
+
+## The text the Output panel shows, or null when it cannot be found.
+static func output_panel_text() -> Variant:
+	var panel: Node = find_node(EDITOR_LOG)
+	if panel == null:
+		return null
+	var label: Node = find_node("RichTextLabel", panel)
+	if label is RichTextLabel:
+		var rich: RichTextLabel = label
+		return rich.get_parsed_text()
+	return null
