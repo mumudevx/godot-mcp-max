@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { EditorClient } from "./bridge/editor-client.js";
 import { findProject } from "./bridge/discovery.js";
+import { RichResult } from "./tools/results.js";
 import { GodotError } from "./bridge/errors.js";
 import { SERVER_NAME, SERVER_VERSION, type ServerConfig } from "./config.js";
 import { waitForEditor } from "./tools/connection.js";
@@ -60,11 +61,19 @@ function logToStderr(message: string): void {
   process.stderr.write(`[${SERVER_NAME}] ${message}\n`);
 }
 
-/** Text block plus structuredContent carrying the same JSON. */
-export function successResult(result: Record<string, unknown>): CallToolResult {
+/**
+ * Text block plus structuredContent carrying the same JSON. A RichResult
+ * adds its images as image blocks after the text.
+ */
+export function successResult(result: Record<string, unknown> | RichResult): CallToolResult {
+  const structured = result instanceof RichResult ? result.structured : result;
+  const images = result instanceof RichResult ? result.images : [];
   return {
-    content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-    structuredContent: result,
+    content: [
+      { type: "text", text: JSON.stringify(structured, null, 2) },
+      ...images.map((image) => ({ type: "image" as const, data: image.data, mimeType: image.mimeType })),
+    ],
+    structuredContent: structured,
   };
 }
 

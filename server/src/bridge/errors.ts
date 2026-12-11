@@ -14,7 +14,8 @@ export type EditorErrorCode =
   | "game_not_running"
   | "already_exists"
   | "no_scene_open"
-  | "already_playing";
+  | "already_playing"
+  | "headless_editor";
 
 export type BridgeErrorCode =
   | "project_not_found"

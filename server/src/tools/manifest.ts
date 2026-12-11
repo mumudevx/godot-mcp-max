@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { EditorClient } from "../bridge/editor-client.js";
 import type { ServerConfig } from "../config.js";
+import type { RichResult } from "./results.js";
 
 export type ToolStatus = "wip" | "stable" | "deferred";
 
@@ -25,7 +26,8 @@ export interface ToolDefinition<S extends ToolInputSchema = ToolInputSchema> {
   minGodot?: string;
   /** Set for tools that talk to the editor; the server checks minGodot first. */
   usesEditor?: boolean;
-  handler: (args: z.infer<S>, ctx: ToolContext) => Promise<Record<string, unknown>>;
+  /** Returns the JSON result, or a RichResult to add images. */
+  handler: (args: z.infer<S>, ctx: ToolContext) => Promise<Record<string, unknown> | RichResult>;
 }
 
 /** Declares a tool. Keeps the handler's argument type tied to its schema. */

@@ -41,7 +41,7 @@ export class ToolSession {
 
   static async start(
     mutate?: (dir: string) => void,
-    options: { env?: NodeJS.ProcessEnv; lspPort?: number | false } = {},
+    options: { env?: NodeJS.ProcessEnv; lspPort?: number | false; headless?: boolean } = {},
   ): Promise<ToolSession> {
     const projectDir = await createTestProject({
       mutate: (dir) => {
@@ -54,6 +54,7 @@ export class ToolSession {
       removeProjectOnStop: true,
       ...(options.env ? { env: options.env } : {}),
       ...(options.lspPort !== undefined ? { lspPort: options.lspPort } : {}),
+      ...(options.headless !== undefined ? { headless: options.headless } : {}),
     });
     const endpoint = editor.endpoint as Endpoint;
     const client = await RawClient.authenticated(endpoint.port, endpoint.token);
@@ -103,6 +104,37 @@ export class ToolSession {
     this.editor = await startEditor({ projectDir, removeProjectOnStop: true, ...(this.env ? { env: this.env } : {}) });
     const endpoint = this.editor.endpoint as Endpoint;
     this.client = await RawClient.authenticated(endpoint.port, endpoint.token);
+  }
+
+  /**
+   * Follows an editor that restarted itself as process newPid (see
+   * GodotEditor.followRestart) and connects to it.
+   */
+  async followRestart(newPid: number): Promise<void> {
+    this.client.close();
+    const endpoint = await this.editor.followRestart(newPid);
+    this.client = await RawClient.authenticated(endpoint.port, endpoint.token);
+  }
+
+  /** Connects again after the plugin restarted (a new token in the endpoint file). */
+  async reconnect(previousToken: string, timeoutMs = 30_000): Promise<Endpoint> {
+    this.client.close();
+    const file = path.join(this.projectDir, ".godot", "mcp_max", "endpoint.json");
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      try {
+        const endpoint = JSON.parse(fs.readFileSync(file, "utf8")) as Endpoint;
+        if (endpoint.token !== previousToken && endpoint.pid === this.editor.pid) {
+          this.client = await RawClient.authenticated(endpoint.port, endpoint.token);
+          this.editor.endpoint = endpoint;
+          return endpoint;
+        }
+      } catch {
+        // Not written yet.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error(`No new plugin instance wrote ${file} within ${timeoutMs} ms. Output:\n${this.editor.output}`);
   }
 
   /** The text of project.godot on disk. */

@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools) and M2a (script tools and editor logs). Fifty-two tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs) and M2b (editor tools). Sixty-two tools are available; two more are in progress (`wip`, registered with `GODOT_MCP_MAX_INCLUDE_WIP=1`). In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -80,6 +80,18 @@ In the `editor` toolset:
 | `get_output_log` | Reads the editor's log and the running game's output, with a cursor, kind, source and text filters. |
 | `get_editor_errors` | Errors and warnings of the editor and the game with script file, line and stack; identical ones folded. |
 | `clear_output` | Clears the log the tools read and the editor's Output panel. |
+| `execute_editor_script` | Runs GDScript inside the editor: the escape hatch, with the editor's full rights and no undo unless the code uses it. |
+| `get_signals` | A node's signals with arguments, declaring class and connections. |
+| `get_unsaved_state` | Which open scenes and script buffers have unsaved changes. |
+| `save_all` | Saves every unsaved scene and script buffer without dialogs; never-saved scenes are listed. |
+| `reload_project` | Rescans and reloads files changed on disk, or restarts the editor (same command line) and waits for it. |
+| `reload_plugin` | Disables and enables this plugin so changed plugin code runs, after checking it compiles. |
+| `set_auto_dismiss` | Closes blocking editor dialogs as they appear and records them. |
+| `show_editor_dock` | Brings a main screen, dock or bottom panel to the front. |
+| `get_editor_camera` | Reads the 3D or 2D editor view. |
+| `compare_screenshots` | Pixel comparison of two images with changed ratio, bounding box, regions and a diff image. |
+
+In progress (`wip`): `set_editor_camera` (moves the editor view; tested headless only) and `get_editor_screenshot` (returns an image; needs a windowed editor, not yet tested there).
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept.
 
@@ -176,7 +188,7 @@ The integration and e2e suites need Godot. They use `godot` from `PATH`, or the 
 GODOT_BIN=/path/to/Godot npm run test:integration
 ```
 
-Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
+Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The one exception is the windowed screenshot test, which runs only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and opens a normal editor window. Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
 
 Games started by the scene tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too.
 

@@ -46,6 +46,43 @@ extends RefCounted
 ##   has_stackdump) and then stack_dump(frames); core/game_log.gd connects to
 ##   those signals of every ScriptEditorDebugger node to log the reason with
 ##   the script location. Without the signals such errors are not logged.
+##
+## The editor tools (M2b) use these:
+## - Main screens. EditorInterface.set_main_screen_editor() is public; the
+##   list of main screens is read from the toggle buttons the main screen bar
+##   holds (internal EditorMainScreen; each button's text is the screen's
+##   name, which is what set_main_screen_editor takes), and the current one
+##   is the pressed button.
+## - Docks and bottom panels. Since Godot 4.6 every dock, including the
+##   bottom panels, is an EditorDock with a public make_visible(). They are
+##   found by class in the editor tree; their name is the title the editor
+##   shows. A dock whose parent is the internal EditorBottomPanel is a
+##   bottom panel.
+## - The 3D editor camera. The camera of each 3D viewport is public
+##   (get_editor_viewport_3d(i).get_camera_3d()), but its transform is
+##   recomputed from the viewport's internal navigation state (View3DController
+##   cursor: pivot, x and y rotation, distance) whenever the view moves, so
+##   setting the camera directly would not last. The navigation state is
+##   changed the way the user changes it: synthetic input events emitted on
+##   the gui_input signal of the viewport's input surface (the Control whose
+##   gui_input is connected to Node3DEditorViewport::_sinput): mouse motion
+##   with the orbit or pan mouse button held, magnify gestures for the
+##   distance, and the items of the viewport's View menu that carry the
+##   editor shortcuts spatial_editor/focus_origin and
+##   spatial_editor/switch_perspective_orthogonal (their id_pressed signal is
+##   emitted, as choosing the item does).
+## - The 2D editor view. CanvasItemEditor.center_at() is bound (centres the
+##   view on a canvas point, offset rounded to whole pixels); the zoom is set
+##   by emitting zoom_changed on the internal EditorZoomWidget, as its own
+##   buttons do. The view is read from the edited scene's global canvas
+##   transform (get_editor_viewport_2d()), which CanvasItemEditor sets to
+##   scale(zoom) and origin -offset * zoom.
+## - Scene tabs. save_all saves each unsaved scene by making it current;
+##   to make a never-saved scene current again afterwards (it has no path
+##   for open_scene_from_path) the tab is selected on the TabBar of the
+##   internal EditorSceneTabs, which switches scenes as a click does.
+## - Dialog actions. set_auto_dismiss presses a dialog's own OK or Cancel
+##   button (pressed.emit()) or hides it, with public AcceptDialog API.
 
 const PROJECT_SETTINGS_EDITOR: String = "ProjectSettingsEditor"
 const SECTIONED_INSPECTOR: String = "SectionedInspector"
@@ -55,6 +92,13 @@ const EDITOR_LOG: String = "EditorLog"
 const CLEAR_OUTPUT_SHORTCUT: String = "editor/clear_output"
 ## The Errors tab of a debugger session is named "Errors" or "Errors (n)".
 const ERRORS_TAB_PREFIX: String = "Errors"
+const EDITOR_MAIN_SCREEN: String = "EditorMainScreen"
+const EDITOR_DOCK: String = "EditorDock"
+const EDITOR_BOTTOM_PANEL: String = "EditorBottomPanel"
+const NODE_3D_EDITOR_VIEWPORT: String = "Node3DEditorViewport"
+const CANVAS_ITEM_EDITOR: String = "CanvasItemEditor"
+const EDITOR_ZOOM_WIDGET: String = "EditorZoomWidget"
+const SURFACE_INPUT_METHOD: String = "_sinput"
 
 static var _cache: Dictionary[String, int] = {}
 
@@ -289,3 +333,252 @@ static func output_panel_text() -> Variant:
 		var rich: RichTextLabel = label
 		return rich.get_parsed_text()
 	return null
+
+
+# --- main screens ----------------------------------------------------------
+
+
+## The toggle buttons of the main screen bar ("2D", "3D", "Script", ...), or
+## an empty list when the bar cannot be found. Each button is named after its
+## main screen; the bar is the container that holds both a "Script" and a
+## "3D" or "2D" toggle button.
+static func main_screen_buttons() -> Array[Button]:
+	var out: Array[Button] = []
+	var stack: Array[Node] = [EditorInterface.get_base_control()]
+	var bar: Node = null
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is Button and str(node.name) == "Script" and _is_main_screen_bar(node.get_parent()):
+			bar = node.get_parent()
+			break
+		stack.append_array(node.get_children(true))
+	if bar == null:
+		return out
+	for child: Node in bar.get_children(true):
+		if child is Button:
+			var button: Button = child
+			if button.toggle_mode and not button.text.is_empty():
+				out.append(button)
+	return out
+
+
+static func _is_main_screen_bar(bar: Node) -> bool:
+	if not bar is BoxContainer:
+		return false
+	var names: PackedStringArray = PackedStringArray()
+	for child: Node in bar.get_children(true):
+		if child is Button:
+			var button: Button = child
+			if button.toggle_mode and str(button.name) == button.text:
+				names.append(button.text)
+	return names.has("Script") and (names.has("3D") or names.has("2D"))
+
+
+## Names of the main screens, in bar order.
+static func main_screen_names() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for button: Button in main_screen_buttons():
+		out.append(button.text)
+	return out
+
+
+## Name of the main screen shown now, or "".
+static func current_main_screen() -> String:
+	for button: Button in main_screen_buttons():
+		if button.button_pressed:
+			return button.text
+	return ""
+
+
+# --- docks -----------------------------------------------------------------
+
+
+## Every EditorDock in the editor (Godot 4.6+), or an empty list.
+static func docks() -> Array[Control]:
+	var out: Array[Control] = []
+	if not ClassDB.class_exists(EDITOR_DOCK):
+		return out
+	var stack: Array[Node] = [EditorInterface.get_base_control()]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node.is_class(EDITOR_DOCK) and node is Control:
+			var dock: Control = node
+			out.append(dock)
+			continue
+		stack.append_array(node.get_children(true))
+	return out
+
+
+## The name the editor shows for a dock: its title, or its node name.
+static func dock_name(dock: Control) -> String:
+	var title: Variant = dock.get("title")
+	if title is String and not str(title).is_empty():
+		return str(title)
+	return str(dock.name)
+
+
+## True when the dock sits in the bottom panel.
+static func is_bottom_panel(dock: Control) -> bool:
+	var parent: Node = dock.get_parent()
+	return parent != null and parent.is_class(EDITOR_BOTTOM_PANEL)
+
+
+# --- 3D viewport -----------------------------------------------------------
+
+
+## The Node3DEditorViewport that holds 3D viewport index, or null.
+static func node_3d_viewport(index: int = 0) -> Control:
+	var sub: SubViewport = EditorInterface.get_editor_viewport_3d(index)
+	var node: Node = sub
+	while node != null and not node.is_class(NODE_3D_EDITOR_VIEWPORT):
+		node = node.get_parent()
+	return node as Control
+
+
+## The input surface of a 3D viewport: the Control whose gui_input signal
+## drives the viewport's navigation, or null.
+static func node_3d_surface(index: int = 0) -> Control:
+	var viewport: Control = node_3d_viewport(index)
+	if viewport == null:
+		return null
+	for child: Node in viewport.get_children(true):
+		if not child is Control:
+			continue
+		for connection: Dictionary in child.get_signal_connection_list("gui_input"):
+			var callable: Callable = connection["callable"]
+			if str(callable.get_method()).ends_with(SURFACE_INPUT_METHOD):
+				return child as Control
+	return null
+
+
+## Runs the item of a 3D viewport's menus that carries the editor shortcut
+## name (as choosing it in the View menu does). Returns false when no menu
+## item has that shortcut.
+static func run_3d_menu_shortcut(index: int, name: String) -> bool:
+	var viewport: Control = node_3d_viewport(index)
+	var settings: EditorSettings = EditorInterface.get_editor_settings()
+	if viewport == null or settings == null or not settings.has_method("get_shortcut"):
+		return false
+	var wanted: Variant = settings.call("get_shortcut", name)
+	if not wanted is Shortcut:
+		return false
+	var stack: Array[Node] = [viewport]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is PopupMenu:
+			var menu: PopupMenu = node
+			for i: int in menu.item_count:
+				if menu.get_item_shortcut(i) == wanted:
+					menu.id_pressed.emit(menu.get_item_id(i))
+					return true
+		stack.append_array(node.get_children(true))
+	return false
+
+
+## Sends a mouse drag with button_mask held, then a motion without buttons
+## so the viewport ends its navigation. With "warped mouse panning" on (the
+## default) the viewport wraps each motion's relative distance to the
+## surface size, so a long drag is sent as steps shorter than half the
+## surface. The motions are placed at the surface centre, so the editor never
+## warps the real mouse pointer.
+static func drag_3d(surface: Control, button_mask: int, relative: Vector2) -> void:
+	var rect: Rect2 = surface.get_global_rect()
+	var center: Vector2 = rect.get_center()
+	var step_limit: float = maxf(1.0, minf(rect.size.x, rect.size.y) * 0.4)
+	var steps: int = maxi(1, ceili(maxf(absf(relative.x), absf(relative.y)) / step_limit))
+	var step: Vector2 = relative / float(steps)
+	for i: int in steps:
+		var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+		motion.button_mask = button_mask as MouseButtonMask
+		motion.position = center - rect.position
+		motion.global_position = center
+		motion.relative = step
+		motion.screen_relative = step
+		surface.gui_input.emit(motion)
+	var release: InputEventMouseMotion = InputEventMouseMotion.new()
+	release.position = center - rect.position
+	release.global_position = center
+	surface.gui_input.emit(release)
+
+
+## Sends a magnify gesture: the view distance is divided by factor.
+static func magnify_3d(surface: Control, factor: float) -> void:
+	var gesture: InputEventMagnifyGesture = InputEventMagnifyGesture.new()
+	gesture.position = surface.size / 2.0
+	gesture.factor = factor
+	surface.gui_input.emit(gesture)
+
+
+# --- 2D viewport -----------------------------------------------------------
+
+
+static func canvas_item_editor() -> Control:
+	var screen: Node = EditorInterface.get_editor_main_screen()
+	if screen == null:
+		return null
+	for child: Node in screen.get_children(true):
+		if child.is_class(CANVAS_ITEM_EDITOR):
+			return child as Control
+	return find_node(CANVAS_ITEM_EDITOR) as Control
+
+
+static func zoom_widget() -> Control:
+	var editor: Control = canvas_item_editor()
+	if editor == null:
+		return null
+	return find_node(EDITOR_ZOOM_WIDGET, editor) as Control
+
+
+## The Control that shows the 2D view (the parent of the internal
+## CanvasItemEditorViewport), or null.
+static func canvas_view_control() -> Control:
+	var editor: Control = canvas_item_editor()
+	if editor == null:
+		return null
+	var inner: Node = find_node("CanvasItemEditorViewport", editor)
+	if inner == null:
+		return null
+	return inner.get_parent() as Control
+
+
+# --- scene tabs ------------------------------------------------------------
+
+
+## Makes the scene tab at index current, as clicking it does. Returns false
+## when the tab bar cannot be found or index is out of range.
+static func select_scene_tab(index: int) -> bool:
+	var tabs: Node = find_node("EditorSceneTabs")
+	if tabs == null:
+		return false
+	var bar: Node = find_node("TabBar", tabs)
+	if not bar is TabBar:
+		return false
+	var tab_bar: TabBar = bar
+	if index < 0 or index >= tab_bar.tab_count:
+		return false
+	tab_bar.current_tab = index
+	return true
+
+
+# --- dialog actions --------------------------------------------------------
+
+
+## Closes a dialog with "accept" (its OK button) or "cancel" (its Cancel
+## button, or hiding it when it has none, which is what closing the window
+## does).
+static func dismiss_dialog(dialog: AcceptDialog, action: String) -> void:
+	if action == "accept":
+		var ok: Button = dialog.get_ok_button()
+		if ok != null:
+			ok.pressed.emit()
+		if dialog.visible:
+			dialog.hide()
+		return
+	if dialog is ConfirmationDialog:
+		var confirm: ConfirmationDialog = dialog
+		var cancel: Button = confirm.get_cancel_button()
+		if cancel != null:
+			cancel.pressed.emit()
+	if dialog.visible:
+		dialog.hide()
+		dialog.canceled.emit()

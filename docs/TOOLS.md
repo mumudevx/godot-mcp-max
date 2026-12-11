@@ -55,20 +55,20 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 49 | `get_open_scripts` | Script | M2a | stable | [wiki](wiki/Script.md) |
 | 50 | `get_editor_errors` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
 | 51 | `get_output_log` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
-| 52 | `get_editor_screenshot` | Editor | M2 | planned |  |
+| 52 | `get_editor_screenshot` | Editor | M2b | wip | [wiki](wiki/Editor.md) |
 | 53 | `get_game_screenshot` | Editor | M3 | planned |  |
-| 54 | `execute_editor_script` | Editor | M2 | planned |  |
+| 54 | `execute_editor_script` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 55 | `clear_output` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
-| 56 | `get_signals` | Editor | M2 | planned |  |
-| 57 | `reload_plugin` | Editor | M2 | planned |  |
-| 58 | `reload_project` | Editor | M2 | planned |  |
-| 59 | `compare_screenshots` | Editor | M2 | planned |  |
-| 60 | `set_auto_dismiss` | Editor | M2 | planned |  |
-| 61 | `get_editor_camera` | Editor | M2 | planned |  |
-| 62 | `set_editor_camera` | Editor | M2 | planned |  |
-| 63 | `get_unsaved_state` | Editor | M2 | planned |  |
-| 64 | `save_all` | Editor | M2 | planned |  |
-| 65 | `show_editor_dock` | Editor | M2 | planned |  |
+| 56 | `get_signals` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
+| 57 | `reload_plugin` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
+| 58 | `reload_project` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
+| 59 | `compare_screenshots` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
+| 60 | `set_auto_dismiss` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
+| 61 | `get_editor_camera` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
+| 62 | `set_editor_camera` | Editor | M2b | wip | [wiki](wiki/Editor.md) |
+| 63 | `get_unsaved_state` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
+| 64 | `save_all` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
+| 65 | `show_editor_dock` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 66 | `simulate_key` | Input | M5 | planned |  |
 | 67 | `simulate_mouse_click` | Input | M5 | planned |  |
 | 68 | `simulate_mouse_move` | Input | M5 | planned |  |

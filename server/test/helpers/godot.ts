@@ -236,24 +236,74 @@ export async function freePort(): Promise<number> {
   });
 }
 
+/**
+ * Tracks a Godot process that is not a child of this worker (an editor that
+ * restarted itself): records it in the pid registry and resolves when it is
+ * gone. Polls by pid.
+ */
+function adopt(pid: number, projectDir: string): Promise<number | null> {
+  recordStart(pid, projectDir);
+  liveInThisWorker.add(pid);
+  return new Promise((resolve) => {
+    const timer = setInterval(() => {
+      if (isAlive(pid)) return;
+      clearInterval(timer);
+      liveInThisWorker.delete(pid);
+      recordExit(pid);
+      resolve(null);
+    }, 100);
+  });
+}
+
 export class GodotEditor {
   private outputText = "";
-  readonly exited: Promise<number | null>;
+  private currentPid: number;
+  private exitedPromise: Promise<number | null>;
+  /** Pids this editor had before it restarted itself. */
+  readonly previousPids: number[] = [];
   endpoint: Endpoint | null = null;
 
   constructor(
     readonly child: ChildProcess,
-    readonly pid: number,
+    pid: number,
     readonly projectDir: string,
     /** True when the helper created the project and should delete it. */
     readonly ownsProject: boolean,
   ) {
+    this.currentPid = pid;
+    // A restarted editor inherits these pipes, so its output lands here too.
     child.stdout?.on("data", (d: Buffer) => (this.outputText += d.toString()));
     child.stderr?.on("data", (d: Buffer) => (this.outputText += d.toString()));
-    this.exited = new Promise((resolve) => {
+    this.exitedPromise = new Promise((resolve) => {
       if (child.exitCode !== null) resolve(child.exitCode);
       else child.once("exit", (code) => resolve(code));
     });
+  }
+
+  /** The pid of the editor process: after a restart, the new process. */
+  get pid(): number {
+    return this.currentPid;
+  }
+
+  /** Resolves when the current editor process has exited. */
+  get exited(): Promise<number | null> {
+    return this.exitedPromise;
+  }
+
+  /**
+   * Follows the editor after it restarted itself as process newPid: waits
+   * for the old process to exit, tracks the new one (pid registry, stop())
+   * and waits for its endpoint file.
+   */
+  async followRestart(newPid: number, timeoutMs: number = ENDPOINT_TIMEOUT_MS): Promise<Endpoint> {
+    if (newPid === this.currentPid) throw new Error(`The editor still has pid ${newPid}; it did not restart.`);
+    const old = this.exitedPromise;
+    this.previousPids.push(this.currentPid);
+    this.currentPid = newPid;
+    this.exitedPromise = adopt(newPid, this.projectDir);
+    const oldGone = await Promise.race([old.then(() => true), sleep(KILL_ESCALATION_MS * 2).then(() => false)]);
+    if (!oldGone) throw new Error(`The old editor process ${this.previousPids.at(-1)} did not exit after the restart.`);
+    return this.waitForEndpoint(timeoutMs);
   }
 
   /** Everything the editor printed so far. */

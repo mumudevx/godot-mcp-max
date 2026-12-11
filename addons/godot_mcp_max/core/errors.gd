@@ -16,6 +16,7 @@ const GAME_NOT_RUNNING: String = "game_not_running"
 const ALREADY_EXISTS: String = "already_exists"
 const NO_SCENE_OPEN: String = "no_scene_open"
 const ALREADY_PLAYING: String = "already_playing"
+const HEADLESS_EDITOR: String = "headless_editor"
 
 
 class McpError:

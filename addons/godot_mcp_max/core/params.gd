@@ -89,3 +89,26 @@ static func optional_string_array(params: Dictionary, key: String, default: Pack
 		var text: String = item
 		out.append(text)
 	return out
+
+
+## value as a float when it is a float or an int, else 0.0. For values the
+## caller already checked; keeps typed code free of Variant conversions.
+static func num(value: Variant) -> float:
+	if value is float:
+		var f: float = value
+		return f
+	if value is int:
+		var i: int = value
+		return float(i)
+	return 0.0
+
+
+## value as an int when it is an int or a float (truncated), else 0.
+static func whole(value: Variant) -> int:
+	if value is int:
+		var i: int = value
+		return i
+	if value is float:
+		var f: float = value
+		return int(f)
+	return 0

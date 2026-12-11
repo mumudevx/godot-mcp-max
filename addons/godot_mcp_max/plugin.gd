@@ -33,6 +33,13 @@ const ScriptCheckCommands := preload("res://addons/godot_mcp_max/commands/script
 const ScriptEditorCommands := preload("res://addons/godot_mcp_max/commands/script_editor_commands.gd")
 const LogCommands := preload("res://addons/godot_mcp_max/commands/log_commands.gd")
 const InternalScriptCommands := preload("res://addons/godot_mcp_max/commands/internal_script_commands.gd")
+const EditorScriptCommands := preload("res://addons/godot_mcp_max/commands/editor_script_commands.gd")
+const EditorCommands := preload("res://addons/godot_mcp_max/commands/editor_commands.gd")
+const EditorReloadCommands := preload("res://addons/godot_mcp_max/commands/editor_reload_commands.gd")
+const ScreenshotCommands := preload("res://addons/godot_mcp_max/commands/screenshot_commands.gd")
+const InternalEditorCommands := preload("res://addons/godot_mcp_max/commands/internal_editor_commands.gd")
+const DialogWatcher := preload("res://addons/godot_mcp_max/core/dialog_watcher.gd")
+const SceneDiskState := preload("res://addons/godot_mcp_max/core/scene_disk_state.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -49,6 +56,8 @@ var _game_session: GameSession = null
 var _diagnostics: GdDiagnostics = null
 var _game_log: GameLog = null
 var _game_log_timer: Timer = null
+var _dialog_watcher: DialogWatcher = null
+var _scene_disk_state: SceneDiskState = null
 ## Command objects stay referenced for as long as their Callables are routed.
 var _command_sets: Array[RefCounted] = []
 var _active: bool = false
@@ -108,6 +117,25 @@ func _enter_tree() -> void:
 	var log_commands: LogCommands = LogCommands.new(_log_buffer, _game_log)
 	log_commands.register(_router)
 	_command_sets.append(log_commands)
+	var editor_script_commands: EditorScriptCommands = EditorScriptCommands.new(_log_buffer, _diagnostics)
+	editor_script_commands.register(_router)
+	_command_sets.append(editor_script_commands)
+	_dialog_watcher = DialogWatcher.new()
+	_dialog_watcher.name = "GodotMcpMaxDialogWatcher"
+	add_child(_dialog_watcher)
+	var editor_commands: EditorCommands = EditorCommands.new(_log_buffer, _dialog_watcher)
+	editor_commands.register(_router)
+	_command_sets.append(editor_commands)
+	_scene_disk_state = SceneDiskState.new()
+	_scene_disk_state.observe()
+	scene_changed.connect(_on_scene_changed)
+	scene_saved.connect(_on_scene_saved)
+	var editor_reload_commands: EditorReloadCommands = EditorReloadCommands.new(_log_buffer, _diagnostics, _scene_disk_state, editor_commands, PLUGIN_VERSION)
+	editor_reload_commands.register(_router)
+	_command_sets.append(editor_reload_commands)
+	var screenshot_commands: ScreenshotCommands = ScreenshotCommands.new()
+	screenshot_commands.register(_router)
+	_command_sets.append(screenshot_commands)
 	_game_log_timer = Timer.new()
 	_game_log_timer.name = "GodotMcpMaxGameLog"
 	_game_log_timer.wait_time = GAME_LOG_POLL_SECONDS
@@ -127,6 +155,9 @@ func _enter_tree() -> void:
 		var internal_script_commands: InternalScriptCommands = InternalScriptCommands.new(_diagnostics)
 		internal_script_commands.register(_router)
 		_command_sets.append(internal_script_commands)
+		var internal_editor_commands: InternalEditorCommands = InternalEditorCommands.new()
+		internal_editor_commands.register(_router)
+		_command_sets.append(internal_editor_commands)
 
 	var token: String = Crypto.new().generate_random_bytes(32).hex_encode()
 	var project_path: String = ProjectCommands.project_path()
@@ -176,6 +207,16 @@ func _exit_tree() -> void:
 	_teardown()
 
 
+func _on_scene_changed(_root: Node) -> void:
+	if _scene_disk_state != null:
+		_scene_disk_state.observe()
+
+
+func _on_scene_saved(path: String) -> void:
+	if _scene_disk_state != null:
+		_scene_disk_state.record(path)
+
+
 func _poll_game_log() -> void:
 	if _game_log != null:
 		_game_log.poll()
@@ -188,6 +229,15 @@ func _teardown() -> void:
 		_game_log_timer.queue_free()
 		_game_log_timer = null
 	_game_log = null
+	if scene_changed.is_connected(_on_scene_changed):
+		scene_changed.disconnect(_on_scene_changed)
+	if scene_saved.is_connected(_on_scene_saved):
+		scene_saved.disconnect(_on_scene_saved)
+	_scene_disk_state = null
+	if _dialog_watcher != null:
+		_dialog_watcher.configure(false, "cancel")
+		_dialog_watcher.queue_free()
+		_dialog_watcher = null
 	if _diagnostics != null:
 		_diagnostics.close()
 		_diagnostics = null

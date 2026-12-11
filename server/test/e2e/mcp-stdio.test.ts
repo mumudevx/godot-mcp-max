@@ -38,11 +38,15 @@ function serverEnv(): Record<string, string> {
   return env;
 }
 
-async function connectClient(extraArgs: string[] = [], projectDir: string = project): Promise<Client> {
+async function connectClient(
+  extraArgs: string[] = [],
+  projectDir: string = project,
+  extraEnv: Record<string, string> = {},
+): Promise<Client> {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [BUILT_SERVER, "--project", projectDir, ...extraArgs],
-    env: serverEnv(),
+    env: { ...serverEnv(), ...extraEnv },
     stderr: "pipe",
   });
   const client = new Client({ name: "e2e-test", version: "0.0.0" });
@@ -109,7 +113,24 @@ const SCRIPT_TOOL_NAMES = [
   "validate_script",
 ];
 
-const EDITOR_TOOL_NAMES = ["clear_output", "get_editor_errors", "get_output_log"];
+const EDITOR_TOOL_NAMES = [
+  "clear_output",
+  "compare_screenshots",
+  "execute_editor_script",
+  "get_editor_camera",
+  "get_editor_errors",
+  "get_output_log",
+  "get_signals",
+  "get_unsaved_state",
+  "reload_plugin",
+  "reload_project",
+  "save_all",
+  "set_auto_dismiss",
+  "show_editor_dock",
+];
+
+/** Editor tools that are still wip, registered only with GODOT_MCP_MAX_INCLUDE_WIP=1. */
+const WIP_EDITOR_TOOL_NAMES = ["get_editor_screenshot", "set_editor_camera"];
 
 function errorText(result: CallToolResult): string {
   expect(result.isError).toBe(true);
@@ -118,11 +139,11 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the fifty-two stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the sixty-two stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES].sort());
-    expect(tools).toHaveLength(52);
+    expect(tools).toHaveLength(62);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -490,6 +511,62 @@ describe("MCP over stdio against a real editor", () => {
       await call("delete_scene", { path: "res://e2e/tools/holder.tscn", permanent: true });
     } finally {
       raw.close();
+    }
+  });
+
+  it("each M2b editor tool works through the MCP client, including an image result", async () => {
+    const own = await createTestProject({
+      mutate: (dir) => fs.writeFileSync(path.join(dir, "e2e_marker.txt"), "m2b\n"),
+    });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true, env: { GODOT_MCP_MAX_TEST_SCREENSHOT: "generated" } });
+    try {
+      const client = await connectClient([], own, { GODOT_MCP_MAX_INCLUDE_WIP: "1" });
+      const listed = (await client.listTools()).tools.map((t) => t.name);
+      expect(listed).toEqual(expect.arrayContaining([...EDITOR_TOOL_NAMES, ...WIP_EDITOR_TOOL_NAMES]));
+      const callRaw = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        return result;
+      };
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = await callRaw(name, args);
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      await call("open_scene", { path: "res://main.tscn" });
+      expect(await call("execute_editor_script", { code: 'print("hi")\nreturn scene.name' })).toMatchObject({ returned: "Main", output: ["hi"] });
+      expect(await call("get_signals", { path: ".", filter: "ready" })).toMatchObject({ path: ".", signals: [{ name: "ready" }] });
+      expect(await call("get_unsaved_state", {})).toMatchObject({ any_unsaved: false });
+      expect(await call("save_all", {})).toEqual({ saved_scenes: [], saved_scripts: [], skipped: [] });
+      expect(await call("show_editor_dock", { name: "inspector" })).toEqual({ shown: "Inspector", kind: "dock" });
+      expect(await call("set_auto_dismiss", {})).toEqual({ enabled: false, action: "cancel", dismissed: [] });
+      expect(await call("get_editor_camera", { viewport: "3d" })).toHaveProperty("fov");
+      expect(await call("set_editor_camera", { position: [2, 2, 2], look_at: [0, 0, 0] })).toMatchObject({ projection: expect.any(String) });
+      expect(await call("reload_project", {})).toMatchObject({ rescanned: true, reloaded: [], kept_unsaved: [] });
+
+      const shot = await callRaw("get_editor_screenshot", { max_size: 320 });
+      expect(shot.content).toHaveLength(2);
+      const image = shot.content[1];
+      expect(image?.type).toBe("image");
+      const bytes = Buffer.from(image?.type === "image" ? image.data : "", "base64");
+      expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+      expect(image?.type === "image" && image.mimeType).toBe("image/png");
+      const info = shot.structuredContent as Record<string, unknown>;
+      expect(info).toMatchObject({ width: 320, height: 180, original_width: 640, original_height: 360, target: "editor" });
+      const second = (await callRaw("get_editor_screenshot", { max_size: 320 })).structuredContent as { path: string };
+      expect(await call("compare_screenshots", { a: info.path, b: second.path })).toMatchObject({ identical: true, changed_ratio: 0 });
+
+      const plugin = await call("reload_plugin", {});
+      expect(plugin).toMatchObject({ reloaded: true, plugin_version: "0.1.0" });
+      expect(await call("get_unsaved_state", {})).toMatchObject({ any_unsaved: false });
+
+      const restarted = await call("reload_project", { restart: true });
+      expect(restarted).toMatchObject({ restarted: true, previous_pid: editor.pid });
+      await editor.followRestart(restarted.pid as number);
+      expect(await call("get_unsaved_state", {})).toMatchObject({ any_unsaved: false });
+    } finally {
+      await editor.stop();
     }
   });
 

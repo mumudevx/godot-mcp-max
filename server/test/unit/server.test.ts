@@ -7,6 +7,7 @@ import { EditorClient } from "../../src/bridge/editor-client.js";
 import { parseArgs, type ServerConfig } from "../../src/config.js";
 import { createServer } from "../../src/server.js";
 import { defineTool, type ToolDefinition } from "../../src/tools/manifest.js";
+import { imageMimeType, imageResult, MAX_INLINE_IMAGE_BYTES } from "../../src/tools/results.js";
 import { FakeEditor, type FakeEditorOptions } from "../helpers/fake-editor.js";
 
 const cleanups: Array<() => Promise<void> | void> = [];
@@ -60,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the fifty-two stable tools with input schemas", async () => {
+  it("lists the sixty-two stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -116,6 +117,16 @@ describe("MCP server over the fake editor", () => {
       "get_output_log",
       "get_editor_errors",
       "clear_output",
+      "execute_editor_script",
+      "get_signals",
+      "get_unsaved_state",
+      "save_all",
+      "reload_project",
+      "reload_plugin",
+      "set_auto_dismiss",
+      "show_editor_dock",
+      "get_editor_camera",
+      "compare_screenshots",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);
@@ -134,6 +145,36 @@ describe("MCP server over the fake editor", () => {
     expect(result.structuredContent).toMatchObject({ name: "Fake" });
     const first = result.content[0];
     expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+  });
+
+  it("adds image blocks after the JSON text for a RichResult", async () => {
+    const png = Buffer.from("89504e470d0a1a0a", "hex");
+    const imageTool = defineTool({
+      name: "image_tool",
+      toolset: "core",
+      status: "stable",
+      title: "Image tool",
+      description: "Returns a small image together with structured data, for the rich result test.",
+      input: z.object({}),
+      handler: async () => imageResult({ width: 1, height: 1 }, png, "image/png"),
+    });
+    const { client } = await connect({ tools: [imageTool] });
+    const result = (await client.callTool({ name: "image_tool", arguments: {} })) as CallToolResult;
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ width: 1, height: 1 });
+    expect(result.content).toHaveLength(2);
+    const [text, image] = result.content;
+    expect(text?.type === "text" && JSON.parse(text.text)).toEqual({ width: 1, height: 1 });
+    expect(image).toEqual({ type: "image", data: png.toString("base64"), mimeType: "image/png" });
+  });
+
+  it("leaves out images over the inline limit and says so", () => {
+    const big = Buffer.alloc(MAX_INLINE_IMAGE_BYTES + 1);
+    const result = imageResult({ path: "res://x.png" }, big, "image/png");
+    expect(result.images).toHaveLength(0);
+    expect(result.structured.image_omitted).toMatch(/over the/);
+    expect(imageMimeType("a/b.JPG")).toBe("image/jpeg");
+    expect(imageMimeType("shot.webp")).toBe("image/webp");
   });
 
   it("turns editor errors into isError results with code, message and hint", async () => {

@@ -96,6 +96,11 @@ export class EditorClient {
     return this.connected ? (this.session as Session).hello : null;
   }
 
+  /** The project folder the client connects to (may throw project_not_found). */
+  projectDir(): string {
+    return this.options.locateProject();
+  }
+
   /** Number of requests waiting for a response. */
   get pendingCount(): number {
     return this.session?.pending.size ?? 0;
