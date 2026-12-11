@@ -21,6 +21,7 @@ const GameSession := preload("res://addons/godot_mcp_max/core/game_session.gd")
 const InputEvents := preload("res://addons/godot_mcp_max/core/input_events.gd")
 const EditorUi := preload("res://addons/godot_mcp_max/core/editor_ui.gd")
 const ProjectCommands := preload("res://addons/godot_mcp_max/commands/project_commands.gd")
+const DataFiles := preload("res://addons/godot_mcp_max/core/data_files.gd")
 
 const MAX_INSTANCE: int = 63
 const CALL_TIMEOUT_MS: int = 10000
@@ -29,6 +30,13 @@ const MAX_SEQUENCE_MS: int = 900000
 const INPUT_PREFIX: String = "input/"
 const DEFAULT_DEADZONE: float = 0.2
 const MAX_EVENTS: int = 64
+## Input recordings kept by stop_recording when no save_path is given and
+## the recording is too large to return inline (the newest KEEP_RECORDINGS).
+const INPUT_RECORDING_DIR: String = "res://.godot/mcp_max/input_recordings"
+const KEEP_RECORDINGS: int = 20
+## Recordings with at most this many events are returned inline.
+const INLINE_EVENTS: int = 2000
+const MAX_REPLAY_MS: int = 3600000
 ## Characters the Input Map tab refuses in action names.
 const FORBIDDEN_NAME_CHARS: PackedStringArray = ["/", ":", "=", "\\", "\""]
 
@@ -45,6 +53,9 @@ func register(router: CommandRouter) -> void:
 	router.register("simulate_mouse_move", simulate_mouse_move)
 	router.register("simulate_action", simulate_action)
 	router.register("simulate_sequence", simulate_sequence)
+	router.register("start_recording", start_recording)
+	router.register("stop_recording", stop_recording)
+	router.register("replay_recording", replay_recording)
 	router.register("get_input_actions", get_input_actions)
 	router.register("set_input_action", set_input_action)
 
@@ -145,6 +156,115 @@ func simulate_sequence(params: Dictionary) -> Variant:
 			"held": [],
 			"screenshots": [],
 		}
+	return result
+
+
+# --- input recording ---------------------------------------------------------------
+
+
+## Returns {"recording": true, "started_frame", "started_tick", "started_ms",
+## "include", "sources", "max_events", "max_duration_ms", "restarted"?}.
+func start_recording(params: Dictionary) -> Variant:
+	return await _call("start_recording", params, CALL_TIMEOUT_MS)
+
+
+## Returns {"events", "duration_ms", "frames", "physics_ticks", "ended_by",
+## "path"?, "recording"? (inline when small), "inline": bool}.
+func stop_recording(params: Dictionary) -> Variant:
+	var save_path: Variant = DataFiles.save_path_param(params, "save_path", PackedStringArray(["json"]))
+	if save_path is Errors.McpError:
+		return save_path
+	var discard: Variant = Params.optional_bool(params, "discard", false)
+	if discard is Errors.McpError:
+		return discard
+	if discard == true and not str(save_path).is_empty():
+		return Errors.invalid_params("Pass save_path or discard, not both.")
+	var game_params: Dictionary = {"discard": discard, "instance": params.get("instance")}
+	var result: Variant = await _call("stop_recording", game_params, CALL_TIMEOUT_MS)
+	if result is Errors.McpError or discard == true:
+		return result
+	var out: Dictionary = result
+	var recording: Dictionary = out.get("recording", {})
+	var path: String = str(save_path)
+	var inline: bool = Params.whole(out.get("events", 0)) <= INLINE_EVENTS
+	if path.is_empty() and not inline:
+		path = "%s/%s_%d.json" % [INPUT_RECORDING_DIR, Time.get_datetime_string_from_system(true).replace(":", "-"), Time.get_ticks_usec()]
+	if not path.is_empty():
+		var written: Errors.McpError = await DataFiles.write_text(path, JSON.stringify(recording, "\t", false))
+		if written != null:
+			return written
+		out["path"] = path
+		if _is_kept(path):
+			DataFiles.prune_files(INPUT_RECORDING_DIR, KEEP_RECORDINGS)
+	if not inline:
+		out.erase("recording")
+	out["inline"] = inline
+	return out
+
+
+static func _is_kept(path: String) -> bool:
+	return path.begins_with(INPUT_RECORDING_DIR + "/")
+
+
+## Returns {"events_replayed", "duration_ms", "frames", "physics_ticks",
+## "completed", "timing", "speed", "checkpoints", "released", "held"}, or
+## {"replaying": true, ...} with wait: false. A replay that ends early
+## (game exited or paused, timeout) returns what was replayed so far, with
+## ended_by and error.
+func replay_recording(params: Dictionary) -> Variant:
+	var game_params: Dictionary = params.duplicate()
+	var has_path: bool = params.get("path") != null
+	var has_recording: bool = params.get("recording") != null
+	if has_path == has_recording:
+		return Errors.invalid_params("Pass path (a recording file) or recording (the recording object), one of them.")
+	var source: String = "inline"
+	if has_path:
+		if not params["path"] is String:
+			return Errors.invalid_params("path must be a res:// or user:// .json file.")
+		var checked: Variant = DataFiles.read_path(str(params["path"]), "path")
+		if checked is Errors.McpError:
+			return checked
+		var text: Variant = DataFiles.read_text(str(checked))
+		if text is Errors.McpError:
+			return text
+		# JSON.parse() reports a syntax error without logging it.
+		var json: JSON = JSON.new()
+		if json.parse(str(text)) != OK:
+			return Errors.invalid_params("%s is not valid JSON: %s (line %d)." % [str(checked), json.get_error_message(), json.get_error_line()])
+		var parsed: Variant = json.data
+		if not parsed is Dictionary:
+			return Errors.invalid_params("%s is not a recording: it does not hold a JSON object." % str(checked))
+		game_params.erase("path")
+		game_params["recording"] = parsed
+		source = str(checked)
+	var doc: Variant = game_params["recording"]
+	var duration: int = 0
+	if doc is Dictionary:
+		var recording: Dictionary = doc
+		duration = Params.whole(recording.get("duration_ms", 0)) if (recording.get("duration_ms") is int or recording.get("duration_ms") is float) else 0
+	var speed: float = 1.0
+	if params.get("speed") is int or params.get("speed") is float:
+		speed = clampf(Params.num(params["speed"]), 0.1, 10.0)
+	var timeout: int = CALL_TIMEOUT_MS
+	if params.get("wait") != false:
+		timeout = mini(CALL_TIMEOUT_MS + MARGIN_MS + int(duration / speed * 1.5), MAX_REPLAY_MS)
+	var result: Variant = await _call("replay_recording", game_params, timeout, true)
+	var partial: Dictionary = result if result is Dictionary else {}
+	if partial.get("$partial") == true:
+		var body: Dictionary = partial["body"]
+		var err: Errors.McpError = partial["error"]
+		return {
+			"events_replayed": body.get("events_replayed", 0),
+			"checkpoints": body.get("checkpoints", []),
+			"completed": false,
+			"ended_by": partial["ended_by"],
+			"error": err.to_dict(),
+			"held": [],
+			"source": source,
+		}
+	if result is Dictionary:
+		var out: Dictionary = result
+		out["source"] = source
 	return result
 
 

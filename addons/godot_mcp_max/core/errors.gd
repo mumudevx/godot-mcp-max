@@ -20,6 +20,7 @@ const HEADLESS_EDITOR: String = "headless_editor"
 const GAME_PAUSED: String = "game_paused"
 const GAME_EXITED: String = "game_exited"
 const HEADLESS_GAME: String = "headless_game"
+const GAME_NOT_DRAWING: String = "game_not_drawing"
 
 
 class McpError:

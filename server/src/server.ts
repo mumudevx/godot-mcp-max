@@ -28,6 +28,7 @@ import { RESOURCE_TOOLS } from "./tools/resource.js";
 import { SHADER_TOOLS } from "./tools/shader.js";
 import { VISUAL_TOOLS } from "./tools/visual.js";
 import { INPUT_TOOLS } from "./tools/input.js";
+import { TESTING_TOOLS } from "./tools/testing.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -53,6 +54,7 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   ...SHADER_TOOLS,
   ...VISUAL_TOOLS,
   ...INPUT_TOOLS,
+  ...TESTING_TOOLS,
 ];
 
 export interface CreateServerOptions {

@@ -24,6 +24,11 @@ const mouseButton = (button: number): string =>
 const action = (name: string, events: string[], deadzone = 0.2): string =>
   `${name}={\n"deadzone": ${deadzone},\n"events": [${events.join("\n, ")}]\n}`;
 
+/** An input map key event (physical keycode, or keycode), as project.godot stores it. */
+export const keyEvent = key;
+/** An input map action entry of project.godot. */
+export const actionEntry = action;
+
 /**
  * The fixture's input map, written as the editor's Input Map tab writes it:
  * move_* on physical WASD and the left stick, jump on the Space keycode and

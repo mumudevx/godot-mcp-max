@@ -8,15 +8,29 @@ extends RefCounted
 ## engine error), so these commands refuse it with headless_game before
 ## touching the texture.
 ##
+## A window that cannot draw (minimised, or covered on macOS, where the
+## engine skips drawing a window whose occlusion state is not visible) still
+## processes frames but never emits frame_post_draw. Verified on Godot 4.7.2
+## (macOS): a minimised game window, and one fully covered by another
+## application's window (two windowed test games opened at the same place),
+## report DisplayServer.window_can_draw() false and draw nothing while their
+## frames go on. grab() therefore waits at most STALL_MSEC for such a window
+## to become drawable and then for a drawn frame, and gives up with
+## game_not_drawing instead of waiting for a draw that never comes.
+##
 ## Test hook: with GODOT_MCP_MAX_TEST=1 and GODOT_MCP_MAX_TEST_SCREENSHOT set
 ## to "generated" (the game inherits both from the editor), a generated image
 ## that changes with the frame number stands in for the game's pixels, so the
-## file and image pipeline can be exercised headless.
+## file and image pipeline can be exercised headless. Set to "stalled", the
+## game behaves like a window that stopped drawing.
 
 const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 const Params := preload("res://addons/godot_mcp_max/core/params.gd")
 
 const HEADLESS_GAME: String = Errors.HEADLESS_GAME
+const GAME_NOT_DRAWING: String = Errors.GAME_NOT_DRAWING
+## How long grab() waits for a drawn frame.
+const STALL_MSEC: int = 2000
 const TEST_ENV: String = "GODOT_MCP_MAX_TEST"
 const TEST_IMAGE_ENV: String = "GODOT_MCP_MAX_TEST_SCREENSHOT"
 const TMP_DIR: String = "res://.godot/mcp_max/tmp"
@@ -31,10 +45,28 @@ const RECORD_MAX_FPS: int = 60
 const MAX_PENDING_WRITES: int = 16
 
 var _counter: int = 0
+## Engine frame in which the latest grab() read its frame.
+var last_grab_frame: int = 0
 
 
 static func generated_mode() -> bool:
 	return OS.get_environment(TEST_ENV) == "1" and OS.get_environment(TEST_IMAGE_ENV) == "generated"
+
+
+static func stalled_mode() -> bool:
+	return OS.get_environment(TEST_ENV) == "1" and OS.get_environment(TEST_IMAGE_ENV) == "stalled"
+
+
+static func not_drawing_error(waited_ms: int, can_draw: bool) -> Errors.McpError:
+	var message: String = "The game window is not drawing frames: it cannot draw now (minimised, hidden or covered by other windows)."
+	if can_draw:
+		message = "The game window drew no frame within %d ms although the game is running (it may be covered by other windows, or the system is throttling it)." % waited_ms
+	return Errors.make(
+		GAME_NOT_DRAWING,
+		message,
+		"Show the game window (un-minimise it, or move the windows that cover it away) and try again. On macOS a window that is minimised or fully covered stops drawing.",
+		{"can_draw": can_draw, "waited_ms": waited_ms}
+	)
 
 
 static func headless_error() -> Errors.McpError:
@@ -54,11 +86,39 @@ func grab(next_frame: bool = true) -> Variant:
 	if generated_mode():
 		if next_frame:
 			await main_loop.process_frame
-		return generated_image(640, 360, Engine.get_process_frames())
+		last_grab_frame = Engine.get_process_frames()
+		return generated_image(640, 360, last_grab_frame)
+	if stalled_mode():
+		var started_stalled: int = Time.get_ticks_msec()
+		while Time.get_ticks_msec() - started_stalled < STALL_MSEC:
+			await main_loop.process_frame
+		return not_drawing_error(Time.get_ticks_msec() - started_stalled, true)
 	if DisplayServer.get_name() == "headless":
 		return headless_error()
-	await RenderingServer.frame_post_draw
-	var image: Image = main_loop.root.get_texture().get_image()
+	if not DisplayServer.window_can_draw():
+		# Covered or minimised now; a window that is uncovered soon draws again.
+		var started_hidden: int = Time.get_ticks_msec()
+		while not DisplayServer.window_can_draw() and Time.get_ticks_msec() - started_hidden < STALL_MSEC:
+			await main_loop.process_frame
+		if not DisplayServer.window_can_draw():
+			return not_drawing_error(Time.get_ticks_msec() - started_hidden, false)
+	# The frame is read in frame_post_draw, right after it was drawn; the wait
+	# runs frame by frame so a window that stops drawing is noticed.
+	var holder: Dictionary = {"image": null, "frame": 0}
+	var root: Window = main_loop.root
+	var on_drawn: Callable = func() -> void:
+		if holder["image"] == null:
+			holder["image"] = root.get_texture().get_image()
+			holder["frame"] = Engine.get_process_frames()
+	RenderingServer.frame_post_draw.connect(on_drawn)
+	var started: int = Time.get_ticks_msec()
+	while holder["image"] == null and Time.get_ticks_msec() - started < STALL_MSEC:
+		await main_loop.process_frame
+	RenderingServer.frame_post_draw.disconnect(on_drawn)
+	if holder["image"] == null:
+		return not_drawing_error(Time.get_ticks_msec() - started, DisplayServer.window_can_draw())
+	var image: Image = holder["image"]
+	last_grab_frame = holder["frame"]
 	if image == null or image.is_empty():
 		return Errors.internal("The game's viewport returned no image.", "The game window may be minimised; show it and retry.")
 	if image.get_format() != Image.FORMAT_RGBA8:
@@ -108,7 +168,7 @@ func screenshot(_params: Dictionary) -> Variant:
 	var err: Error = image.save_png(file)
 	if err != OK:
 		return Errors.internal("Could not write %s: %s." % [file, error_string(err)])
-	return {"file": file, "width": image.get_width(), "height": image.get_height(), "frame": Engine.get_process_frames()}
+	return {"file": file, "width": image.get_width(), "height": image.get_height(), "frame": last_grab_frame}
 
 
 ## Returns {"folder", "frames": [{"index", "frame", "time_ms", "path",
@@ -123,7 +183,7 @@ func capture_frames(params: Dictionary) -> Variant:
 	var max_size: Variant = Params.optional_int(params, "max_size", 640, 1, MAX_SIZE)
 	if max_size is Errors.McpError:
 		return max_size
-	if not generated_mode() and DisplayServer.get_name() == "headless":
+	if not generated_mode() and not stalled_mode() and DisplayServer.get_name() == "headless":
 		return headless_error()
 	var folder: String = "%s/%s" % [CAPTURE_DIR, _stamp()]
 	var made: Error = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
@@ -147,7 +207,7 @@ func capture_frames(params: Dictionary) -> Variant:
 		if grabbed is Errors.McpError:
 			return grabbed
 		# Frame and time of the grab itself, before the PNG is written.
-		var frame_number: int = Engine.get_process_frames()
+		var frame_number: int = last_grab_frame
 		next_frame = frame_number + Params.whole(interval)
 		var now: int = Time.get_ticks_msec()
 		if started < 0:
@@ -183,7 +243,7 @@ func record_frames(params: Dictionary) -> Variant:
 	var max_size: Variant = Params.optional_int(params, "max_size", 640, 1, MAX_SIZE)
 	if max_size is Errors.McpError:
 		return max_size
-	if not generated_mode() and DisplayServer.get_name() == "headless":
+	if not generated_mode() and not stalled_mode() and DisplayServer.get_name() == "headless":
 		return headless_error()
 	var folder: String = "%s/%s" % [RECORDING_DIR, _stamp()]
 	var absolute_folder: String = ProjectSettings.globalize_path(folder)

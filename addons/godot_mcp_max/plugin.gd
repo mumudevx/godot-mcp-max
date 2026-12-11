@@ -50,6 +50,7 @@ const LightingCommands := preload("res://addons/godot_mcp_max/commands/lighting_
 const GridmapCommands := preload("res://addons/godot_mcp_max/commands/gridmap_commands.gd")
 const ParticleCommands := preload("res://addons/godot_mcp_max/commands/particle_commands.gd")
 const InputCommands := preload("res://addons/godot_mcp_max/commands/input_commands.gd")
+const TestingCommands := preload("res://addons/godot_mcp_max/commands/testing_commands.gd")
 const OneShotGuard := preload("res://addons/godot_mcp_max/core/one_shot_guard.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
@@ -182,6 +183,9 @@ func _enter_tree() -> void:
 	var input_commands: InputCommands = InputCommands.new(_game_session)
 	input_commands.register(_router)
 	_command_sets.append(input_commands)
+	var testing_commands: TestingCommands = TestingCommands.new(_game_session, scene_run_commands)
+	testing_commands.register(_router)
+	_command_sets.append(testing_commands)
 	_one_shot_guard = OneShotGuard.new()
 	_one_shot_guard.start()
 	_game_log_timer = Timer.new()

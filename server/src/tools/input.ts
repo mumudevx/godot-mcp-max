@@ -338,4 +338,141 @@ export const simulateSequence = defineTool({
   },
 });
 
-export const INPUT_TOOLS = [simulateKey, simulateMouseClick, simulateMouseMove, simulateAction, simulateSequence];
+// --- recording ---------------------------------------------------------------
+
+const RECORDING_FORMAT =
+  'A recording is JSON: {format: "godot-mcp-max/input-recording", version: 1, godot_version, recorded_at, scene, ' +
+  "physics_ticks_per_second, time_scale, viewport_size, include, sources, duration_ms, frames, physics_ticks, " +
+  "ended_by, truncated, events: [{frame, tick, ms (since the start), type (key, mouse_button, mouse_motion, action, " +
+  "joypad_button, joypad_motion, touch, drag), the event's fields (key names, buttons, viewport positions, " +
+  "modifiers, device, ...), device_event? (true for events from a real device)}]}. Every event is recorded as the " +
+  "root viewport receives it (simulated and real), before any node sees it.";
+
+export const startRecording = defineTool({
+  name: "start_recording",
+  toolset: "input",
+  status: "stable",
+  title: "Start recording the input of the running game",
+  description:
+    "Records every input event the running game receives from now on (simulated ones from the input tools and " +
+    "real device input in a windowed game), with its process frame, physics tick and time, until stop_recording. " +
+    "One recording per game: a second start is invalid_params unless restart is true; it is refused while a replay " +
+    "runs. sources limits it to simulated or device events (a windowed game's real pointer moving over the window " +
+    "is device input). It ends by itself at max_events or max_duration_ms (ended_by says which). Result: " +
+    "{recording: true, started_frame, started_tick, started_ms, include, sources, max_events, max_duration_ms, " +
+    "restarted?}. " +
+    GAME_ERRORS,
+  input: z.object({
+    include: z
+      .array(z.enum(["key", "mouse_button", "mouse_motion", "action", "joypad", "touch"]))
+      .min(1)
+      .optional()
+      .describe('Event kinds to record. Default ["key", "mouse_button", "mouse_motion", "action", "joypad"].'),
+    sources: z
+      .enum(["all", "simulated", "device"])
+      .default("all")
+      .describe("all (default), simulated (only events sent by the input tools) or device (only real device events)."),
+    max_events: z.number().int().min(1).max(100_000).default(20_000).describe("Stop after this many events. Default 20000."),
+    max_duration_ms: z
+      .number()
+      .int()
+      .min(1)
+      .max(3_600_000)
+      .default(600_000)
+      .describe("Stop after this long. Default 600000 (10 minutes)."),
+    restart: z.boolean().optional().describe("Drop a running recording and start again."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) => ctx.editor.call<Record<string, unknown>>("start_recording", args, { timeoutMs: 30_000 }),
+});
+
+export const stopRecording = defineTool({
+  name: "stop_recording",
+  toolset: "input",
+  status: "stable",
+  title: "Stop recording and get the recording",
+  description:
+    "Ends the recording started with start_recording. The recording is returned inline when it has at most 2000 " +
+    "events, and written to save_path when given (a .json file under res:// or user://); a larger recording " +
+    "without save_path is written to res://.godot/mcp_max/input_recordings/ (the newest 20 are kept) and path " +
+    "says where. discard drops it. No recording running is invalid_params. " +
+    RECORDING_FORMAT +
+    " Result: {events, duration_ms, frames, physics_ticks, ended_by (stop, max_events, max_duration_ms), inline, " +
+    "path?, recording?, discarded?}. " +
+    GAME_ERRORS,
+  input: z.object({
+    save_path: z.string().min(1).optional().describe("Write the recording to this .json file (res:// or user://)."),
+    discard: z.boolean().optional().describe("Drop the recording instead of returning it."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) => ctx.editor.call<Record<string, unknown>>("stop_recording", args, { timeoutMs: 60_000 }),
+});
+
+export const replayRecording = defineTool({
+  name: "replay_recording",
+  toolset: "input",
+  status: "stable",
+  title: "Replay an input recording in the running game",
+  description:
+    "Sends the events of a recording (from stop_recording, a file or an edited copy) to the running game again, " +
+    "through the same path as the input tools. timing: physics_tick (default) sends each event so that it arrives " +
+    "before the same physics tick as when it was recorded, counted from the start of the replay; this repeats a " +
+    "physics-driven session (a platformer) most faithfully. frame keeps the process frame spacing, time the wall " +
+    "clock spacing; both can shift an event by a physics tick, because process frames and physics ticks do not " +
+    "line up the same way twice. What stays non-deterministic in any mode: randomness and timers in the game, " +
+    "the frame rate, and physics that depends on frame timing. speed scales the pace (with physics_tick it also " +
+    "scales Engine.time_scale during the replay). from / to replay an event range. checkpoints sample a property " +
+    "at a time or event index and check it when equals is given. Everything the replay pressed is released at " +
+    "the end, also after a failure. Refused while a recording or another replay runs. wait: false returns at once " +
+    "and replays in the background. A game that stops or pauses ends the call with what was replayed and ended_by. " +
+    "Result: {events_replayed, duration_ms, frames, physics_ticks, completed, timing, speed, checkpoints: [{at_ms " +
+    "| at_event, node, property, value, equals?, passed?, at_frame}], released, held, source}. " +
+    GAME_ERRORS,
+  input: z.object({
+    path: z.string().min(1).optional().describe("A recording file (.json under res:// or user://)."),
+    recording: z.record(z.string(), z.unknown()).optional().describe("The recording object itself."),
+    timing: z.enum(["physics_tick", "frame", "time"]).default("physics_tick").describe("The timing base. Default physics_tick."),
+    speed: z.number().min(0.1).max(10).default(1).describe("Pace, 1 = as recorded."),
+    from: z.number().int().min(0).optional().describe("First event index to replay."),
+    to: z.number().int().min(0).optional().describe("Last event index to replay (inclusive)."),
+    wait: z.boolean().default(true).describe("Return when the replay has ended (default), or at once."),
+    checkpoints: z
+      .array(
+        z.object({
+          at_ms: z.number().min(0).optional(),
+          at_event: z.number().int().min(0).optional(),
+          node: z.string().min(1),
+          property: z.string().min(1),
+          equals: z.unknown().optional(),
+        }),
+      )
+      .max(200)
+      .optional()
+      .describe("Values to sample or check during the replay: at_ms (since the start) or at_event (after that event)."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) => {
+    let duration = 600_000;
+    const recording = args.recording as { duration_ms?: unknown } | undefined;
+    if (recording && typeof recording.duration_ms === "number") duration = recording.duration_ms;
+    const timeoutMs = args.wait === false ? 60_000 : Math.min(60_000 + (duration / (args.speed ?? 1)) * 1.5, 3_700_000);
+    return ctx.editor.call<Record<string, unknown>>("replay_recording", args, { timeoutMs: args.path ? 3_700_000 : timeoutMs });
+  },
+});
+
+export const INPUT_TOOLS = [
+  simulateKey,
+  simulateMouseClick,
+  simulateMouseMove,
+  simulateAction,
+  simulateSequence,
+  startRecording,
+  stopRecording,
+  replayRecording,
+];

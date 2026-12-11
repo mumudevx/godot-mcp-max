@@ -169,6 +169,9 @@ describe("simulate_key", () => {
     await session.ok("simulate_mouse_click", { node: "UI/NameEdit" });
     const typed = await key({ text: "Hello, World! 42" });
     expect(typed).toMatchObject({ text: "Hello, World! 42", events_sent: 32, held: [] });
+    // The spaces are Space key events, which a real keyboard also turns into
+    // the actions mapped to Space.
+    expect((typed as { actions_triggered?: string[] }).actions_triggered).toEqual(expect.arrayContaining(["jump", "ui_accept"]));
     expect(await inGame(session, 'return scene.get_node("UI/NameEdit").text')).toBe("Hello, World! 42");
     await key({ key: "Backspace" });
     expect(await inGame(session, 'return scene.get_node("UI/NameEdit").text')).toBe("Hello, World! 4");

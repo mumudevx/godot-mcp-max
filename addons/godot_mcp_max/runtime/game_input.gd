@@ -31,6 +31,7 @@ extends RefCounted
 const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 const Params := preload("res://addons/godot_mcp_max/core/params.gd")
 const InputEvents := preload("res://addons/godot_mcp_max/core/input_events.gd")
+const PropertyAccess := preload("res://addons/godot_mcp_max/core/property_access.gd")
 const GameCapture := preload("res://addons/godot_mcp_max/runtime/game_capture.gd")
 
 const KEY_MODES: PackedStringArray = ["tap", "press", "release"]
@@ -44,6 +45,9 @@ const MAX_WAIT_FOR_MS: int = 60000
 const CAPTURE_DIR: String = "res://.godot/mcp_max/captures"
 const STEP_KINDS: PackedStringArray = ["key", "click", "move", "wait_ms", "wait_frames", "wait_for", "screenshot", "action"]
 const WHEEL_BUTTONS: Array[int] = [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]
+## Meta set on every event the tools send, so a recording can tell simulated
+## events from device events.
+const SIMULATED_META: StringName = &"_godot_mcp_max_simulated"
 
 ## What a command sent and pressed.
 class Op:
@@ -143,8 +147,79 @@ func release_all_command(_params: Dictionary) -> Variant:
 
 
 func _send(op: Op, event: InputEvent) -> void:
+	event.set_meta(SIMULATED_META, true)
 	Input.parse_input_event(event)
 	op.sent += 1
+
+
+## Sends an event on the one path every simulated input takes (replays and
+## movement use it too).
+func send(op: Op, event: InputEvent) -> void:
+	_send(op, event)
+
+
+## Moves the simulated pointer's remembered position (viewport coordinates)
+## without sending anything, after a replay moved it.
+func set_pointer(position: Vector2) -> void:
+	_pointer = position
+
+
+## Presses an input map action and keeps it held (released by release_all
+## and when the game stops), or changes the strength of a held one.
+func hold_action(op: Op, name: String, strength: float = 1.0) -> void:
+	_send(op, _action_event(name, true, strength))
+	var release: Array[InputEvent] = [_action_event(name, false, 0.0)]
+	_hold(op, "action:" + name, "action " + name, release)
+
+
+## Releases an action held by hold_action. Returns true when it was held.
+func release_action(op: Op, name: String) -> bool:
+	return _release_id(op, "action:" + name)
+
+
+## Releases what op pressed and still holds. Returns the released labels.
+func release_pressed_by(op: Op, into: Op = null) -> Array:
+	var used: Op = into if into != null else Op.new()
+	var released: Array = []
+	var ids: PackedStringArray = op.pressed.duplicate()
+	ids.reverse()
+	for id: String in ids:
+		if _held.has(id):
+			var entry: Dictionary = _held[id]
+			released.append(entry["label"])
+			_release_id(used, id)
+	if into == null and used.sent > 0:
+		op.sent += used.sent
+	return released
+
+
+## Equality for waiting and checks: floats and float vectors compare
+## approximately.
+static func values_equal(a: Variant, b: Variant) -> bool:
+	if (a is float or a is int) and (b is float or b is int):
+		return is_equal_approx(Params.num(a), Params.num(b))
+	if typeof(a) != typeof(b):
+		if (a is String or a is StringName) and (b is String or b is StringName):
+			return str(a) == str(b)
+		return false
+	match typeof(a):
+		TYPE_VECTOR2:
+			var v2: Vector2 = a
+			var w2: Vector2 = b
+			return v2.is_equal_approx(w2)
+		TYPE_VECTOR3:
+			var v3: Vector3 = a
+			var w3: Vector3 = b
+			return v3.is_equal_approx(w3)
+		TYPE_VECTOR4:
+			var v4: Vector4 = a
+			var w4: Vector4 = b
+			return v4.is_equal_approx(w4)
+		TYPE_COLOR:
+			var c: Color = a
+			var d: Color = b
+			return c.is_equal_approx(d)
+	return PropertyAccess.same_value(a, b)
 
 
 ## Waits until the events sent so far have been delivered.
@@ -527,6 +602,7 @@ func run_key(plan: Dictionary, op: Op) -> Variant:
 func _type_text(plan: Dictionary, op: Op) -> Variant:
 	var text: String = plan["text"]
 	var extra: Dictionary = plan["modifiers"]
+	var triggered: Array = []
 	for i: int in text.length():
 		var character: String = text[i]
 		var code: int = character.unicode_at(0)
@@ -545,10 +621,17 @@ func _type_text(plan: Dictionary, op: Op) -> Variant:
 		var mods: Dictionary = extra.duplicate()
 		if character != character.to_lower():
 			mods["shift"] = true
-		_send(op, _key_event(keycode, keycode, code, true, mods))
+		var press: InputEventKey = _key_event(keycode, keycode, code, true, mods)
+		# A typed key is a real key press: a Space also triggers the actions
+		# bound to Space (jump, ui_accept), as a keyboard would.
+		for action: String in actions_of(press):
+			if not triggered.has(action):
+				triggered.append(action)
+		_send(op, press)
 		_send(op, _key_event(keycode, keycode, 0, false, mods))
 	await _deliver(op)
-	return {"text": text, "events_sent": op.sent, "held": held_list(), "actions_triggered": [], "frame": Engine.get_process_frames()}
+	triggered.sort()
+	return {"text": text, "events_sent": op.sent, "held": held_list(), "actions_triggered": triggered, "frame": Engine.get_process_frames()}
 
 
 # --- simulate_mouse_click -----------------------------------------------------------
@@ -1126,7 +1209,7 @@ func _run_step(kind: String, plan: Dictionary, op: Op) -> Variant:
 			else:
 				var found: Dictionary = waited
 				if found.get("found") != true:
-					outcome = Errors.timeout("wait_for: %s was not met within %d ms." % [str(plan["path"]), Params.whole(plan["timeout_ms"])], "", found)
+					outcome = Errors.timeout(wait_for_message(plan, found), "", found)
 				else:
 					outcome = found
 		"screenshot":
@@ -1136,6 +1219,43 @@ func _run_step(kind: String, plan: Dictionary, op: Op) -> Variant:
 			op.pressed.append(id)
 	op.sent += step_op.sent
 	return outcome
+
+
+## The message of a wait_for step that timed out: what was waited for and
+## what was seen ("Hero.jumps did not become 7 within 300 ms (last value
+## 1).").
+static func wait_for_message(plan: Dictionary, found: Dictionary) -> String:
+	var node: String = str(plan["path"])
+	var ms: int = Params.whole(plan["timeout_ms"])
+	if plan.get("gone") == true:
+		return "%s was still there after %d ms." % [node, ms]
+	var property: String = str(plan.get("property", "")).strip_edges()
+	if property.is_empty():
+		return "%s did not appear within %d ms." % [node, ms]
+	var wanted: String = show_value(plan.get("equals"))
+	if not found.has("path"):
+		return "%s.%s did not become %s within %d ms (the node %s does not exist)." % [node, property, wanted, ms, node]
+	return "%s.%s did not become %s within %d ms (last value %s)." % [node, property, wanted, ms, show_value(found.get("value"))]
+
+
+## A short text for a value in a message: whole numbers without ".0",
+## strings quoted, anything else as JSON.
+static func show_value(value: Variant) -> String:
+	if value is float:
+		var number: float = value
+		if is_finite(number) and number == floorf(number) and absf(number) < 1e15:
+			return str(int(number))
+		return str(number)
+	if value is int:
+		return str(value)
+	if value is String:
+		var text: String = value
+		# Encoded vectors and colours ("Vector2(1, 2)") read better unquoted.
+		var opening: int = text.find("(")
+		if opening > 0 and text.ends_with(")") and text.substr(0, opening).is_valid_ascii_identifier():
+			return text
+		return JSON.stringify(text)
+	return JSON.stringify(value)
 
 
 ## A screenshot step: the frame as a PNG under .godot/mcp_max/captures/.

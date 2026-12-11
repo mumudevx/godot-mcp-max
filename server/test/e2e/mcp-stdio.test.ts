@@ -13,6 +13,7 @@ import { addResourceFixture, FLAT, RED, SHADED, USER_A } from "../helpers/resour
 import { solidPng } from "../helpers/asset-files.js";
 import { addVisualFixture, TILES } from "../helpers/visual-tools.js";
 import { addInputFixture, INPUT_MAIN } from "../helpers/input-tools.js";
+import { addPlaytestFixture, PLAYTEST_LEVEL, PLAYTEST_UI } from "../helpers/playtest-tools.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
 
@@ -141,8 +142,11 @@ const EDITOR_TOOL_NAMES = [
 const RUNTIME_TOOL_NAMES = [
   "batch_get_properties",
   "capture_frames",
+  "click_button_by_text",
   "execute_game_script",
+  "find_nearby_nodes",
   "find_nodes_by_script",
+  "find_ui_elements",
   "get_autoload",
   "get_editor_performance",
   "get_game_node_properties",
@@ -150,6 +154,8 @@ const RUNTIME_TOOL_NAMES = [
   "get_game_screenshot",
   "get_performance_monitors",
   "monitor_properties",
+  "move_to",
+  "navigate_to",
   "record_frames",
   "set_game_node_property",
   "set_game_speed",
@@ -157,7 +163,18 @@ const RUNTIME_TOOL_NAMES = [
   "watch_signals",
 ];
 
-const INPUT_TOOL_NAMES = ["simulate_action", "simulate_key", "simulate_mouse_click", "simulate_mouse_move", "simulate_sequence"];
+const INPUT_TOOL_NAMES = [
+  "replay_recording",
+  "simulate_action",
+  "simulate_key",
+  "simulate_mouse_click",
+  "simulate_mouse_move",
+  "simulate_sequence",
+  "start_recording",
+  "stop_recording",
+];
+
+const TESTING_TOOL_NAMES = ["assert_node_state", "assert_screen_text", "get_test_report", "run_stress_test", "run_test_scenario"];
 
 const RESOURCE_TOOL_NAMES = ["create_resource", "edit_resource", "get_resource_preview", "read_resource", "wait_for_import"];
 
@@ -186,13 +203,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the one hundred and eleven stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the one hundred and twenty-four stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES].sort(),
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(111);
+    expect(tools).toHaveLength(124);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -265,6 +282,8 @@ describe("MCP over stdio against a real editor", () => {
     expect((await input.listTools()).tools.map((t) => t.name).sort()).toEqual(INPUT_TOOL_NAMES);
     const both = await connectClient(["--toolsets", "input,runtime"]);
     expect((await both.listTools()).tools.map((t) => t.name).sort()).toEqual([...INPUT_TOOL_NAMES, ...RUNTIME_TOOL_NAMES].sort());
+    const testing = await connectClient(["--toolsets", "testing"]);
+    expect((await testing.listTools()).tools.map((t) => t.name).sort()).toEqual(TESTING_TOOL_NAMES);
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -725,6 +744,46 @@ describe("MCP over stdio against a real editor", () => {
       expect(await call("set_game_speed", { reset: true })).toMatchObject({ speed: 1, reset: true });
       const invalid = (await client.callTool({ name: "simulate_mouse_click", arguments: { position: [1] } })) as CallToolResult;
       expect(invalid.isError).toBe(true);
+      await call("stop_scene", {});
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("each M5b tool (recording, UI, world, testing) works through the MCP client", async () => {
+    const own = await createTestProject({ mutate: (dir) => addPlaytestFixture(dir) });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
+    try {
+      const client = await connectClient(["--toolsets", "input,runtime,testing,core,scene"], own);
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      const notRunning = (await client.callTool({ name: "find_ui_elements", arguments: {} })) as CallToolResult;
+      expect(JSON.parse(errorText(notRunning)).error).toMatchObject({ code: "game_not_running" });
+      const scenario = await call("run_test_scenario", { name: "menu", steps: [{ click_text: "Start Game" }, { wait_for: { node: "/root/Level/Player", timeout_ms: 5000 } }] });
+      expect(scenario).toMatchObject({ passed: true, started_game: true, stopped_game: true });
+      const played = await call("play_scene", { mode: "custom", path: PLAYTEST_LEVEL });
+      if (typeof played.pid === "number") trackGame(played.pid, own);
+      expect(await call("start_recording", {})).toMatchObject({ recording: true });
+      await call("simulate_key", { key: "Space" });
+      const recording = await call("stop_recording", {});
+      expect((recording.recording as { events: unknown[] }).events.length).toBeGreaterThan(0);
+      expect(await call("replay_recording", { recording: recording.recording })).toMatchObject({ completed: true, held: [] });
+      expect(await call("assert_node_state", { node: "Player", checks: [{ property: "jumps", greater: 0 }] })).toMatchObject({ passed: true });
+      expect(await call("assert_screen_text", { text: "Score: 0" })).toMatchObject({ passed: true });
+      expect(await call("find_nearby_nodes", { origin: "Player", radius: 1000, group: "pickups" })).toMatchObject({ dimension: "2d", total: 2 });
+      expect(await call("navigate_to", { node: "Player", target: "Coin", actions: { left: "move_left", right: "move_right" } })).toMatchObject({ arrived: true, held: [] });
+      expect(await call("move_to", { node: "Player", position: [300, 550] })).toMatchObject({ mode: "teleport" });
+      expect(await call("run_stress_test", { duration_ms: 300, actions: { names: ["move_left", "move_right"] } })).toMatchObject({ completed: true });
+      await call("play_scene", { mode: "custom", path: PLAYTEST_UI, restart: true });
+      expect((await call("find_ui_elements", { text: "Play" })).elements).toEqual(expect.arrayContaining([expect.objectContaining({ path: "/root/UI/PlayButton" })]));
+      expect(await call("click_button_by_text", { text: "Play" })).toMatchObject({ pressed_emitted: true });
+      const report = await call("get_test_report", { format: "junit" });
+      expect(report.report).toContain("<testsuites");
       await call("stop_scene", {});
     } finally {
       await editor.stop();

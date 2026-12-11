@@ -299,4 +299,58 @@ describe.skipIf(!WINDOWED)("with a windowed game", () => {
     const distinct = new Set(xs.map((x) => Math.round(x / 4)));
     expect(distinct.size).toBeGreaterThanOrEqual(Math.min(xs.length, 4));
   });
+
+  // Last in this file's windowed block: the window stays minimised until the
+  // game is stopped (restoring it could take the keyboard focus).
+  it("a minimised game window is game_not_drawing within about 2 s, not a hang", async () => {
+    await session.ok("execute_game_script", {
+      code: "DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)\nreturn true",
+    });
+    await session.ok("execute_game_script", { code: "await Engine.get_main_loop().process_frame\nreturn DisplayServer.window_can_draw()" });
+    const started = Date.now();
+    const shot = await session.fail("get_game_screenshot");
+    expect(shot.code).toBe("game_not_drawing");
+    const frames = await session.fail("capture_frames", { count: 2, interval_frames: 5 });
+    expect(frames.code).toBe("game_not_drawing");
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(shot.data).toMatchObject({ can_draw: false });
+  });
+});
+
+// A game window that draws no frame (macOS skips drawing a minimised or
+// fully covered window) makes the capture tools fail with game_not_drawing
+// within about two seconds instead of hanging until the call times out. The
+// test hook GODOT_MCP_MAX_TEST_SCREENSHOT=stalled makes a headless game
+// behave like such a window.
+describe("with a game that stopped drawing", () => {
+  let session: ToolSession;
+
+  beforeAll(async () => {
+    session = await startRuntimeSession({ env: { GODOT_MCP_MAX_TEST_SCREENSHOT: "stalled" } });
+    await playGame(session);
+  });
+
+  afterAll(async () => {
+    if (session?.editor.running) await session.ok("stop_scene");
+    await session?.stop(RUNTIME_ALLOWED_ERRORS);
+  });
+
+  it("get_game_screenshot, capture_frames and record_frames fail with game_not_drawing after about 2 s", async () => {
+    for (const [method, params] of [
+      ["get_game_screenshot", {}],
+      ["capture_frames", { count: 3, interval_frames: 2 }],
+      ["record_frames", { duration_ms: 500, fps: 10 }],
+    ] as const) {
+      const started = Date.now();
+      const err = await session.fail(method, params);
+      const took = Date.now() - started;
+      expect(err.code, method).toBe("game_not_drawing");
+      expect(err.message).toMatch(/drew no frame within \d+ ms/);
+      expect(err.data).toMatchObject({ can_draw: true });
+      expect(took, method).toBeGreaterThanOrEqual(1900);
+      expect(took, method).toBeLessThan(8000);
+    }
+    // The game keeps answering.
+    expect((await session.ok<{ returned: number }>("execute_game_script", { code: "return 1 + 1" })).returned).toBe(2);
+  });
 });

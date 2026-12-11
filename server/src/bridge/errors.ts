@@ -18,7 +18,8 @@ export type EditorErrorCode =
   | "headless_editor"
   | "game_paused"
   | "game_exited"
-  | "headless_game";
+  | "headless_game"
+  | "game_not_drawing";
 
 export type BridgeErrorCode =
   | "project_not_found"

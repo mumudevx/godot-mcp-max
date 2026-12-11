@@ -21,6 +21,10 @@ const GameExec := preload("res://addons/godot_mcp_max/runtime/game_exec.gd")
 const GameCapture := preload("res://addons/godot_mcp_max/runtime/game_capture.gd")
 const GameInput := preload("res://addons/godot_mcp_max/runtime/game_input.gd")
 const GameObserve := preload("res://addons/godot_mcp_max/runtime/game_observe.gd")
+const GameRecorder := preload("res://addons/godot_mcp_max/runtime/game_recorder.gd")
+const GameUi := preload("res://addons/godot_mcp_max/runtime/game_ui.gd")
+const GameWorld := preload("res://addons/godot_mcp_max/runtime/game_world.gd")
+const GameTesting := preload("res://addons/godot_mcp_max/runtime/game_testing.gd")
 
 const TREE_DEFAULT_DEPTH: int = 6
 const TREE_MAX_DEPTH: int = 64
@@ -44,6 +48,10 @@ var _exec: GameExec = null
 var _capture: GameCapture = null
 var _input: GameInput = null
 var _observe: GameObserve = null
+var _recorder: GameRecorder = null
+var _ui: GameUi = null
+var _world: GameWorld = null
+var _testing: GameTesting = null
 var _handlers: Dictionary[String, Callable] = {}
 ## Id of the call being dispatched; set by the bridge right before
 ## dispatch(), read by long commands before their first await.
@@ -58,6 +66,10 @@ func _init(bridge: Node) -> void:
 	_capture = GameCapture.new()
 	_input = GameInput.new(self, _capture)
 	_observe = GameObserve.new(resolve_node)
+	_recorder = GameRecorder.new(_input, resolve_node)
+	_ui = GameUi.new(self, _input)
+	_world = GameWorld.new(self, _input)
+	_testing = GameTesting.new(self, _input, _capture, _logger, _ui, _world)
 	_handlers = {
 		"ping": ping,
 		"get_game_scene_tree": get_game_scene_tree,
@@ -85,10 +97,24 @@ func _init(bridge: Node) -> void:
 		"set_game_speed": _observe.set_game_speed,
 		"get_input_actions": _observe.get_input_actions,
 		"apply_input_action": _observe.apply_input_action,
+		"start_recording": _recorder.start_recording,
+		"stop_recording": _recorder.stop_recording,
+		"replay_recording": _replay_recording,
+		"find_ui_elements": _ui.find_ui_elements,
+		"click_button_by_text": _ui.click_button_by_text,
+		"assert_screen_text": _ui.assert_screen_text,
+		"find_nearby_nodes": _world.find_nearby_nodes,
+		"navigate_to": _navigate_to,
+		"move_to": _move_to,
+		"assert_node_state": _testing.assert_node_state,
+		"run_test_scenario": _run_test_scenario,
+		"run_stress_test": _run_stress_test,
 	}
 
 
 func shutdown() -> void:
+	if _recorder != null:
+		_recorder.shutdown()
 	if _input != null:
 		_input.release_all()
 	if _logger != null:
@@ -135,6 +161,26 @@ func _progress_for(id: int) -> Callable:
 func _simulate_sequence(params: Dictionary) -> Variant:
 	var progress: Callable = _progress_for(current_call_id)
 	return await _input.simulate_sequence(params, progress)
+
+
+func _replay_recording(params: Dictionary) -> Variant:
+	return await _recorder.replay_recording(params, _progress_for(current_call_id))
+
+
+func _navigate_to(params: Dictionary) -> Variant:
+	return await _world.navigate_to(params, _progress_for(current_call_id))
+
+
+func _move_to(params: Dictionary) -> Variant:
+	return await _world.move_to(params, _progress_for(current_call_id))
+
+
+func _run_test_scenario(params: Dictionary) -> Variant:
+	return await _testing.run_scenario(params, _progress_for(current_call_id))
+
+
+func _run_stress_test(params: Dictionary) -> Variant:
+	return await _testing.run_stress_test(params, _progress_for(current_call_id))
 
 
 func _monitor_properties(params: Dictionary) -> Variant:
@@ -874,28 +920,7 @@ static func _property_equals(node: Node, property: String, equals: Variant, cach
 
 ## Equality for waiting: floats and float vectors compare approximately.
 static func values_equal(a: Variant, b: Variant) -> bool:
-	if (a is float or a is int) and (b is float or b is int):
-		return is_equal_approx(Params.num(a), Params.num(b))
-	if typeof(a) != typeof(b):
-		return false
-	match typeof(a):
-		TYPE_VECTOR2:
-			var v2: Vector2 = a
-			var w2: Vector2 = b
-			return v2.is_equal_approx(w2)
-		TYPE_VECTOR3:
-			var v3: Vector3 = a
-			var w3: Vector3 = b
-			return v3.is_equal_approx(w3)
-		TYPE_VECTOR4:
-			var v4: Vector4 = a
-			var w4: Vector4 = b
-			return v4.is_equal_approx(w4)
-		TYPE_COLOR:
-			var c: Color = a
-			var d: Color = b
-			return c.is_equal_approx(d)
-	return PropertyAccess.same_value(a, b)
+	return GameInput.values_equal(a, b)
 
 
 # --- find_nodes_by_script ----------------------------------------------------

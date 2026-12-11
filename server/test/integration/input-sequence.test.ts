@@ -135,6 +135,22 @@ describe("simulate_sequence", () => {
     expect(going.completed).toBe(false);
     expect(going.steps.map((s) => s.ok)).toEqual([false, true]);
     expect(going.steps[0]?.error?.code).toBe("timeout");
+    expect(going.steps[0]?.error?.message).toBe("Nowhere did not appear within 100 ms.");
+
+    const values = await sequence({
+      stop_on_error: false,
+      steps: [
+        { wait_for: { node: "Player", property: "jumps_physics", equals: 7, timeout_ms: 150 } },
+        { wait_for: { node: "Ghost", property: "hp", equals: 1, timeout_ms: 100 } },
+        { wait_for: { node: "Player", gone: true, timeout_ms: 100 } },
+      ],
+    });
+    const jumps = await inGame<number>(session, 'return scene.get_node("Player").jumps_physics');
+    expect(values.steps.map((s) => s.error?.message)).toEqual([
+      `Player.jumps_physics did not become 7 within 150 ms (last value ${jumps}).`,
+      "Ghost.hp did not become 1 within 100 ms (the node Ghost does not exist).",
+      "Player was still there after 100 ms.",
+    ]);
   });
 
   it("wait_for waits for a node or property; a screenshot step fails in a headless game", async () => {

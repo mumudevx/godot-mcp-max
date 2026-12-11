@@ -1,6 +1,6 @@
 # Runtime
 
-Tools for the game the editor is running: its live scene tree, property values, running GDScript in it, waiting for nodes, autoloads, performance monitors, pictures of what it draws, values and signals over time, and its speed. All are in the `runtime` toolset and need Godot 4.5 or newer. Every tool except `get_editor_performance` needs a game started from the editor (`play_scene`, or the editor's own Run buttons).
+Tools for the game the editor is running: its live scene tree, property values, running GDScript in it, waiting for nodes, autoloads, performance monitors, pictures of what it draws, values and signals over time, its speed, its UI (finding and clicking what a player sees) and its world (nearby nodes, walking a character with simulated input). All are in the `runtime` toolset and need Godot 4.5 or newer. Every tool except `get_editor_performance` needs a game started from the editor (`play_scene`, or the editor's own Run buttons).
 
 | Tool | Status | Purpose |
 |---|---|---|
@@ -20,8 +20,13 @@ Tools for the game the editor is running: its live scene tree, property values, 
 | [`monitor_properties`](#monitor_properties) | stable | Sample node properties every frame for a time, with a summary. |
 | [`watch_signals`](#watch_signals) | stable | Record signal emissions with their arguments. |
 | [`set_game_speed`](#set_game_speed) | stable | Change the time scale, pause the tree or change the physics rate. |
+| [`find_ui_elements`](#find_ui_elements) | stable | The controls a player can see and use, with text, rect, state and items. |
+| [`click_button_by_text`](#click_button_by_text) | stable | Click a visible button, tab or list item by its text, through the real input path. |
+| [`find_nearby_nodes`](#find_nearby_nodes) | stable | Nodes within a radius of a node or position, nearest first. |
+| [`navigate_to`](#navigate_to) | stable | Walk a character to a target with simulated movement input. |
+| [`move_to`](#move_to) | stable | Teleport a node (test set-up), or walk it there with input. |
 
-Simulated keys, mouse and actions are on the [Input](Input.md) page (`input` toolset).
+Simulated keys, mouse and actions, and input recording, are on the [Input](Input.md) page (`input` toolset); assertions and scripted playtests on the [Testing](Testing.md) page (`testing` toolset).
 
 The three picture tools need a game with a window; see [Pictures of the game](#pictures-of-the-game). `get_shader_params` and `set_shader_param` with `game: true` also talk to the running game; they are described on the [Shader](Shader.md) page.
 
@@ -71,7 +76,7 @@ With Debug > Customize Run Instances (Run Multiple Instances) the editor starts 
 
 The bridge does nothing in a game without the editor's debugger, so leaving the addon in an export is harmless; it only adds the addon's script files to the package. To leave it out:
 
-- **Leave out everything except the bridge script.** In the export preset's Resources tab, add to "Filters to exclude files/folders": `addons/godot_mcp_max/commands/*, addons/godot_mcp_max/core/*, addons/godot_mcp_max/plugin.gd, addons/godot_mcp_max/runtime/game_commands.gd, addons/godot_mcp_max/runtime/game_exec.gd, addons/godot_mcp_max/runtime/game_capture.gd, addons/godot_mcp_max/runtime/game_logger.gd, addons/godot_mcp_max/runtime/performance_monitors.gd`. The autoload still finds `runtime/game_bridge.gd`, which needs nothing else. (A test checks that a game with only that file left starts without errors.)
+- **Leave out everything except the bridge script.** In the export preset's Resources tab, add to "Filters to exclude files/folders": `addons/godot_mcp_max/commands/*, addons/godot_mcp_max/core/*, addons/godot_mcp_max/plugin.gd, addons/godot_mcp_max/runtime/game_commands.gd, addons/godot_mcp_max/runtime/game_exec.gd, addons/godot_mcp_max/runtime/game_capture.gd, addons/godot_mcp_max/runtime/game_logger.gd, addons/godot_mcp_max/runtime/game_input.gd, addons/godot_mcp_max/runtime/game_observe.gd, addons/godot_mcp_max/runtime/game_recorder.gd, addons/godot_mcp_max/runtime/game_ui.gd, addons/godot_mcp_max/runtime/game_world.gd, addons/godot_mcp_max/runtime/game_testing.gd, addons/godot_mcp_max/runtime/performance_monitors.gd` (every file of `runtime/` except `game_bridge.gd`). The autoload still finds `runtime/game_bridge.gd`, which needs nothing else. (A test checks that a game with only that file left starts without errors.)
 - **Or remove the autoload for the export.** Disable the plugin before exporting (that removes the entry) and enable it again afterwards. Excluding `addons/godot_mcp_max/*` entirely while the entry is registered makes the exported game log an error at startup that the autoload script is missing; the game still runs.
 
 ## `get_game_scene_tree`
@@ -425,6 +430,21 @@ The same monitors for the editor process itself; no game needed. The editor's no
 
 So they need a windowed game. The default test suite runs games headless and tests the image path (folders, file names, scaling, cleanup, images in the MCP result) with a generated image; the windowed tests (`GODOT_MCP_MAX_WINDOWED_TESTS=1`) play a scene with a green background and a red square that moves 4 pixels per frame, and check the colours, the square's position in each captured frame (frames exactly `interval_frames` apart), a property change made with `set_game_node_property` showing in the next screenshot, and a recording with the square in several places.
 
+### A window that stopped drawing: `game_not_drawing`
+
+A game window that cannot draw still runs its frames but draws none, so there is no frame to capture. Verified on Godot 4.7.2 (macOS): a minimised game window, and one fully covered by another window, report `DisplayServer.window_can_draw()` false and never emit `RenderingServer.frame_post_draw` while `_process` goes on. The engine cannot be told to keep drawing such a window, and a debugged game's main window cannot be hidden either; so the picture tools wait at most 2 s for the window to become drawable and for a drawn frame, then fail with `game_not_drawing` instead of waiting for the call timeout:
+
+```json
+{
+  "code": "game_not_drawing",
+  "message": "The game window is not drawing frames: it cannot draw now (minimised, hidden or covered by other windows).",
+  "hint": "Show the game window (un-minimise it, or move the windows that cover it away) and try again. On macOS a window that is minimised or fully covered stops drawing.",
+  "data": {"can_draw": false, "waited_ms": 2000}
+}
+```
+
+A window that can draw but produced no frame within 2 s (a stalled game) gives the same code with `can_draw: true` and the message "... drew no frame within 2000 ms". A window covered only in part keeps drawing. `capture_frames` and `record_frames` fail the same way when a frame they wait for does not come.
+
 Files: screenshots go to `.godot/mcp_max/screenshots/` (newest 20 kept, shared with `get_editor_screenshot`), frame captures to a new folder in `.godot/mcp_max/captures/` and recordings to a new folder in `.godot/mcp_max/recordings/` (newest 5 folders of each kept). `compare_screenshots` reads files in all three.
 
 ## `get_game_screenshot`
@@ -576,3 +596,218 @@ Changes how fast the running game runs. The values the game had before the first
 ```
 
 A call without changes is `invalid_params` with the current values in `data.current`.
+
+## The game's UI
+
+`find_ui_elements`, `click_button_by_text` and `assert_screen_text` ([Testing](Testing.md#assert_screen_text)) look at the game's interface the way a player does, from the scene tree, without OCR.
+
+**What the walk covers.** Every `Control` of the game, also inside embedded popups and `Window`s (`gui_embed_subwindows`, the default) and inside a `SubViewport` shown by a `SubViewportContainer` (rects are mapped to the root viewport with `get_screen_transform()`), the items of a shown `PopupMenu`, and `Label3D` nodes (projected through the current camera). The internal parts of a control (a `SpinBox`'s `LineEdit`, scroll bars, a `TabContainer`'s own `TabBar`) are not listed separately.
+
+**Where the text comes from.**
+
+| Control | Text |
+|---|---|
+| `Label` | The text as drawn: `uppercase`, `visible_characters` and `visible_ratio` applied. |
+| `RichTextLabel` | `get_parsed_text()`, without BBCode. |
+| `Button` and every `BaseButton` with text (`CheckBox`, `CheckButton`, `LinkButton`, ...) | `text`; `value` is the toggle state of a toggle button. |
+| `OptionButton` | The selected item's text; `options` lists every item. |
+| `LineEdit`, `TextEdit` | The text, or the placeholder when empty (`placeholder: true`). |
+| `SpinBox`, `ProgressBar` | The value as shown (`"7"`, `"40%"`); `value` is the number. |
+| `ItemList`, `Tree`, `TabBar`, `TabContainer` | `items`, each with its own text, rect, `on_screen` and `selected` / `disabled`. |
+| `PopupMenu` | `items` (texts, no rects: the engine does not expose item rectangles). |
+| `Label3D` | Its text, with the projected rect (`kind: "label3d"`). |
+| `tooltip_text` | Reported apart as `tooltip`: it is not drawn until hovered. |
+
+Text drawn by scripts (`draw_string` in `_draw`) or inside textures and images cannot be found.
+
+**On screen and covered.** `visible` is visibility in the tree. `on_screen` means some part of the rect is inside the viewport and not cut away by a parent with `clip_contents` (`visible_rect` is the part that is; `offscreen_reason` says why not). `covered_by` names the control a click at the centre would reach instead, found with the engine's own GUI picking rules (reverse draw order, `mouse_filter`, clipping, popups and embedded windows on top); the engine has no public "which control is at this point" call for a game, so the pick is reimplemented and tested against real clicks. A transparent `ColorRect` with `mouse_filter` Stop covers too, as it would for a player.
+
+## `find_ui_elements`
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `root` | string | | Search below this node. Default: the whole game. |
+| `text` | string | | Only elements whose text or an item contains this (case-insensitive). |
+| `exact` | boolean | false | `text` must equal the whole text (case-sensitive, ignoring surrounding spaces). |
+| `type` | string | | Only this class or a subclass (also a script `class_name`). An unknown class is `invalid_params`. |
+| `visible_only` | boolean | true | Only elements visible in the tree (off-screen and covered ones stay). |
+| `interactive_only` | boolean | false | Only buttons, edits, ranges, lists, trees and tabs. |
+| `limit` | integer 1 to 2000 | 200 | Maximum elements. |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+### Result
+
+`{"elements": [{"path", "type", "text", "rect", "visible", "on_screen", "visible_rect"?, "covered_by"?, "disabled"?, "focused"?, "value"?, "tooltip"?, "placeholder"?, "clipped"?, "offscreen_reason"?, "items"?, "options"?, "kind"?}], "total", "truncated", "viewport_size"}`. Rects are `[x, y, width, height]` in viewport coordinates, the coordinates the input tools take.
+
+### Example
+
+`{"text": "save"}` in the UI fixture (`test/fixtures/playtest/ui.tscn`):
+
+```json
+{"elements": [
+  {"path": "/root/UI/SaveA", "type": "Button", "text": "Save", "rect": [20, 540, 160, 40], "visible": true, "on_screen": true},
+  {"path": "/root/UI/SaveB", "type": "Button", "text": "Save", "rect": [200, 540, 160, 40], "visible": true, "on_screen": true}
+], "total": 2, "truncated": false, "viewport_size": [1280, 1280]}
+```
+
+## `click_button_by_text`
+
+Finds a visible button by its text and clicks its centre with a simulated left click (press and release, as `simulate_mouse_click`), so the game reacts as to a player's click. `pressed` is never emitted directly: a button the click does not reach does not fire.
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `text` | string | | The text the button shows (case-insensitive substring). |
+| `exact` | boolean | false | The whole text, case-sensitive. |
+| `type` | string | `BaseButton` | A class name, `"tab"` (tabs of a `TabBar` or `TabContainer`) or `"item"` (rows of an `ItemList`). |
+| `index` | integer | | Which of several matches, in tree order. |
+| `wait_ms` | integer 0 to 60000 | 0 | Wait up to this long for a match to appear (a menu that opens). |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+### Result
+
+`{"clicked": {"path", "type", "text", "position", "item"?}, "pressed_emitted", "frame", "events_sent", "target"?, "waited_ms"}`. `pressed_emitted` says whether the button's `pressed` (a tab's `tab_clicked`, an item's `item_clicked`) fired during the click; `target` is the control the click reached.
+
+`{"text": "Play", "exact": true}`:
+
+```json
+{"clicked": {"path": "/root/UI/PlayButton", "type": "Button", "text": "Play", "position": [100, 70]}, "pressed_emitted": true, "frame": 122, "events_sent": 3, "waited_ms": 5, "target": {"path": "/root/UI/PlayButton", "type": "Button"}}
+```
+
+### Refusals
+
+No match is `not_found` with the texts on screen (`data.visible_texts`, also in the hint):
+
+```json
+{"code": "not_found", "message": "No visible button shows the text \"Quit\".", "hint": "Texts on screen: \"UI Fixture\", \"Play\", \"Locked\", ...", "data": {"text": "Quit", "visible_texts": [{"path": "/root/UI/Title", "text": "UI Fixture"}, {"path": "/root/UI/PlayButton", "text": "Play"}, "..."]}}
+```
+
+Several matches without `index` are `invalid_params` listing them:
+
+```json
+{"code": "invalid_params", "message": "2 buttons show the text \"Save\".", "hint": "Pass index (0 to 1) to pick one, or exact: true.", "data": {"matches": [{"index": 0, "path": "/root/UI/SaveA", "type": "Button", "text": "Save", "rect": [20, 540, 160, 40], "on_screen": true}, {"index": 1, "path": "/root/UI/SaveB", "type": "Button", "text": "Save", "rect": [200, 540, 160, 40], "on_screen": true}]}}
+```
+
+A disabled, off-screen or covered match is `invalid_params` with the reason:
+
+```json
+{"code": "invalid_params", "message": "/root/UI/CoveredButton (\"Covered Button\") is covered by /root/UI/Cover at its centre, so a click would land there.", "hint": "Close or hide what covers it first.", "data": {"covered_by": {"path": "/root/UI/Cover", "type": "ColorRect"}, "match": {"path": "/root/UI/CoveredButton", "...": "..."}}}
+```
+
+## Moving around the world
+
+`find_nearby_nodes` looks around a node; `navigate_to` and `move_to` move a character.
+
+**Movement is simulated input.** `navigate_to` (and `move_to` with `mode: "input"`) hold and release the game's movement actions like a player's keys, so the game's own movement code, physics and collisions decide where the character goes: a wall stops it, a slope slows it. The actions come from `actions` or are guessed from the input map (`move_left`, `left`, `walk_left`, `ui_*` excluded; `actions_used` and `actions_guessed` report them). Steering uses eight directions; an axis is let go when the character is within half the arrive distance on it, so it does not overshoot back and forth. In 3D, directions are relative to the current camera (forward is the camera's view direction flattened onto the ground) or, with `relative_to: "world"` or no camera, to the world axes (-Z forward). In 2D without up and down actions (a platformer) only the horizontal distance counts (`horizontal_only: true`). If the game window loses the focus during a walk, the engine releases every input; held movement actions are pressed again (`pressed_again` counts it).
+
+**Paths.** `method: "auto"` uses `path_input` when the character's navigation map has regions and `direct_input` otherwise. `path_input` asks the `NavigationServer` for a path (on the map of the character's world, after the map has synced: a navigation mesh baked at run time is usable a few physics frames later) and steers from point to point. A target off the navigation mesh gives the path to the closest reachable point: the walk ends there with `ended_by: "closest_point"` and `unreachable: true`. `agent` sets the character's `NavigationAgent2D`/`3D` `target_position` and steers to its next path position each frame; if no movement actions exist, the game's own code is expected to move it. `direct_input` steers straight at the target.
+
+**Endings.** `arrived`; `closest_point`; `navigation_finished` (agent); `stuck` (the remaining distance has not shrunk for `stuck_ms`; `stuck` says where); `timeout`; `node_gone` (the character was freed; a freed target node leaves its last position as the target); `no_path` (`path_input` on a map without regions). These are normal results with `arrived: false`; everything held is released at the end. A game that stops or pauses ends the call with the last position and `ended_by: "game_exited"` / `"game_paused"`.
+
+**Teleporting** with `move_to` (the default mode) is a test set-up shortcut, not something a player can do: it sets the global position directly, skipping movement rules and collisions. Use it to put a character at the start of a test, not to test movement.
+
+## `find_nearby_nodes`
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `origin` | string or `[x, y]` / `[x, y, z]` | | A node, or a global position. |
+| `radius` | number > 0 | | Pixels (2D) or units (3D). |
+| `type` | string | | Only this class or a subclass (also a script `class_name`). |
+| `group` | string | | Only nodes in this group. |
+| `limit` | integer 1 to 1000 | 50 | Maximum nodes. |
+| `include_hidden` | boolean | false | Include hidden nodes. |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+A 2D origin compares with `Node2D` and `Control` nodes (a control's centre), a 3D origin with `Node3D` nodes; a `type` of the other dimension, an origin node without a position (a plain `Node`, the root) or a malformed position is `invalid_params`.
+
+### Result
+
+`{"origin": {"path"?, "position"}, "dimension", "radius", "nodes": [{"path", "type", "distance", "position", "groups"}], "total", "truncated"}`, nearest first; the origin node itself is left out.
+
+`{"origin": "Player", "radius": 700}` in the playtest level (shortened):
+
+```json
+{"origin": {"position": [200, 555.993], "path": "/root/Level/Player"}, "dimension": "2d", "radius": 700, "nodes": [
+  {"path": "/root/Level/Player/Look", "type": "ColorRect", "distance": 0, "position": [200, 555.993], "groups": []},
+  {"path": "/root/Level/Coin", "type": "Area2D", "distance": 400, "position": [600, 556], "groups": ["pickups"]},
+  {"path": "/root/Level/Floor", "type": "StaticBody2D", "distance": 442.195, "position": [640, 600], "groups": []},
+  {"path": "/root/Level/Coin2", "type": "Area2D", "distance": 650, "position": [850, 556], "groups": ["pickups"]}
+], "total": 13, "truncated": false}
+```
+
+## `navigate_to`
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `node` | string | | The character: a `Node2D` or `Node3D` (usually a `CharacterBody`). A `Control` is `invalid_params`. |
+| `target` | string or `[x, y]` / `[x, y, z]` | | A global position, or a node (followed while it moves). |
+| `method` | `auto`, `path_input`, `agent`, `direct_input` | `auto` | See above. `agent` without a `NavigationAgent` child is `invalid_params`. |
+| `actions` | object | guessed | `{"left", "right", "up", "down"}` (2D) or `{"left", "right", "forward", "back"}` (3D): input map actions. An unknown action is `not_found`. |
+| `arrive_distance` | number | 16 px / 0.5 | Close enough. |
+| `relative_to` | `auto`, `camera`, `world` | `auto` | 3D: what forward means. |
+| `timeout_ms` | integer 100 to 120000 | 15000 | Give up after this long. |
+| `stuck_ms` | integer 100 to 60000 | 1500 | Stuck when the remaining distance has not shrunk for this long. |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+No movement actions in the input map (and none given) is `invalid_params` with the game's actions in `data.actions`.
+
+### Result
+
+`{"node", "arrived", "ended_by", "method", "target", "arrive_distance", "distance_left", "position", "duration_ms", "path", "trail", "actions_used", "actions_guessed", "released", "held", "stuck"?, "unreachable"?, "horizontal_only"?, "pressed_again"?, "notes"?}`. `path` is the planned path; `trail` the character's position every 100 ms.
+
+### Examples
+
+Around a wall in the 3D world of the playtest fixture (a navigation mesh baked at start, a wall between the character at x -6 and the goal at x 6), `{"node": "Hero", "target": "Goal"}`:
+
+```json
+{"node": "/root/World/Hero", "arrived": true, "ended_by": "arrived", "method": "path_input", "target": [6, 0.7, 0], "arrive_distance": 0.5, "duration_ms": 3012,
+ "path": [[-6, 0.5, 0], [-5.015, 0.5, -0.837], [-3.353, 0.5, -2.25], [-1, 0.5, -4.25], [0.25, 0.5, -4.5], [1.25, 0.5, -4.25], [2.892, 0.5, -2.781], [6, 0.5, 0]],
+ "actions_used": {"left": "move_left", "right": "move_right", "forward": "move_up", "back": "move_down"}, "actions_guessed": true,
+ "released": ["action move_right"], "held": [], "position": [5.617, 0.6, -0.236], "distance_left": 0.449, "trail": [[-6, 0.6, 0], [-5.646, 0.6, -0.354], "..."]}
+```
+
+With `method: "direct_input"` the same walk runs into the wall and ends with `ended_by: "stuck"`. A target outside the mesh, `{"node": "Hero", "target": [50, 0.7, 0]}`:
+
+```json
+{"node": "/root/World/Hero", "arrived": false, "ended_by": "closest_point", "method": "path_input", "target": [50, 0.7, 0], "distance_left": 35.912, "position": [14.089, 0.6, 0.236], "unreachable": true, "notes": ["The target is not on the navigation map; the path ends at the closest point."], "...": "..."}
+```
+
+In the 2D platformer (no navigation data), `{"node": "Player", "target": "Coin", "actions": {"left": "move_left", "right": "move_right"}}` steers straight and picks up the coin:
+
+```json
+{"node": "/root/Level/Player", "arrived": true, "ended_by": "arrived", "method": "direct_input", "target": [600, 556], "arrive_distance": 16, "duration_ms": 1270, "path": [[200, 555.993], [600, 556]], "actions_used": {"left": "move_left", "right": "move_right"}, "actions_guessed": false, "released": ["action move_right"], "held": [], "position": [585, 555.993], "distance_left": 15, "horizontal_only": true, "notes": ["No navigation data for this character's map, so it steers straight at the target."]}
+```
+
+(The fixture also binds `move_up` and `move_down`, so without `actions` the guess would include them and the vertical distance would count; pass the horizontal actions for a platformer.)
+
+## `move_to`
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `node` | string | | The node to move (`Node2D` or `Node3D`). |
+| `position` | `[x, y]` / `[x, y, z]` | | Global position, of the node's dimension. |
+| `mode` | `teleport`, `input` | `teleport` | `input` walks there with `direct_input` steering. |
+| `reset_physics` | boolean | true | Teleport: zero a `CharacterBody`'s velocity or a `RigidBody`'s velocities and state, and reset physics interpolation. |
+| `actions`, `arrive_distance`, `relative_to`, `timeout_ms`, `stuck_ms` | | | `mode: "input"`, as for `navigate_to`. |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+### Result
+
+Teleport: `{"node", "type", "from", "to", "mode", "reset_physics"}`; input: the `navigate_to` result plus `from`, `to` and `mode`.
+
+```json
+{"node": "/root/World/Hero", "type": "CharacterBody3D", "from": [5.617, 0.6, -0.236], "to": [-6, 0.7, 0], "mode": "teleport", "reset_physics": true}
+```
+
+## Tests of the UI and world tools
+
+`playtest-ui` (UI fixture, headless) checks the text, rect and state of every kind of control, hidden, off-screen, clipped and covered elements, a SubViewport and an embedded window, filters, clicks on buttons, tabs and list items that fire their signals, every refusal, `wait_ms`, and `assert_screen_text` with a popup over the HUD. `playtest-world` (headless) checks nearby nodes in 2D and 3D, a walk around a wall along the navigation path, an agent, `direct_input` stuck at the wall, an unreachable target, timeouts and refusals, a 2D platformer without navigation data, guessed actions and teleporting. `runtime-pixels` checks `game_not_drawing` headless (a test hook that makes the game behave like a window that stopped drawing) and, windowed, with a minimised game window.

@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the one hundred and eleven stable tools with input schemas", async () => {
+  it("lists the one hundred and twenty-four stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -147,6 +147,11 @@ describe("MCP server over the fake editor", () => {
       "monitor_properties",
       "watch_signals",
       "set_game_speed",
+      "find_ui_elements",
+      "click_button_by_text",
+      "find_nearby_nodes",
+      "navigate_to",
+      "move_to",
       "read_resource",
       "create_resource",
       "edit_resource",
@@ -176,6 +181,14 @@ describe("MCP server over the fake editor", () => {
       "simulate_mouse_move",
       "simulate_action",
       "simulate_sequence",
+      "start_recording",
+      "stop_recording",
+      "replay_recording",
+      "assert_node_state",
+      "assert_screen_text",
+      "run_test_scenario",
+      "run_stress_test",
+      "get_test_report",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);
@@ -315,6 +328,15 @@ describe("MCP server over the fake editor", () => {
       ["monitor_properties", { targets: [] }],
       ["watch_signals", { targets: [{ path: "P" }], duration_ms: 0 }],
       ["set_game_speed", { speed: 101 }],
+      ["start_recording", { include: ["gestures"] }],
+      ["replay_recording", { timing: "beats" }],
+      ["click_button_by_text", {}],
+      ["navigate_to", { node: "P" }],
+      ["move_to", { node: "P", position: "here" }],
+      ["assert_node_state", { checks: [{ exists: true }] }],
+      ["run_test_scenario", { name: "x", steps: [] }],
+      ["run_stress_test", { duration_ms: 0 }],
+      ["get_test_report", { format: "html" }],
     ];
     for (const [name, args] of bad) {
       const result = (await client.callTool({ name, arguments: args })) as CallToolResult;

@@ -71,6 +71,8 @@ describe("GDScript analyzer", () => {
       "runtime/game_bridge.gd", "runtime/game_commands.gd", "runtime/game_exec.gd", "runtime/game_capture.gd",
       "runtime/game_logger.gd", "runtime/performance_monitors.gd",
       "commands/runtime_commands.gd", "commands/internal_runtime_commands.gd",
+      "runtime/game_recorder.gd", "runtime/game_ui.gd", "runtime/game_world.gd", "runtime/game_testing.gd",
+      "core/data_files.gd", "commands/testing_commands.gd",
     ]) {
       expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
     }

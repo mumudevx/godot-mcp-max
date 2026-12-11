@@ -1,6 +1,6 @@
 # Input
 
-Simulated keys, mouse and input map actions in the game the editor is running. All five tools are in the `input` toolset, need Godot 4.5 or newer and a game started from the editor with the game bridge (see [Runtime](Runtime.md#the-game-bridge)). The input map itself (`get_input_actions`, `set_input_action`) is on the [Project](Project.md#input-map) page.
+Simulated keys, mouse and input map actions in the game the editor is running, and recording and replaying input. All eight tools are in the `input` toolset, need Godot 4.5 or newer and a game started from the editor with the game bridge (see [Runtime](Runtime.md#the-game-bridge)). The input map itself (`get_input_actions`, `set_input_action`) is on the [Project](Project.md#input-map) page.
 
 | Tool | Status | Purpose |
 |---|---|---|
@@ -9,8 +9,11 @@ Simulated keys, mouse and input map actions in the game the editor is running. A
 | [`simulate_mouse_move`](#simulate_mouse_move) | stable | Move the pointer to a position or node, glide, drag, or move by a relative amount (mouse-look). |
 | [`simulate_action`](#simulate_action) | stable | Press or tap an input map action with a strength. |
 | [`simulate_sequence`](#simulate_sequence) | stable | Up to 500 timed steps run inside the game with frame-exact waits. |
+| [`start_recording`](#start_recording) | stable | Record every input event the game receives, with frame, physics tick and time. |
+| [`stop_recording`](#stop_recording) | stable | End the recording: inline, or a JSON file. |
+| [`replay_recording`](#replay_recording) | stable | Send a recording to the game again, on physics ticks, frames or wall time. |
 
-Examples are real results from a headless Godot 4.7.2 editor running the input test fixture (`test/fixtures/input/`) as a headless game.
+Examples are real results from a headless Godot 4.7.2 editor running the input test fixture (`test/fixtures/input/`) as a headless game; the recording examples use the playtest fixture (`test/fixtures/playtest/`). Scripted playtests that combine input with assertions are on the [Testing](Testing.md) page.
 
 ## How input reaches the game
 
@@ -86,7 +89,9 @@ Taps, presses or releases a key or a combination, or types text into the focused
 
 ### Result
 
-`{"key", "events_sent", "held", "actions_triggered", "frame", "was_held"?, "released"?}`. `actions_triggered` lists the game's input map actions the key event matches (`InputMap.event_is_action`). `was_held` (for `release`) says whether the key was held by the tools; the release is sent either way. For `text`: `{"text", "events_sent", "held", "frame"}`.
+`{"key", "events_sent", "held", "actions_triggered", "frame", "was_held"?, "released"?}`. `actions_triggered` lists the game's input map actions the key event matches (`InputMap.event_is_action`). `was_held` (for `release`) says whether the key was held by the tools; the release is sent either way. For `text`: `{"text", "events_sent", "held", "actions_triggered", "frame"}`.
+
+Typed text is real key events, so a character that is bound to an action fires it, as on a real keyboard: `{"text": "Hi 5"}` sends a Space key event, which also triggers `jump`, `ui_accept` and `ui_select` in a game that binds Space to them. `actions_triggered` lists every action the typed characters matched (each once). To fill a `LineEdit` without that, set its `text` property with `set_game_node_property` instead.
 
 ### Examples
 
@@ -227,7 +232,7 @@ Runs up to 500 steps inside the game, one after the other, with no round trip be
 | `{"move": {fields of simulate_mouse_move} \| [x, y] \| "NodePath"}` | A move. |
 | `{"wait_ms": n}` | Wait n milliseconds (whole frames). |
 | `{"wait_frames": n}` | Wait exactly n process frames. |
-| `{"wait_for": {"node", "property"?, "equals"?, "gone"?, "timeout_ms"}}` | Wait like [`wait_for_node`](Runtime.md#wait_for_node); not met in time is a `timeout` step error. |
+| `{"wait_for": {"node", "property"?, "equals"?, "gone"?, "timeout_ms"}}` | Wait like [`wait_for_node`](Runtime.md#wait_for_node); not met in time is a `timeout` step error that says what was waited for and what was seen: `Player.jumps did not become 7 within 150 ms (last value 3).`, `Nowhere did not appear within 100 ms.`, `Ghost.hp did not become 1 within 100 ms (the node Ghost does not exist).`, `Player was still there after 100 ms.` |
 | `{"screenshot": true}` | Capture the frame (a windowed game only; a headless game fails the step with `headless_game`). |
 
 Every step's fields and action names are checked before the first step runs (an error names the step: `"Step 1: ..."`, `data.step`). Positions and node targets are checked when their step runs, since a node may appear during the sequence.
@@ -267,6 +272,138 @@ A game that exits, stops in the debugger or does not answer in time ends the cal
 }
 ```
 
+## Recording and replay
+
+`start_recording` and `stop_recording` record every input event the game receives; `replay_recording` sends them again. Recording happens where the root viewport receives events (its `window_input` signal), before any node sees them, so a recording holds the simulated events of every input tool and, in a windowed game, real device input (keys, the real pointer over the window). Events from the input tools carry a marker, so `sources: "simulated"` or `"device"` can keep only one kind; device events have `"device_event": true` in the recording.
+
+### The recording format
+
+A recording is JSON, the same inline and in a file:
+
+```json
+{
+  "format": "godot-mcp-max/input-recording", "version": 1,
+  "godot_version": "4.7.2-stable (official)", "recorded_at": "2026-12-11T12:24:43",
+  "scene": "res://playtest_fixture/level.tscn",
+  "physics_ticks_per_second": 60, "time_scale": 1, "viewport_size": [1280, 1280],
+  "include": ["key", "mouse_button", "mouse_motion", "action", "joypad"], "sources": "all",
+  "duration_ms": 525, "frames": 76, "physics_ticks": 32, "ended_by": "stop", "truncated": false,
+  "events": [
+    {"type": "key", "pressed": true, "echo": false, "keycode": "D", "physical_keycode": "D", "key_label": "D", "unicode": 100, "modifiers": [], "device": 16, "frame": 7, "tick": 3, "ms": 48},
+    {"type": "key", "pressed": false, "echo": false, "keycode": "D", "physical_keycode": "D", "key_label": "D", "unicode": 0, "modifiers": [], "device": 16, "frame": 37, "tick": 15, "ms": 255},
+    {"type": "key", "pressed": true, "echo": false, "keycode": "Space", "physical_keycode": "Space", "key_label": "Space", "unicode": 32, "modifiers": [], "device": 16, "frame": 38, "tick": 16, "ms": 263},
+    {"type": "key", "pressed": false, "echo": false, "keycode": "Space", "physical_keycode": "Space", "key_label": "Space", "unicode": 0, "modifiers": [], "device": 16, "frame": 40, "tick": 17, "ms": 277}
+  ]
+}
+```
+
+Every event has `frame` (process frames since the start), `tick` (physics ticks since the start), `ms` (milliseconds since the start) and `type`, then the fields of its kind:
+
+| `type` | Fields |
+|---|---|
+| `key` | `pressed`, `echo`, `keycode`, `physical_keycode`, `key_label` (key names as Godot prints them), `unicode`, `modifiers` (`shift`, `ctrl`, `alt`, `meta`) |
+| `mouse_button` | `button` (`left`, `right`, `middle`, `wheel_up`, ...), `pressed`, `double_click`, `position` (viewport coordinates), `factor`, `buttons` (held buttons), `modifiers` |
+| `mouse_motion` | `position`, `relative`, `velocity`, `buttons`, `pressure`, `modifiers` |
+| `action` | `action`, `pressed`, `strength` |
+| `joypad_button` | `button`, `pressed`, `pressure` |
+| `joypad_motion` | `axis`, `value` |
+| `touch` | `index`, `pressed`, `double_tap`, `position` (only with `include: ["touch"]`) |
+| `drag` | `index`, `position`, `relative`, `velocity` (only with `include: ["touch"]`) |
+
+All carry `device`; real device events also `device_event: true`. Positions are viewport coordinates, as everywhere on this page, turned back into window coordinates when replayed, so a replay in a window of another size hits the same places (`viewport_size` records the viewport the positions belong to). A recording can be edited (events removed, positions moved) before replaying it; unknown fields are ignored, and a bad event (an unknown `type`, a key name that does not exist) is `invalid_params` naming it (`recording.events[3].type: ...`).
+
+Motion events are recorded as the viewport receives them: `Input` merges consecutive motion events of one frame into one (accumulated input), so a recorded glide has at most one motion event per frame.
+
+### What a replay repeats
+
+Measured on Godot 4.7.2 with the playtest fixture (a `CharacterBody2D` platformer moved in `_physics_process`, 60 physics ticks per second, a headless game at about 140 frames per second). A walk right for 45 frames, a jump and a walk left were recorded once and replayed three times in each timing mode from the same start position; the character's x position afterwards:
+
+| `timing` | Replays matching the recording |
+|---|---|
+| `physics_tick` (default) | 3 of 3, to the pixel |
+| `frame` | 1 of 3; the others 5 pixels off (one physics tick of walking) |
+| `time` | 0 of 3; all 5 pixels off |
+
+An event sent during frame N reaches the game at the start of frame N + 1, before that frame's physics ticks. `physics_tick` sends each event at the frame that starts the recorded physics tick (counted from the start of the replay), so a physics-driven game sees the same input on the same tick. `frame` and `time` keep the process frame or wall clock spacing; since frames and physics ticks do not line up the same way twice, an event can land one tick early or late. Whatever the mode, a replay repeats only the input: randomness, timers, the frame rate and physics that depends on frame timing (`_process` movement with a varying `delta`) can still differ.
+
+`speed` replays faster or slower. With `physics_tick` it scales `Engine.time_scale` and `Engine.physics_ticks_per_second` together during the replay (both restored afterwards), so the same ticks pass faster with the same step each; with `frame` and `time` only the spacing changes.
+
+Godot releases every pressed input when a windowed game loses the focus (`Input.release_pressed_events`); a replay in a window that loses the focus can end up with keys released early. The recording itself records what the game received.
+
+## `start_recording`
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `include` | array of `key`, `mouse_button`, `mouse_motion`, `action`, `joypad`, `touch` | all but `touch` | Event kinds to record. |
+| `sources` | `all`, `simulated`, `device` | `all` | Only events from the input tools, or only real device events. |
+| `max_events` | integer 1 to 100000 | 20000 | End the recording after this many events (`ended_by: "max_events"`). |
+| `max_duration_ms` | integer up to 3600000 | 600000 | End it after this long (`ended_by: "max_duration_ms"`). |
+| `restart` | boolean | false | Drop a running recording and start again. |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+One recording per game: a second start is `invalid_params` unless `restart`; a start during a replay is `invalid_params`. A game that stops ends its recording (it is lost).
+
+### Result
+
+`{"recording": true, "started_frame", "started_tick", "started_ms", "include", "sources", "max_events", "max_duration_ms", "restarted"?}`.
+
+## `stop_recording`
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `save_path` | string | | A `.json` file under `res://` or `user://` to write the recording to. |
+| `discard` | boolean | false | Drop the recording. Not with `save_path`. |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+The recording is returned inline when it has at most 2000 events. A larger one without `save_path` is written to `res://.godot/mcp_max/input_recordings/` (the newest 20 files are kept) and only `path` is returned. A recording that ended by itself (`max_events`, `max_duration_ms`) waits for `stop_recording`. No recording is `invalid_params`.
+
+### Result
+
+`{"events", "duration_ms", "frames", "physics_ticks", "ended_by", "inline", "recording"?, "path"?, "discarded"?}`.
+
+### Example
+
+Recorded while `simulate_sequence` ran `[{"key": "D", "frames": 30}, {"key": "Space"}, {"wait_frames": 30}]`, then `{"save_path": "user://run.json"}`:
+
+```json
+{"events": 4, "duration_ms": 525, "frames": 76, "physics_ticks": 32, "ended_by": "stop", "path": "user://run.json", "inline": true, "recording": {"format": "godot-mcp-max/input-recording", "...": "as above"}}
+```
+
+## `replay_recording`
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `path` | string | | A recording file (`.json` under `res://` or `user://`). |
+| `recording` | object | | The recording itself. Exactly one of `path` and `recording`. |
+| `timing` | `physics_tick`, `frame`, `time` | `physics_tick` | See [What a replay repeats](#what-a-replay-repeats). |
+| `speed` | number 0.1 to 10 | 1 | Pace; 2 is twice as fast. |
+| `from`, `to` | integer | | Replay only events `from` to `to` (inclusive), timed from the first of them. |
+| `checkpoints` | array, up to 200 | | `{"at_ms" or "at_event", "node", "property", "equals"?}`: read a property at a time since the start or after an event, and check it when `equals` is given. |
+| `wait` | boolean | true | `false` starts the replay and returns at once. |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+Refused (`invalid_params`) while a recording or another replay runs, for a file that is not a recording (wrong `format` or `version`), and for a bad event (the message names it). Everything the replay pressed is released at the end, also after a failure. A game that stops or pauses ends the call with what was replayed: `{"events_replayed", "completed": false, "ended_by", "error", "held": []}`.
+
+### Result
+
+`{"events_replayed", "duration_ms", "frames", "physics_ticks", "completed", "timing", "speed", "checkpoints": [{"index", "at_ms" | "at_event", "node", "property", "value", "equals"?, "passed"?, "frame", "replay_ms", "events_replayed"}], "released", "held", "source"}`. A failed checkpoint does not stop the replay.
+
+### Example
+
+After moving the character back with `move_to`, `{"path": "user://run.json", "checkpoints": [{"at_event": 3, "node": "Player", "property": "jumps", "equals": 2}]}`:
+
+```json
+{"events_replayed": 4, "duration_ms": 537, "frames": 78, "physics_ticks": 32, "completed": true, "timing": "physics_tick", "speed": 1, "checkpoints": [{"index": 0, "node": "Player", "property": "jumps", "frame": 304, "replay_ms": 281, "events_replayed": 4, "at_event": 3, "value": 2, "equals": 2, "passed": true}], "released": [], "held": [], "source": "user://run.json"}
+```
+
+The character ended at `Vector2(260, 456.48)`, as after the recorded run.
+
 ## Tests
 
-`input-keys`, `input-mouse`, `input-sequence` and `input-map` run the fixture game headless: taps seen once by `_process` and `_physics_process`, holds measured in frames and physics ticks, combinations, text typed into a `LineEdit`, action strengths, clicks on buttons by node and position, double, right and wheel clicks, hover, a slider drag, refusals, a moved `Camera2D`, the `viewport` and `disabled` stretch modes and an 800 x 600 viewport, 3D targets and mouse-look, sequence timing to the frame, and no input left pressed after a call the client gave up on, a `stop_scene` during a hold, a script error pause, a client disconnect and the plugin's release. `input-windowed` (only with `GODOT_MCP_MAX_WINDOWED_TESTS=1`) repeats clicks, glides and drags in a game window, checks that the real pointer did not move, resizes the window to 900 x 700, uses the `viewport` stretch mode, a 16:9 3D camera and a sequence screenshot.
+`input-keys`, `input-mouse`, `input-sequence` and `input-map` run the fixture game headless: taps seen once by `_process` and `_physics_process`, holds measured in frames and physics ticks, combinations, text typed into a `LineEdit`, action strengths, clicks on buttons by node and position, double, right and wheel clicks, hover, a slider drag, refusals, a moved `Camera2D`, the `viewport` and `disabled` stretch modes and an 800 x 600 viewport, 3D targets and mouse-look, sequence timing to the frame, and no input left pressed after a call the client gave up on, a `stop_scene` during a hold, a script error pause, a client disconnect and the plugin's release. `input-windowed` (only with `GODOT_MCP_MAX_WINDOWED_TESTS=1`) repeats clicks, glides and drags in a game window, checks that the real pointer did not move, resizes the window to 900 x 700, uses the `viewport` stretch mode, a 16:9 3D camera and a sequence screenshot. `playtest-recording` (playtest fixture, headless) records what the input tools send in the documented format, filters by kind and source, ends at `max_events`, saves inline and to files and prunes, replays in each timing mode (the `physics_tick` replay reproducing the recorded trail), with `speed`, ranges and checkpoints, refuses bad files and events, and releases everything after a replay interrupted by `stop_scene`.

@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles) and M5a (input simulation, the input map, values and signals over time). One hundred and eleven tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) and M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports). One hundred and twenty-four tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -115,6 +115,11 @@ In the `runtime` toolset, for the game the editor runs (see [docs/wiki/Runtime.m
 | `monitor_properties` | Samples node properties every frame for a time, with first, last, changes, min and max. |
 | `watch_signals` | Records signal emissions with their arguments, until a time, a signal or a count. |
 | `set_game_speed` | Changes the time scale, pauses the tree or changes the physics rate; `reset` restores. |
+| `find_ui_elements` | Lists the controls a player can see and use, with text, rectangle, visibility, on-screen, covered, disabled and focus state, values and items (also in popups, windows and SubViewports, and Label3D). |
+| `click_button_by_text` | Finds a visible button, tab or list item by its text and clicks it through the real input path; refuses a disabled, covered or off-screen match. |
+| `find_nearby_nodes` | Nodes within a radius of a node or position, nearest first, in 2D or 3D, with type and group filters. |
+| `navigate_to` | Walks a character to a position or node with simulated movement input, around obstacles along the navigation path or straight; reports arrived, stuck, timeout or unreachable. |
+| `move_to` | Teleports a node (a test set-up shortcut, with a physics reset) or walks it there with input. |
 
 In the `input` toolset, simulated input in the game the editor runs (see [docs/wiki/Input.md](docs/wiki/Input.md)). Events go through `Input.parse_input_event`, so polling and input callbacks both see them; positions are viewport coordinates, converted for every stretch mode and window size; the real mouse pointer and keyboard are never touched:
 
@@ -125,8 +130,21 @@ In the `input` toolset, simulated input in the game the editor runs (see [docs/w
 | `simulate_mouse_move` | Moves the pointer to a position or node, glides, drags with buttons held, or moves by a relative amount for mouse-look. |
 | `simulate_action` | Presses or taps an input map action with a strength. |
 | `simulate_sequence` | Runs up to 500 steps (keys, clicks, moves, actions, waits, waits for nodes, screenshots) inside the game with frame-exact timing. |
+| `start_recording` | Records every input event the game receives (simulated and real), with frame, physics tick and time. |
+| `stop_recording` | Ends the recording and returns it inline or writes it to a JSON file. |
+| `replay_recording` | Replays a recording on physics ticks (default), frames or wall time, at a speed, with checkpoints. |
 
 Held inputs are released by `release_all`, when the game stops, and when the plugin is disabled or its last client disconnects.
+
+In the `testing` toolset, assertions and playtests in the game the editor runs (see [docs/wiki/Testing.md](docs/wiki/Testing.md)):
+
+| Tool | What it does |
+|---|---|
+| `assert_node_state` | Checks a node's properties (equals, ranges, approximate, regex, exists), groups and visibility; a failure is a result with expected and actual. |
+| `assert_screen_text` | Checks that a text is (or is not) on screen, from the game's UI, without OCR. |
+| `run_test_scenario` | Runs a scripted playtest of up to 500 steps (input, clicks by text, navigation, assertions, screenshots) and stores the result. |
+| `run_stress_test` | Runs the game under random input and spawned instances and measures frame times, memory, nodes and orphans against a budget. |
+| `get_test_report` | Reports the scenarios and stress tests of the editor session as JSON, Markdown or JUnit XML. |
 
 In the `resource` toolset (see [docs/wiki/Resource.md](docs/wiki/Resource.md)):
 
@@ -275,10 +293,10 @@ The integration and e2e suites need Godot. They use `godot` from `PATH`, or the 
 GODOT_BIN=/path/to/Godot npm run test:integration
 ```
 
-Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel and window tests (`screenshots`, `runtime-pixels`, `shader-pixels`, `visual-pixels`, `m4-acceptance`, `input-windowed`), which run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and open normal editor and game windows to check real pixels:
+Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel and window tests (`screenshots`, `runtime-pixels`, `shader-pixels`, `visual-pixels`, `m4-acceptance`, `input-windowed`, the windowed part of `m5-acceptance`), which run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and open normal editor and game windows to check real pixels:
 
 ```sh
-GODOT_MCP_MAX_WINDOWED_TESTS=1 npx vitest run --project integration test/integration/screenshots.test.ts test/integration/runtime-pixels.test.ts test/integration/shader-pixels.test.ts test/integration/visual-pixels.test.ts test/integration/m4-acceptance.test.ts test/integration/input-windowed.test.ts
+GODOT_MCP_MAX_WINDOWED_TESTS=1 npx vitest run --project integration test/integration/screenshots.test.ts test/integration/runtime-pixels.test.ts test/integration/shader-pixels.test.ts test/integration/visual-pixels.test.ts test/integration/m4-acceptance.test.ts test/integration/input-windowed.test.ts test/integration/m5-acceptance.test.ts
 ``` Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
 
 Games started by the scene and runtime tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too. The runtime picture tools are tested with a generated stand-in image (`GODOT_MCP_MAX_TEST_SCREENSHOT=generated`); their tests with a real game window run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1`.

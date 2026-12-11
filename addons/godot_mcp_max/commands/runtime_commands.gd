@@ -68,6 +68,11 @@ func register(router: CommandRouter) -> void:
 	router.register("monitor_properties", monitor_properties)
 	router.register("watch_signals", watch_signals)
 	router.register("set_game_speed", set_game_speed)
+	router.register("find_ui_elements", find_ui_elements)
+	router.register("click_button_by_text", click_button_by_text)
+	router.register("find_nearby_nodes", find_nearby_nodes)
+	router.register("navigate_to", navigate_to)
+	router.register("move_to", move_to)
 
 
 ## The instance parameter, or an error.
@@ -156,6 +161,54 @@ func watch_signals(params: Dictionary) -> Variant:
 
 func set_game_speed(params: Dictionary) -> Variant:
 	return await _call("set_game_speed", params, CALL_TIMEOUT_MS)
+
+
+# --- UI and world interaction -----------------------------------------------------
+
+
+static func _number(params: Dictionary, key: String, default: int, max_value: int) -> int:
+	if params.get(key) is int or params.get(key) is float:
+		return clampi(int(Params.num(params[key])), 0, max_value)
+	return default
+
+
+func find_ui_elements(params: Dictionary) -> Variant:
+	return await _call("find_ui_elements", params, CALL_TIMEOUT_MS)
+
+
+func click_button_by_text(params: Dictionary) -> Variant:
+	return await _call("click_button_by_text", params, CALL_TIMEOUT_MS + _number(params, "wait_ms", 0, 60000))
+
+
+func find_nearby_nodes(params: Dictionary) -> Variant:
+	return await _call("find_nearby_nodes", params, CALL_TIMEOUT_MS)
+
+
+## A navigation that ends early (game exited or paused) returns the last
+## position the game reported, with ended_by and error.
+func navigate_to(params: Dictionary) -> Variant:
+	var timeout: int = CALL_TIMEOUT_MS + MARGIN_MS + _number(params, "timeout_ms", 15000, 120000)
+	return _navigation_result(await _call("navigate_to", params, timeout, Callable(), true))
+
+
+func move_to(params: Dictionary) -> Variant:
+	var timeout: int = CALL_TIMEOUT_MS
+	if params.get("mode") == "input":
+		timeout += MARGIN_MS + _number(params, "timeout_ms", 15000, 120000)
+	return _navigation_result(await _call("move_to", params, timeout, Callable(), true))
+
+
+static func _navigation_result(result: Variant) -> Variant:
+	var partial: Dictionary = result if result is Dictionary else {}
+	if partial.get("$partial") != true:
+		return result
+	var body: Dictionary = partial["body"]
+	var err: Errors.McpError = partial["error"]
+	var out: Dictionary = {"arrived": false, "ended_by": partial["ended_by"], "error": err.to_dict(), "held": []}
+	for key: String in ["position", "distance_left", "method", "duration_ms"]:
+		if body.has(key):
+			out[key] = body[key]
+	return out
 
 
 # --- execute_game_script -------------------------------------------------------

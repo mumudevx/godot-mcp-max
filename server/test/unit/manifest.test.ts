@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the one hundred and eleven M0 to M5a tools with their statuses", () => {
+  it("has unique names and exactly the one hundred and twenty-four M0 to M5b tools with their statuses", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -145,6 +145,11 @@ describe("the shipped manifest", () => {
       ["monitor_properties", "runtime", "stable"],
       ["watch_signals", "runtime", "stable"],
       ["set_game_speed", "runtime", "stable"],
+      ["find_ui_elements", "runtime", "stable"],
+      ["click_button_by_text", "runtime", "stable"],
+      ["find_nearby_nodes", "runtime", "stable"],
+      ["navigate_to", "runtime", "stable"],
+      ["move_to", "runtime", "stable"],
       ["read_resource", "resource", "stable"],
       ["create_resource", "resource", "stable"],
       ["edit_resource", "resource", "stable"],
@@ -174,6 +179,14 @@ describe("the shipped manifest", () => {
       ["simulate_mouse_move", "input", "stable"],
       ["simulate_action", "input", "stable"],
       ["simulate_sequence", "input", "stable"],
+      ["start_recording", "input", "stable"],
+      ["stop_recording", "input", "stable"],
+      ["replay_recording", "input", "stable"],
+      ["assert_node_state", "testing", "stable"],
+      ["assert_screen_text", "testing", "stable"],
+      ["run_test_scenario", "testing", "stable"],
+      ["run_stress_test", "testing", "stable"],
+      ["get_test_report", "testing", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

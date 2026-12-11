@@ -84,17 +84,17 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 78 | `record_frames` | Runtime | M3 | stable | [wiki](wiki/Runtime.md); needs a windowed game |
 | 79 | `monitor_properties` | Runtime | M5a | stable | [wiki](wiki/Runtime.md) |
 | 80 | `watch_signals` | Runtime | M5a | stable | [wiki](wiki/Runtime.md) |
-| 81 | `start_recording` | Runtime | M5 | planned |  |
-| 82 | `stop_recording` | Runtime | M5 | planned |  |
-| 83 | `replay_recording` | Runtime | M5 | planned |  |
+| 81 | `start_recording` | Runtime | M5b | stable | [wiki](wiki/Input.md) |
+| 82 | `stop_recording` | Runtime | M5b | stable | [wiki](wiki/Input.md) |
+| 83 | `replay_recording` | Runtime | M5b | stable | [wiki](wiki/Input.md) |
 | 84 | `find_nodes_by_script` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 85 | `get_autoload` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
-| 86 | `find_ui_elements` | Runtime | M5 | planned |  |
-| 87 | `click_button_by_text` | Runtime | M5 | planned |  |
+| 86 | `find_ui_elements` | Runtime | M5b | stable | [wiki](wiki/Runtime.md) |
+| 87 | `click_button_by_text` | Runtime | M5b | stable | [wiki](wiki/Runtime.md) |
 | 88 | `wait_for_node` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
-| 89 | `find_nearby_nodes` | Runtime | M5 | planned |  |
-| 90 | `navigate_to` | Runtime | M5 | planned |  |
-| 91 | `move_to` | Runtime | M5 | planned |  |
+| 89 | `find_nearby_nodes` | Runtime | M5b | stable | [wiki](wiki/Runtime.md) |
+| 90 | `navigate_to` | Runtime | M5b | stable | [wiki](wiki/Runtime.md) |
+| 91 | `move_to` | Runtime | M5b | stable | [wiki](wiki/Runtime.md) |
 | 92 | `batch_get_properties` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 93 | `list_animations` | Animation | M6 | planned |  |
 | 94 | `create_animation` | Animation | M6 | planned |  |
@@ -187,12 +187,12 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 181 | `find_script_references` | Analysis & Search | M7 | planned |  |
 | 182 | `detect_circular_dependencies` | Analysis & Search | M7 | planned |  |
 | 183 | `get_project_statistics` | Analysis & Search | M7 | planned |  |
-| 184 | `run_test_scenario` | Testing & QA | M5 | planned |  |
-| 185 | `assert_node_state` | Testing & QA | M5 | planned |  |
-| 186 | `assert_screen_text` | Testing & QA | M5 | planned |  |
-| 187 | `run_stress_test` | Testing & QA | M5 | planned |  |
+| 184 | `run_test_scenario` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |
+| 185 | `assert_node_state` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |
+| 186 | `assert_screen_text` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |
+| 187 | `run_stress_test` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |
 | 188 | `set_game_speed` | Testing & QA | M5a | stable | [wiki](wiki/Runtime.md) |
-| 189 | `get_test_report` | Testing & QA | M5 | planned |  |
+| 189 | `get_test_report` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |
 | 190 | `run_headless_scene` | Headless | M8 | planned |  |
 | 191 | `run_headless_script` | Headless | M8 | planned |  |
 | 192 | `get_godot_executable` | Headless | M8 | planned |  |

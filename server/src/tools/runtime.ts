@@ -345,7 +345,9 @@ async function withImage(result: Record<string, unknown>): Promise<RichResult> {
 
 const HEADLESS_NOTE =
   "Needs a windowed game: a game run with --headless draws nothing, so the call fails with headless_game " +
-  "(remove --headless from Project Settings > Editor > Run > Main Run Args and play again).";
+  "(remove --headless from Project Settings > Editor > Run > Main Run Args and play again). A game window that " +
+  "draws no frame (minimised, or fully covered on macOS, where the engine skips drawing it) fails within about " +
+  "2 s with game_not_drawing instead of waiting.";
 
 export const getGameScreenshot = defineTool({
   name: "get_game_screenshot",
@@ -575,6 +577,220 @@ export const setGameSpeed = defineTool({
   handler: forward("set_game_speed"),
 });
 
+// --- UI and world interaction --------------------------------------------------
+
+const UI_WALK =
+  "The UI walk covers every Control of the game (also inside embedded popups and windows and inside SubViewports " +
+  "shown by a SubViewportContainer), PopupMenu items and Label3D nodes. Text comes from Label (as drawn: " +
+  "uppercase, visible_characters), RichTextLabel (parsed text, no BBCode), buttons, OptionButton (selected " +
+  "item), LineEdit and TextEdit (placeholder when empty, flagged), SpinBox, ProgressBar (percentage), ItemList, " +
+  "Tree and TabBar / TabContainer items (each with its own rect), tooltip_text (reported apart: not drawn until " +
+  "hovered) and Label3D (through the current camera). Text drawn by scripts (draw_string in _draw) or inside " +
+  "textures cannot be found. Rects are [x, y, width, height] in viewport coordinates. on_screen means some part " +
+  "is inside the viewport and not clipped by a clip_contents parent; covered_by names the Control a click at the " +
+  "element's centre would reach instead (the engine's own GUI picking rules: a transparent Control that stops " +
+  "the mouse covers too).";
+
+export const findUiElements = defineTool({
+  name: "find_ui_elements",
+  toolset: "runtime",
+  status: "stable",
+  title: "Find the UI elements of the running game",
+  description:
+    "Lists what a player can see and use: Controls that show text or take input, with their text, rectangle, " +
+    "visibility, whether they are on screen, covered, disabled or focused, their value (toggle state, range " +
+    "value, selected item) and items. " +
+    UI_WALK +
+    " Filters: root (search below a node), text (case-insensitive substring of the text or an item; exact: " +
+    "the whole text, case-sensitive), type (a class, also a script class_name), visible_only (default true: " +
+    "visible in the tree, which still includes off-screen and covered ones), interactive_only (buttons, edits, " +
+    "ranges, lists, trees, tabs). Result: {elements: [{path, type, text, rect, visible, on_screen, visible_rect?, " +
+    "covered_by?: {path, type, text?}, disabled?, focused?, value?, tooltip?, placeholder?, clipped?, " +
+    "offscreen_reason?, items?: [{index, text, rect, on_screen, selected?, disabled?}], options?, kind? " +
+    "(popup_menu, label3d)}], total, truncated, viewport_size}. " +
+    GAME_PATHS +
+    " " +
+    GAME_ERRORS,
+  input: z.object({
+    root: z.string().min(1).optional().describe("Search below this node. Default: the whole game."),
+    text: z.string().min(1).optional().describe("Only elements whose text or an item contains this (case-insensitive)."),
+    exact: z.boolean().optional().describe("text must equal the whole text (case-sensitive, ignoring surrounding spaces)."),
+    type: z.string().min(1).optional().describe("Only elements of this class (or a subclass), e.g. Button, Label."),
+    visible_only: z.boolean().default(true).describe("Only elements visible in the tree. Default true."),
+    interactive_only: z.boolean().optional().describe("Only elements that take input."),
+    limit: z.number().int().min(1).max(2000).default(200).describe("Maximum elements returned. Default 200."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: forward("find_ui_elements"),
+});
+
+export const clickButtonByText = defineTool({
+  name: "click_button_by_text",
+  toolset: "runtime",
+  status: "stable",
+  title: "Click a button of the running game by its text",
+  description:
+    "Finds a visible button by the text it shows and clicks its centre through the real input path (a simulated " +
+    "left click, like simulate_mouse_click), so the game reacts as to a player's click; pressed is never emitted " +
+    "directly. text is a case-insensitive substring (exact: the whole text, case-sensitive). type: default any " +
+    "BaseButton (Button, CheckBox, LinkButton, OptionButton, ...), a class name, \"tab\" (tabs of a TabBar or " +
+    "TabContainer) or \"item\" (rows of an ItemList). wait_ms waits for it to appear. Refusals: no match is " +
+    "not_found with the texts on screen in data.visible_texts; several matches without index are invalid_params " +
+    "listing them (pass index); a disabled, covered (data.covered_by) or off-screen match is invalid_params with " +
+    "the reason. " +
+    UI_WALK +
+    " Result: {clicked: {path, type, text, position, item?}, pressed_emitted (the button's pressed, tab_clicked or " +
+    "item_clicked signal fired during the click), frame, events_sent, target?, waited_ms}. " +
+    GAME_ERRORS,
+  input: z.object({
+    text: z.string().min(1).describe("The text the button shows."),
+    exact: z.boolean().optional().describe("Match the whole text, case-sensitive."),
+    type: z.string().min(1).optional().describe('A class (default BaseButton), "tab" or "item".'),
+    index: z.number().int().min(0).optional().describe("Which of several matches, in tree order."),
+    wait_ms: z.number().int().min(0).max(60_000).optional().describe("Wait up to this long for a match to appear."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) =>
+    ctx.editor.call<Record<string, unknown>>("click_button_by_text", args, { timeoutMs: 30_000 + (args.wait_ms ?? 0) }),
+});
+
+const point = z.union([z.tuple([z.number(), z.number()]), z.tuple([z.number(), z.number(), z.number()])]);
+
+export const findNearbyNodes = defineTool({
+  name: "find_nearby_nodes",
+  toolset: "runtime",
+  status: "stable",
+  title: "Find nodes near a node or a point in the running game",
+  description:
+    "Lists the nodes within radius of an origin (a node path or a global position: [x, y] for 2D, [x, y, z] for " +
+    "3D), nearest first, by global position (a Control's centre). 2D origins compare with Node2D and Control " +
+    "nodes, 3D origins with Node3D nodes; a type of the other dimension is invalid_params. Hidden nodes are left " +
+    "out unless include_hidden. Result: {origin: {path?, position}, dimension (2d or 3d), radius, nodes: [{path, " +
+    "type, distance, position, groups}], total, truncated}. " +
+    GAME_PATHS +
+    " " +
+    GAME_ERRORS,
+  input: z.object({
+    origin: z.union([z.string().min(1), point]).describe("A node path, or a global position [x, y] or [x, y, z]."),
+    radius: z.number().positive().describe("Distance in pixels (2D) or units (3D)."),
+    type: z.string().min(1).optional().describe("Only nodes of this class (or a subclass, or a script class_name)."),
+    group: z.string().min(1).optional().describe("Only nodes in this group."),
+    limit: z.number().int().min(1).max(1000).default(50).describe("Maximum nodes returned. Default 50."),
+    include_hidden: z.boolean().optional().describe("Include hidden nodes."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: forward("find_nearby_nodes"),
+});
+
+const movementActions = z
+  .object({
+    left: z.string().min(1).optional(),
+    right: z.string().min(1).optional(),
+    up: z.string().min(1).optional(),
+    down: z.string().min(1).optional(),
+    forward: z.string().min(1).optional(),
+    back: z.string().min(1).optional(),
+  })
+  .optional()
+  .describe(
+    'Input map actions that move the character: {"left", "right", "up", "down"} in 2D, {"left", "right", ' +
+      '"forward", "back"} in 3D. Default: guessed from the input map (move_left, left, walk_left, ...; ui_* actions are not used); ' +
+      "actions_used and actions_guessed say what was used.",
+  );
+
+const NAVIGATION =
+  "The character moves only by simulated input: the movement actions are held and released like a player's " +
+  "keys (eight directions; an axis is let go within half the arrive distance), so the game's own movement code, " +
+  "physics and collisions decide where it goes. In 3D, directions are relative to the current camera " +
+  "(relative_to camera, the default when there is one) or to the world axes (-Z is forward). Without up and down " +
+  "actions in 2D (a platformer) only the horizontal distance counts (horizontal_only). A timeout or a character " +
+  "that stops getting closer for stuck_ms is a normal result with arrived false (stuck says where); everything " +
+  "held is released at the end. A game that stops or pauses ends the call with the last position and ended_by.";
+
+export const navigateTo = defineTool({
+  name: "navigate_to",
+  toolset: "runtime",
+  status: "stable",
+  title: "Walk a character to a target in the running game",
+  description:
+    "Drives a Node2D or Node3D character to a target (a global position or a node, followed while it moves). " +
+    "method: auto (default: path_input when the character's navigation map has regions, else direct_input), " +
+    "path_input (follow the NavigationServer path around obstacles with the movement actions), agent (set the " +
+    "character's NavigationAgent target_position and steer to its next path position; when no movement actions " +
+    "exist the game's own code is expected to move it), direct_input (steer straight at the target). A target off " +
+    "the navigation mesh gives unreachable: true and a path to the closest point (ended_by closest_point). " +
+    NAVIGATION +
+    " Result: {node, arrived, ended_by (arrived, closest_point, navigation_finished, stuck, timeout, node_gone, " +
+    "no_path), method, target, arrive_distance, distance_left, position, duration_ms, path: [points], trail: " +
+    "[positions every 100 ms], actions_used, actions_guessed, released, held, stuck?: {position, for_ms, " +
+    "distance_left}, unreachable?, horizontal_only?, notes?}. " +
+    GAME_PATHS +
+    " " +
+    GAME_ERRORS,
+  input: z.object({
+    node: z.string().min(1).describe("The character (a Node2D or Node3D, usually a CharacterBody)."),
+    target: z.union([z.string().min(1), point]).describe("A global position, or a node path."),
+    method: z.enum(["auto", "agent", "path_input", "direct_input"]).default("auto").describe("How to get there. Default auto."),
+    actions: movementActions,
+    arrive_distance: z.number().positive().optional().describe("Close enough: default 16 pixels (2D) or 0.5 units (3D)."),
+    relative_to: z.enum(["auto", "camera", "world"]).default("auto").describe("3D: what forward means. Default auto."),
+    timeout_ms: z.number().int().min(100).max(120_000).default(15_000).describe("Give up after this long. Default 15000."),
+    stuck_ms: z
+      .number()
+      .int()
+      .min(100)
+      .max(60_000)
+      .default(1500)
+      .describe("Stop when the remaining way has not shrunk for this long. Default 1500."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) =>
+    ctx.editor.call<Record<string, unknown>>("navigate_to", args, { timeoutMs: 45_000 + (args.timeout_ms ?? 15_000) }),
+});
+
+export const moveTo = defineTool({
+  name: "move_to",
+  toolset: "runtime",
+  status: "stable",
+  title: "Move a node to a position in the running game",
+  description:
+    "mode teleport (default) sets the node's global position at once: a test set-up shortcut, not something a " +
+    "player can do, so it skips the game's movement rules and collisions. reset_physics (default true) zeroes a " +
+    "CharacterBody's velocity or a RigidBody's velocities and its physics state, and resets physics " +
+    "interpolation, so the body does not carry its old motion. mode input walks there with the direct_input " +
+    "steering of navigate_to instead (honest for a test: the game's own movement code moves it). " +
+    NAVIGATION +
+    " Result: {node, from, to, mode, type?, reset_physics?} for teleport, the navigate_to result plus from, to " +
+    "and mode for input. " +
+    GAME_PATHS +
+    " " +
+    GAME_ERRORS,
+  input: z.object({
+    node: z.string().min(1).describe("The node to move."),
+    position: point.describe("Global position: [x, y] (2D) or [x, y, z] (3D)."),
+    mode: z.enum(["teleport", "input"]).default("teleport").describe("teleport (default) or input."),
+    reset_physics: z.boolean().default(true).describe("teleport: stop a physics body's motion. Default true."),
+    actions: movementActions,
+    arrive_distance: z.number().positive().optional().describe("input: close enough (as navigate_to)."),
+    relative_to: z.enum(["auto", "camera", "world"]).default("auto").describe("input, 3D: what forward means."),
+    timeout_ms: z.number().int().min(100).max(120_000).default(15_000).describe("input: give up after this long."),
+    stuck_ms: z.number().int().min(100).max(60_000).default(1500).describe("input: stuck detection, as navigate_to."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) =>
+    ctx.editor.call<Record<string, unknown>>("move_to", args, { timeoutMs: 45_000 + (args.timeout_ms ?? 15_000) }),
+});
+
 export const RUNTIME_TOOLS = [
   getGameSceneTree,
   getGameNodeProperties,
@@ -592,4 +808,9 @@ export const RUNTIME_TOOLS = [
   monitorProperties,
   watchSignals,
   setGameSpeed,
+  findUiElements,
+  clickButtonByText,
+  findNearbyNodes,
+  navigateTo,
+  moveTo,
 ];
