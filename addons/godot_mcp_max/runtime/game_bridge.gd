@@ -19,6 +19,10 @@ extends Node
 ##   the debugger (the debugger's break loop still runs message captures, so
 ##   commands that need no frame are answered; anything that waits for a
 ##   frame is not).
+## - game -> editor "mcp_max:progress" [id, chunk]: part of the result of a
+##   long call (monitor_properties, watch_signals, simulate_sequence) while
+##   it runs: chunk is {"append": {key: [items]}, "set": {key: value}}, so
+##   the editor can answer with what arrived when the game stops early.
 ## - game -> editor "mcp_max:hello" [{protocol, pid, godot_version,
 ##   headless, display_server}] once, when the autoload is ready.
 ## A params or body Dictionary whose JSON text is over PAYLOAD_FILE_BYTES
@@ -94,6 +98,7 @@ func _run_call(id: int, method: String, params: Variant) -> void:
 	if not params is Dictionary:
 		_send_reply(id, false, {"code": "invalid_params", "message": "params must be an object."})
 		return
+	_commands.set("current_call_id", id)
 	var reply: Variant = await _commands.call("dispatch", method, params)
 	if not reply is Array:
 		_send_reply(id, false, {"code": "internal", "message": "The game command %s failed without a result (most likely a script error in the game)." % method})
@@ -101,6 +106,11 @@ func _run_call(id: int, method: String, params: Variant) -> void:
 	var parts: Array = reply
 	var ok: bool = parts[0] == true
 	_send_reply(id, ok, parts[1])
+
+
+## Sends part of a long call's result (see the protocol above).
+func send_progress(id: int, chunk: Dictionary) -> void:
+	EngineDebugger.send_message(CAPTURE + ":progress", [id, write_payload(chunk, "progress_%d" % id)])
 
 
 func _send_reply(id: int, ok: bool, body: Variant) -> void:

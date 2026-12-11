@@ -31,6 +31,7 @@ const ShaderSource := preload("res://addons/godot_mcp_max/core/shader_source.gd"
 const EditorUi := preload("res://addons/godot_mcp_max/core/editor_ui.gd")
 const VisualBatch := preload("res://addons/godot_mcp_max/core/visual_batch.gd")
 const ParticleSettings := preload("res://addons/godot_mcp_max/core/particle_settings.gd")
+const OneShotGuard := preload("res://addons/godot_mcp_max/core/one_shot_guard.gd")
 const ParticlePresets := preload("res://addons/godot_mcp_max/core/particle_presets.gd")
 const LogBuffer := preload("res://addons/godot_mcp_max/core/log_buffer.gd")
 const VisualSceneCommands := preload("res://addons/godot_mcp_max/commands/visual_scene_commands.gd")
@@ -779,12 +780,22 @@ static func visibility_warning(node: Node, kind: String, dimension: int) -> Stri
 	return ""
 
 
-## The warning for one-shot systems: the editor plays the shot at once and
-## then turns emitting off, and that is what a save writes.
-static func one_shot_warning(node: Node) -> String:
+## What a one-shot system does when its scene starts, for results; null
+## for other systems. The plugin keeps a one-shot system that emits saved
+## with emitting = true (core/one_shot_guard.gd): the editor replays the shot
+## while the scene is open instead of leaving emitting off.
+static func one_shot_info(node: Node) -> Variant:
 	if node.get("one_shot") != true:
-		return ""
-	return "%s is one-shot: it emits once when emitting turns on. The editor plays it at once and then turns emitting off, so a scene saved after that has emitting false; start it from code (restart(), or emitting = true) when it should play." % node.name
+		return null
+	if OneShotGuard.plays_on_start(node):
+		return {
+			"plays_on_start": true,
+			"note": "%s plays its shot once when the scene starts. The editor replays the shot while the scene is open and the scene is saved with emitting = true. To fire it from code instead, set emitting to false and call restart() on the node when it should play." % node.name,
+		}
+	return {
+		"plays_on_start": false,
+		"note": "%s is off: it plays only when code starts it, with restart() on the node (or emitting = true)." % node.name,
+	}
 
 
 # --- create_particles ------------------------------------------------------------
@@ -852,13 +863,11 @@ func create_particles(params: Dictionary) -> Variant:
 	var fields: Variant = batch.commit("Add particles %s" % node.name)
 	if fields is Errors.McpError:
 		return fields
+	OneShotGuard.note(node)
 	var config: Variant = await EditorUi.node_configuration_warnings(node)
 	if config is Array:
 		var config_list: Array = config
 		warnings.append_array(config_list)
-	var shot: String = one_shot_warning(node)
-	if not shot.is_empty():
-		warnings.append(shot)
 	var result: Dictionary = {
 		"path": SceneAccess.node_path(root, node),
 		"class": cls,
@@ -870,6 +879,9 @@ func create_particles(params: Dictionary) -> Variant:
 		result["visibility_aabb" if dimension == 3 else "visibility_rect"] = visibility_value(node, str(kind), dimension)
 	if not str(preset).is_empty():
 		result["preset"] = preset
+	var shot: Variant = one_shot_info(node)
+	if shot != null:
+		result["one_shot"] = shot
 	return VisualSceneCommands.finish(result, fields, info["flags"])
 
 
@@ -1254,12 +1266,10 @@ func apply_particle_preset(params: Dictionary) -> Variant:
 	var fields: Variant = batch.commit("Apply particle preset %s to %s" % [preset, node_label])
 	if fields is Errors.McpError:
 		return fields
+	OneShotGuard.note(node)
 	var all_changes: Array = batch.changes()
 	if keep_draw == true:
 		warnings.append_array(colour_warnings(node, kind, dimension, true))
-	var shot: String = one_shot_warning(node)
-	if not shot.is_empty():
-		warnings.append(shot)
 	var result: Dictionary = {
 		"path": node_label,
 		"preset": preset,
@@ -1268,6 +1278,9 @@ func apply_particle_preset(params: Dictionary) -> Variant:
 		"draw_changes": all_changes.slice(settings_count, draw_end),
 		"warnings": warnings,
 	}
+	var shot: Variant = one_shot_info(node)
+	if shot != null:
+		result["one_shot"] = shot
 	return VisualSceneCommands.finish(result, fields, info["flags"])
 
 

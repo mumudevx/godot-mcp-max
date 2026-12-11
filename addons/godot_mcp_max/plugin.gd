@@ -49,6 +49,8 @@ const VisualSceneCommands := preload("res://addons/godot_mcp_max/commands/visual
 const LightingCommands := preload("res://addons/godot_mcp_max/commands/lighting_commands.gd")
 const GridmapCommands := preload("res://addons/godot_mcp_max/commands/gridmap_commands.gd")
 const ParticleCommands := preload("res://addons/godot_mcp_max/commands/particle_commands.gd")
+const InputCommands := preload("res://addons/godot_mcp_max/commands/input_commands.gd")
+const OneShotGuard := preload("res://addons/godot_mcp_max/core/one_shot_guard.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -74,6 +76,7 @@ var _game_log: GameLog = null
 var _game_log_timer: Timer = null
 var _dialog_watcher: DialogWatcher = null
 var _scene_disk_state: SceneDiskState = null
+var _one_shot_guard: OneShotGuard = null
 ## Command objects stay referenced for as long as their Callables are routed.
 var _command_sets: Array[RefCounted] = []
 var _active: bool = false
@@ -176,6 +179,11 @@ func _enter_tree() -> void:
 	var particle_commands: ParticleCommands = ParticleCommands.new(_log_buffer)
 	particle_commands.register(_router)
 	_command_sets.append(particle_commands)
+	var input_commands: InputCommands = InputCommands.new(_game_session)
+	input_commands.register(_router)
+	_command_sets.append(input_commands)
+	_one_shot_guard = OneShotGuard.new()
+	_one_shot_guard.start()
 	_game_log_timer = Timer.new()
 	_game_log_timer.name = "GodotMcpMaxGameLog"
 	_game_log_timer.wait_time = GAME_LOG_POLL_SECONDS
@@ -198,7 +206,7 @@ func _enter_tree() -> void:
 		var internal_editor_commands: InternalEditorCommands = InternalEditorCommands.new()
 		internal_editor_commands.register(_router)
 		_command_sets.append(internal_editor_commands)
-		var internal_runtime_commands: InternalRuntimeCommands = InternalRuntimeCommands.new(_game_session)
+		var internal_runtime_commands: InternalRuntimeCommands = InternalRuntimeCommands.new(_game_session, _one_shot_guard)
 		internal_runtime_commands.register(_router)
 		_command_sets.append(internal_runtime_commands)
 
@@ -210,6 +218,7 @@ func _enter_tree() -> void:
 	_server.name = "GodotMcpMaxServer"
 	_server.router = _router
 	_server.token = token
+	_server.client_closed.connect(_on_client_closed)
 	_server.hello_info = {
 		"plugin_version": PLUGIN_VERSION,
 		"godot_version": godot_version,
@@ -309,6 +318,20 @@ func _exit_tree() -> void:
 func _on_scene_changed(_root: Node) -> void:
 	if _scene_disk_state != null:
 		_scene_disk_state.observe()
+	if _one_shot_guard != null:
+		_one_shot_guard.scan()
+
+
+## Called by the editor before it saves scenes.
+func _apply_changes() -> void:
+	if _one_shot_guard != null:
+		_one_shot_guard.before_save()
+
+
+## Simulated input a client held is released when no client is left.
+func _on_client_closed(remaining: int) -> void:
+	if remaining == 0 and _game_session != null:
+		_game_session.notify_all("release_inputs", {})
 
 
 func _on_scene_saved(path: String) -> void:
@@ -323,6 +346,12 @@ func _poll_game_log() -> void:
 
 func _teardown() -> void:
 	_active = false
+	if _one_shot_guard != null:
+		_one_shot_guard.stop()
+		_one_shot_guard = null
+	if _game_session != null:
+		# Simulated input held in running games is released with the plugin.
+		_game_session.notify_all("release_inputs", {})
 	if _game_log_timer != null:
 		_game_log_timer.stop()
 		_game_log_timer.queue_free()

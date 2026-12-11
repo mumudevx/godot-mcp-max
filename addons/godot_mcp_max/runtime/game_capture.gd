@@ -27,6 +27,8 @@ const CAPTURE_MAX_COUNT: int = 30
 const CAPTURE_MAX_INTERVAL: int = 120
 const RECORD_MAX_MS: int = 30000
 const RECORD_MAX_FPS: int = 60
+## Frames of record_frames waiting to be written at most.
+const MAX_PENDING_WRITES: int = 16
 
 var _counter: int = 0
 
@@ -195,26 +197,37 @@ func record_frames(params: Dictionary) -> Variant:
 	var written: int = 0
 	var dropped: int = 0
 	var slot: int = 0
+	# PNG encoding runs on worker threads, so the game's frames (and the
+	# slots) are not held up by it; only reading the frame happens here.
+	var tasks: Array[int] = []
+	var outcomes: Array[Dictionary] = []
+	var main_loop: SceneTree = Engine.get_main_loop() as SceneTree
 	var started: int = Time.get_ticks_msec()
 	while slot < expected:
+		while _pending_tasks(tasks) >= MAX_PENDING_WRITES:
+			await main_loop.process_frame
 		var grabbed: Variant = await grab()
 		if grabbed is Errors.McpError:
+			await _finish_tasks(tasks)
 			return grabbed
 		var elapsed: float = float(Time.get_ticks_msec() - started)
 		if elapsed + 0.5 < slot * step_ms:
 			continue
-		# Slots that passed while the previous frame was written are dropped.
+		# Slots that passed while the game was busy are dropped.
 		var due: int = mini(expected - 1, floori(elapsed / step_ms))
 		if due > slot:
 			dropped += due - slot
 			slot = due
-		var frame_image: Image = grabbed
-		var image: Image = scaled(frame_image, Params.whole(max_size), true)
 		written += 1
-		var err: Error = image.save_png(absolute_folder.path_join("frame_%05d.png" % written))
+		var outcome: Dictionary = {"error": OK}
+		outcomes.append(outcome)
+		tasks.append(WorkerThreadPool.add_task(_write_frame.bind(grabbed, Params.whole(max_size), absolute_folder.path_join("frame_%05d.png" % written), outcome)))
+		slot += 1
+	await _finish_tasks(tasks)
+	for outcome: Dictionary in outcomes:
+		var err: Error = outcome["error"]
 		if err != OK:
 			return Errors.internal("Could not write a frame into %s: %s." % [folder, error_string(err)])
-		slot += 1
 	return {
 		"folder": folder,
 		"absolute_folder": absolute_folder,
@@ -223,3 +236,27 @@ func record_frames(params: Dictionary) -> Variant:
 		"duration_ms": duration_ms,
 		"dropped_frames": dropped,
 	}
+
+
+## Scales and writes one recorded frame (on a worker thread).
+static func _write_frame(image: Image, max_size: int, path: String, outcome: Dictionary) -> void:
+	var frame: Image = scaled(image, max_size, true)
+	outcome["error"] = frame.save_png(path)
+
+
+static func _pending_tasks(tasks: Array[int]) -> int:
+	var count: int = 0
+	for task: int in tasks:
+		if not WorkerThreadPool.is_task_completed(task):
+			count += 1
+	return count
+
+
+## Waits (frame by frame) until every write is done, then releases the tasks.
+static func _finish_tasks(tasks: Array[int]) -> void:
+	var main_loop: SceneTree = Engine.get_main_loop() as SceneTree
+	while _pending_tasks(tasks) > 0:
+		await main_loop.process_frame
+	for task: int in tasks:
+		WorkerThreadPool.wait_for_task_completion(task)
+	tasks.clear()

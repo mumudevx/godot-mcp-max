@@ -15,7 +15,11 @@ extends RefCounted
 ##   what lets a script that uses the singleton by name compile. Setting
 ##   autoload/* alone lets the analyzer resolve the name but compilation
 ##   still fails, and removing it alone leaves the global registered.
-## Both classes are internal editor classes; their nodes are found by class
+## - The Input Map tab (an ActionMapEditor inside ProjectSettingsEditor) is
+##   rebuilt from the input/* settings by
+##   ProjectSettingsEditor._update_action_map_editor(), the method the dialog
+##   calls after its own edits; set_input_action calls it after saving.
+## These classes are internal editor classes; their nodes are found by class
 ## name in the editor tree and their bound methods are called by name. When
 ## a class or method is missing (another Godot version), the refresh is
 ## skipped and the change still takes effect after an editor restart.
@@ -172,6 +176,47 @@ static func general_settings_inspector() -> Node:
 	if dialog == null:
 		return null
 	return find_node(SECTIONED_INSPECTOR, dialog)
+
+
+## Makes the Project Settings dialog's Input Map tab show the current
+## input/* settings (ProjectSettingsEditor._update_action_map_editor, an
+## internal method bound to scripts). Returns false when it is not there.
+static func refresh_input_map() -> bool:
+	var dialog: Node = project_settings_editor()
+	if dialog == null or not dialog.has_method("_update_action_map_editor"):
+		return false
+	dialog.call("_update_action_map_editor")
+	return true
+
+
+## The action names the Input Map tab lists now (its tree's top items), or
+## null when the tab could not be found.
+static func input_map_tab_actions() -> Variant:
+	var dialog: Node = project_settings_editor()
+	if dialog == null:
+		return null
+	var editor: Node = find_node("ActionMapEditor", dialog)
+	if editor == null:
+		return null
+	var tree: Tree = _first_tree(editor)
+	if tree == null or tree.get_root() == null:
+		return []
+	var names: Array = []
+	var item: TreeItem = tree.get_root().get_first_child()
+	while item != null:
+		names.append(item.get_text(0))
+		item = item.get_next()
+	return names
+
+
+static func _first_tree(node: Node) -> Tree:
+	if node is Tree:
+		return node
+	for child: Node in node.get_children():
+		var found: Tree = _first_tree(child)
+		if found != null:
+			return found
+	return null
 
 
 static func autoload_settings() -> Node:

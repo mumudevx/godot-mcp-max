@@ -458,6 +458,123 @@ export const recordFrames = defineTool({
     ctx.editor.call<Record<string, unknown>>("record_frames", args, { timeoutMs: args.duration_ms + 60_000 + MARGIN_MS }),
 });
 
+const PARTIAL =
+  "A game that exits, pauses in the debugger or does not answer in time ends the call with what was collected " +
+  "so far, ended_by (game_exited, game_paused or timeout) and error.";
+
+export const monitorProperties = defineTool({
+  name: "monitor_properties",
+  toolset: "runtime",
+  status: "stable",
+  title: "Sample node properties over time in the running game",
+  description:
+    "Samples properties of nodes of the running game every frame (or every interval_frames frames, in " +
+    "_process or with physics: true in _physics_process) for duration_ms or a number of frames, and returns the " +
+    "values with their frame and time, plus a summary per property: first, last, changes, and min / max for " +
+    "numbers. Up to 50 targets; properties are checked before sampling starts (a wrong name is not_found " +
+    "with suggestions). only_changes (default true) records a value only when it differs from the last one " +
+    "recorded. A node freed during the run records {\"$gone\": true} once and its summary has gone {frame, " +
+    "time_ms}. At most 20000 values are kept (truncated: true). " +
+    GAME_PATHS +
+    " Result: {samples: [{frame, time_ms, values: {\"<path>:<property>\": value}}], summary: [{path, property, " +
+    "first, last, changes, min?, max?, gone?}], truncated, frames, sampled, duration_ms, ended_by: duration | frames}. " +
+    "Samples are taken at the start of a frame, before the nodes run their own _process (_physics_process). Values use the " +
+    "value encoding. " +
+    PARTIAL +
+    " " +
+    GAME_ERRORS,
+  input: z.object({
+    targets: z
+      .array(z.object({ path: z.string().min(1), property: z.string().min(1).describe('For example "position", "position:x" or "hp".') }))
+      .min(1)
+      .max(50)
+      .describe("Node paths and properties to sample."),
+    duration_ms: z.number().int().min(1).max(60_000).optional().describe("How long to sample. Default 1000 (when frames is not given)."),
+    frames: z.number().int().min(1).max(3600).optional().describe("Sample this many times instead (each interval_frames frames)."),
+    interval_frames: z.number().int().min(1).max(600).default(1).describe("Sample every n frames. Default 1."),
+    physics: z.boolean().default(false).describe("Sample in physics frames instead of process frames."),
+    only_changes: z.boolean().default(true).describe("Record a value only when it changed. Default true."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) => {
+    const frames = args.frames ? args.frames * args.interval_frames * 70 : 0;
+    const timeoutMs = 2 * (args.duration_ms ?? (frames > 0 ? 0 : 1000)) + frames + 30_000 + MARGIN_MS;
+    return ctx.editor.call<Record<string, unknown>>("monitor_properties", args, { timeoutMs });
+  },
+});
+
+export const watchSignals = defineTool({
+  name: "watch_signals",
+  toolset: "runtime",
+  status: "stable",
+  title: "Record signal emissions in the running game",
+  description:
+    "Connects to signals of nodes of the running game and records every emission with its frame, time and " +
+    "arguments (encoded when emitted), for duration_ms (default 5000), until a given signal or a number of " +
+    "emissions, or until max_events. A target is {path, signal} (one signal), {path} (every signal of the node) " +
+    "or {group, signal?} (every node of the group). A missing signal on a path target is not_found with the " +
+    "node's signals and suggestions. Everything is disconnected at the end. " +
+    GAME_PATHS +
+    " Result: {events: [{frame, time_ms, path, signal, args}], counts: {\"<path>:<signal>\": n}, watched (number " +
+    "of connections), truncated, duration_ms, ended_by: duration | until | max_events, warnings?}. " +
+    PARTIAL +
+    " " +
+    GAME_ERRORS,
+  input: z.object({
+    targets: z
+      .array(
+        z.object({
+          path: z.string().min(1).optional(),
+          group: z.string().min(1).optional(),
+          signal: z.string().min(1).optional(),
+        }),
+      )
+      .min(1)
+      .max(50)
+      .describe('For example [{"path": "Player", "signal": "hit"}, {"group": "enemies", "signal": "died"}].'),
+    duration_ms: z.number().int().min(1).max(60_000).default(5000).describe("Longest watch. Default 5000."),
+    until: z
+      .union([
+        z.object({ signal_count: z.number().int().min(1).max(10_000) }),
+        z.object({ path: z.string().min(1), signal: z.string().min(1) }),
+      ])
+      .optional()
+      .describe("End early: after n emissions in all, or when this signal is emitted (it is recorded too)."),
+    max_events: z.number().int().min(1).max(10_000).default(500).describe("Stop after this many events. Default 500."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) =>
+    ctx.editor.call<Record<string, unknown>>("watch_signals", args, { timeoutMs: 2 * args.duration_ms + 30_000 + MARGIN_MS }),
+});
+
+export const setGameSpeed = defineTool({
+  name: "set_game_speed",
+  toolset: "runtime",
+  status: "stable",
+  title: "Change the running game's speed",
+  description:
+    "Changes how fast the running game runs: speed sets Engine.time_scale (0 to 100; 1 is normal, 0 stops " +
+    "delta-based motion), paused sets SceneTree.paused, physics_ticks sets Engine.physics_ticks_per_second. The " +
+    "values the game had before the first change are kept, and reset: true restores them. The change lasts until " +
+    "the game stops; nothing is saved. Result: {speed, paused, physics_ticks_per_second, previous: {same fields}, " +
+    "reset?}. " +
+    GAME_ERRORS,
+  input: z.object({
+    speed: z.number().min(0).max(100).optional().describe("Engine.time_scale."),
+    paused: z.boolean().optional().describe("SceneTree.paused."),
+    physics_ticks: z.number().int().min(1).max(1000).optional().describe("Engine.physics_ticks_per_second."),
+    reset: z.boolean().optional().describe("Restore the values from before the first change."),
+    instance,
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: forward("set_game_speed"),
+});
+
 export const RUNTIME_TOOLS = [
   getGameSceneTree,
   getGameNodeProperties,
@@ -472,4 +589,7 @@ export const RUNTIME_TOOLS = [
   getGameScreenshot,
   captureFrames,
   recordFrames,
+  monitorProperties,
+  watchSignals,
+  setGameSpeed,
 ];

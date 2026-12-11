@@ -12,6 +12,7 @@ import { addRuntimeFixture, RUNTIME_MAIN } from "../helpers/runtime-tools.js";
 import { addResourceFixture, FLAT, RED, SHADED, USER_A } from "../helpers/resource-tools.js";
 import { solidPng } from "../helpers/asset-files.js";
 import { addVisualFixture, TILES } from "../helpers/visual-tools.js";
+import { addInputFixture, INPUT_MAIN } from "../helpers/input-tools.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
 
@@ -62,12 +63,14 @@ async function connectClient(
 const CORE_TOOLS = [
   "add_autoload",
   "get_filesystem_tree",
+  "get_input_actions",
   "get_project_info",
   "get_project_settings",
   "project_path_to_uid",
   "remove_autoload",
   "search_files",
   "search_in_files",
+  "set_input_action",
   "set_project_setting",
   "uid_to_project_path",
   "wait_for_editor",
@@ -146,10 +149,15 @@ const RUNTIME_TOOL_NAMES = [
   "get_game_scene_tree",
   "get_game_screenshot",
   "get_performance_monitors",
+  "monitor_properties",
   "record_frames",
   "set_game_node_property",
+  "set_game_speed",
   "wait_for_node",
+  "watch_signals",
 ];
+
+const INPUT_TOOL_NAMES = ["simulate_action", "simulate_key", "simulate_mouse_click", "simulate_mouse_move", "simulate_sequence"];
 
 const RESOURCE_TOOL_NAMES = ["create_resource", "edit_resource", "get_resource_preview", "read_resource", "wait_for_import"];
 
@@ -178,13 +186,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the one hundred and one stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the one hundred and eleven stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES].sort(),
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(101);
+    expect(tools).toHaveLength(111);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -253,6 +261,10 @@ describe("MCP over stdio against a real editor", () => {
     expect((await shader.listTools()).tools.map((t) => t.name).sort()).toEqual(SHADER_TOOL_NAMES);
     const visual = await connectClient(["--toolsets", "visual"]);
     expect((await visual.listTools()).tools.map((t) => t.name).sort()).toEqual(VISUAL_TOOL_NAMES);
+    const input = await connectClient(["--toolsets", "input"]);
+    expect((await input.listTools()).tools.map((t) => t.name).sort()).toEqual(INPUT_TOOL_NAMES);
+    const both = await connectClient(["--toolsets", "input,runtime"]);
+    expect((await both.listTools()).tools.map((t) => t.name).sort()).toEqual([...INPUT_TOOL_NAMES, ...RUNTIME_TOOL_NAMES].sort());
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -669,6 +681,51 @@ describe("MCP over stdio against a real editor", () => {
       await call("stop_scene", {});
       const stopped = (await client.callTool({ name: "get_autoload", arguments: {} })) as CallToolResult;
       expect(JSON.parse(errorText(stopped)).error).toMatchObject({ code: "game_not_running" });
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("each input tool, the input map tools and the M5a runtime tools work through the MCP client", async () => {
+    const own = await createTestProject({ mutate: (dir) => addInputFixture(dir) });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true, env: { GODOT_MCP_MAX_TEST_SCREENSHOT: "generated" } });
+    try {
+      const client = await connectClient(["--toolsets", "input,runtime,core,scene"], own);
+      const callRaw = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        return result;
+      };
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = await callRaw(name, args);
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      const actions = (await call("get_input_actions", {})) as { actions: Array<{ name: string }> };
+      expect(actions.actions.map((a) => a.name)).toContain("jump");
+      expect(await call("set_input_action", { action: "dash", events: ["Shift - Physical"] })).toMatchObject({ created: true, saved: true });
+      const notRunning = (await client.callTool({ name: "simulate_key", arguments: { key: "W" } })) as CallToolResult;
+      expect(JSON.parse(errorText(notRunning)).error).toMatchObject({ code: "game_not_running" });
+      const played = await call("play_scene", { mode: "custom", path: INPUT_MAIN });
+      if (typeof played.pid === "number") trackGame(played.pid, own);
+      expect(await call("simulate_key", { key: "Space" })).toMatchObject({ key: "Space", held: [] });
+      expect(await call("simulate_mouse_click", { node: "UI/StartButton" })).toMatchObject({ position: [200, 130], target: { type: "Button" } });
+      expect(await call("simulate_mouse_move", { position: [300, 300], duration_ms: 50 })).toMatchObject({ to: [300, 300] });
+      expect(await call("simulate_action", { action: "dash" })).toMatchObject({ action: "dash", held: [] });
+      const sequence = await callRaw("simulate_sequence", { steps: [{ key: "W", frames: 3 }, { wait_frames: 2 }, { screenshot: true }] });
+      expect(sequence.structuredContent).toMatchObject({ completed: true, held: [] });
+      const images = sequence.content.filter((c) => c.type === "image");
+      expect(images).toHaveLength(1);
+      expect(JSON.stringify(sequence.structuredContent)).not.toContain("absolute_path");
+      const monitored = await call("monitor_properties", { targets: [{ path: "Emitter", property: "counter" }], frames: 5, physics: true });
+      expect(monitored).toMatchObject({ ended_by: "frames" });
+      expect(await call("watch_signals", { targets: [{ path: "Player", signal: "jumped" }], duration_ms: 100 })).toMatchObject({ ended_by: "duration", watched: 1 });
+      expect(await call("set_game_speed", { speed: 2 })).toMatchObject({ speed: 2, previous: { speed: 1 } });
+      expect(await call("set_game_speed", { reset: true })).toMatchObject({ speed: 1, reset: true });
+      const invalid = (await client.callTool({ name: "simulate_mouse_click", arguments: { position: [1] } })) as CallToolResult;
+      expect(invalid.isError).toBe(true);
+      await call("stop_scene", {});
     } finally {
       await editor.stop();
     }

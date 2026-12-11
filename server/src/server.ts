@@ -11,9 +11,11 @@ import { getFilesystemTree, searchFiles, searchInFiles } from "./tools/files.js"
 import {
   addAutoload,
   getProjectInfo,
+  getInputActions,
   getProjectSettings,
   projectPathToUid,
   removeAutoload,
+  setInputAction,
   setProjectSetting,
   uidToProjectPath,
 } from "./tools/project.js";
@@ -25,6 +27,7 @@ import { RUNTIME_TOOLS } from "./tools/runtime.js";
 import { RESOURCE_TOOLS } from "./tools/resource.js";
 import { SHADER_TOOLS } from "./tools/shader.js";
 import { VISUAL_TOOLS } from "./tools/visual.js";
+import { INPUT_TOOLS } from "./tools/input.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -39,6 +42,8 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   setProjectSetting,
   addAutoload,
   removeAutoload,
+  getInputActions,
+  setInputAction,
   ...SCENE_TOOLS,
   ...NODE_TOOLS,
   ...SCRIPT_TOOLS,
@@ -47,6 +52,7 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   ...RESOURCE_TOOLS,
   ...SHADER_TOOLS,
   ...VISUAL_TOOLS,
+  ...INPUT_TOOLS,
 ];
 
 export interface CreateServerOptions {

@@ -10,6 +10,7 @@ extends RefCounted
 ## and of inherited nodes can be set (they are saved as overrides).
 
 const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
+const OneShotGuard := preload("res://addons/godot_mcp_max/core/one_shot_guard.gd")
 const CommandRouter := preload("res://addons/godot_mcp_max/core/command_router.gd")
 const Params := preload("res://addons/godot_mcp_max/core/params.gd")
 const SceneAccess := preload("res://addons/godot_mcp_max/core/scene_access.gd")
@@ -132,6 +133,10 @@ func update_property(params: Dictionary) -> Variant:
 	for plan: Dictionary in plans:
 		if not plan["unchanged"]:
 			changed.append(plan)
+		# emitting false on a one-shot system is meant, also when the editor's
+		# preview already turned it off (core/one_shot_guard.gd).
+		if plan["property_path"] == "emitting" and plan["new"] == false:
+			OneShotGuard.forget(node)
 	var fields: Dictionary = {}
 	if changed.is_empty():
 		fields = {"scene": SceneAccess.path_or_null(root), "unsaved": SceneAccess.is_unsaved(root), "undo_action": null}

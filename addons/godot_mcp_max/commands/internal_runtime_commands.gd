@@ -8,18 +8,44 @@ const CommandRouter := preload("res://addons/godot_mcp_max/core/command_router.g
 const Params := preload("res://addons/godot_mcp_max/core/params.gd")
 const GameSession := preload("res://addons/godot_mcp_max/core/game_session.gd")
 const EditorUi := preload("res://addons/godot_mcp_max/core/editor_ui.gd")
+const OneShotGuard := preload("res://addons/godot_mcp_max/core/one_shot_guard.gd")
 
 var _session: GameSession = null
+var _guard: OneShotGuard = null
 
 
-func _init(session: GameSession) -> void:
+func _init(session: GameSession, guard: OneShotGuard) -> void:
 	_session = session
+	_guard = guard
 
 
 func register(router: CommandRouter) -> void:
 	router.register("internal.bridge_state", bridge_state)
 	router.register("internal.debugger_break", debugger_break)
 	router.register("internal.debugger_continue", debugger_continue)
+	router.register("internal.input_map_tab", input_map_tab)
+	router.register("internal.one_shot_guard", one_shot_guard)
+	router.register("internal.release_inputs_everywhere", release_inputs_everywhere)
+
+
+## The actions the Project Settings dialog's Input Map tab lists.
+func input_map_tab(_params: Dictionary) -> Variant:
+	return {"actions": EditorUi.input_map_tab_actions()}
+
+
+## {"armed": n, "armed_paths": [...]} for the edited scene.
+func one_shot_guard(_params: Dictionary) -> Variant:
+	var paths: Array = []
+	var root: Node = EditorInterface.get_edited_scene_root()
+	for node: Node in OneShotGuard.particle_nodes(root):
+		if _guard != null and _guard.is_armed(node):
+			paths.append(str(root.get_path_to(node)))
+	return {"armed": _guard.armed_count() if _guard != null else 0, "armed_paths": paths}
+
+
+## What the plugin does when it is disabled or its last client leaves.
+func release_inputs_everywhere(_params: Dictionary) -> Variant:
+	return {"sent": _session.notify_all("release_inputs", {})}
 
 
 ## Returns {"sessions": [{"id", "breaked", "hello"}], "playing",

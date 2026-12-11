@@ -19,6 +19,8 @@ const PerformanceMonitors := preload("res://addons/godot_mcp_max/runtime/perform
 const GameLogger := preload("res://addons/godot_mcp_max/runtime/game_logger.gd")
 const GameExec := preload("res://addons/godot_mcp_max/runtime/game_exec.gd")
 const GameCapture := preload("res://addons/godot_mcp_max/runtime/game_capture.gd")
+const GameInput := preload("res://addons/godot_mcp_max/runtime/game_input.gd")
+const GameObserve := preload("res://addons/godot_mcp_max/runtime/game_observe.gd")
 
 const TREE_DEFAULT_DEPTH: int = 6
 const TREE_MAX_DEPTH: int = 64
@@ -40,7 +42,12 @@ var _bridge: Node = null
 var _logger: GameLogger = null
 var _exec: GameExec = null
 var _capture: GameCapture = null
+var _input: GameInput = null
+var _observe: GameObserve = null
 var _handlers: Dictionary[String, Callable] = {}
+## Id of the call being dispatched; set by the bridge right before
+## dispatch(), read by long commands before their first await.
+var current_call_id: int = 0
 
 
 func _init(bridge: Node) -> void:
@@ -49,6 +56,8 @@ func _init(bridge: Node) -> void:
 	OS.add_logger(_logger)
 	_exec = GameExec.new(_logger)
 	_capture = GameCapture.new()
+	_input = GameInput.new(self, _capture)
+	_observe = GameObserve.new(resolve_node)
 	_handlers = {
 		"ping": ping,
 		"get_game_scene_tree": get_game_scene_tree,
@@ -65,10 +74,23 @@ func _init(bridge: Node) -> void:
 		"record_frames": _capture.record_frames,
 		"get_shader_params": get_shader_params,
 		"set_shader_param": set_shader_param,
+		"simulate_key": _input.simulate_key,
+		"simulate_mouse_click": _input.simulate_mouse_click,
+		"simulate_mouse_move": _input.simulate_mouse_move,
+		"simulate_action": _input.simulate_action,
+		"simulate_sequence": _simulate_sequence,
+		"release_inputs": _input.release_all_command,
+		"monitor_properties": _monitor_properties,
+		"watch_signals": _watch_signals,
+		"set_game_speed": _observe.set_game_speed,
+		"get_input_actions": _observe.get_input_actions,
+		"apply_input_action": _observe.apply_input_action,
 	}
 
 
 func shutdown() -> void:
+	if _input != null:
+		_input.release_all()
 	if _logger != null:
 		OS.remove_logger(_logger)
 		_logger = null
@@ -97,6 +119,32 @@ func dispatch(method: String, params: Dictionary) -> Array:
 	if result is Dictionary:
 		return [true, result]
 	return [false, Errors.internal("The game command %s failed without a result (most likely a script error in the game)." % method, "Read the game's errors with get_editor_errors.").to_dict()]
+
+
+## A Callable that sends a progress chunk of call id to the editor, or an
+## invalid one when the bridge cannot.
+func _progress_for(id: int) -> Callable:
+	if id <= 0 or _bridge == null or not _bridge.has_method("send_progress"):
+		return Callable()
+	var bridge: Node = _bridge
+	return func(chunk: Dictionary) -> void:
+		if is_instance_valid(bridge):
+			bridge.call("send_progress", id, chunk)
+
+
+func _simulate_sequence(params: Dictionary) -> Variant:
+	var progress: Callable = _progress_for(current_call_id)
+	return await _input.simulate_sequence(params, progress)
+
+
+func _monitor_properties(params: Dictionary) -> Variant:
+	var progress: Callable = _progress_for(current_call_id)
+	return await _observe.monitor_properties(params, progress)
+
+
+func _watch_signals(params: Dictionary) -> Variant:
+	var progress: Callable = _progress_for(current_call_id)
+	return await _observe.watch_signals(params, progress)
 
 
 func ping(_params: Dictionary) -> Variant:

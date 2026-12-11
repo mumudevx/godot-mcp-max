@@ -14,8 +14,10 @@ Tools that describe and change the open project. All are in the `core` toolset:
 | [`set_project_setting`](#set_project_setting) | Change or reset one project setting; saved at once, no restart needed. |
 | [`add_autoload`](#add_autoload) | Register a script or scene as an autoload. |
 | [`remove_autoload`](#remove_autoload) | Remove an autoload. |
+| [`get_input_actions`](#get_input_actions) | The input map: actions with deadzones and events, in the project or the running game. |
+| [`set_input_action`](#set_input_action) | Create, change or remove an input action; saved at once and sent to running games. |
 
-The first seven are read-only. The three write tools save `project.godot` immediately and update the editor's own UI, so the change is visible without restarting the editor. None of them creates or deletes files.
+The first seven and `get_input_actions` are read-only. The write tools save `project.godot` immediately and update the editor's own UI, so the change is visible without restarting the editor. None of them creates or deletes files.
 
 All examples on this page are real output from the test fixture (`test/fixtures/project`) opened in a headless Godot 4.7.2 editor and called through the built MCP server. Values that are not plain JSON (vectors, colors, resources, ...) use the [value encoding](Values.md).
 
@@ -1407,3 +1409,135 @@ An unknown name (`{"name": "Nope"}`):
 | `invalid_params` | `name` missing or empty. |
 | `not_found` | No autoload has that name; `data.autoloads` lists the existing names. |
 | `internal` | `project.godot` could not be written. |
+
+## Input map
+
+The input map (Project Settings > Input Map) is stored in project settings named `input/<action>`, each `{"deadzone", "events": [InputEvent]}`. The engine's built-in actions (`ui_accept`, `ui_left`, ...) exist as settings with an engine default; a project that changes one stores an override in `project.godot`. Feature-tag variants such as `input/ui_close_dialog.macos` are not listed. The editor process's own `InputMap` holds the editor's actions, not the project's, and is never touched. A running game reads its `InputMap` once at startup and does not see later edits of `project.godot`; `set_input_action` therefore also sends each change to every running game (verified on Godot 4.7.2).
+
+### Events
+
+Events are shorthand strings or objects, in parameters and in results.
+
+| Shorthand | Event |
+|---|---|
+| `"W"`, `"Space"`, `"Ctrl+S"` | Key by keycode (the Input Map dialog's default, "Keycode (Latin Equivalent)"). |
+| `"W - Physical"` (or `"W (Physical)"`) | Key by physical position, the same key on every keyboard layout (use it for movement). |
+| `"W - Unicode"` (or `"W (Unicode)"`) | Key by key label. |
+| `"mouse_left"`, `"mouse_right"`, `"mouse_middle"`, `"mouse_wheel_up"`, `"mouse_wheel_down"`, `"mouse_wheel_left"`, `"mouse_wheel_right"`, `"mouse_xbutton1"`, `"mouse_xbutton2"` | Mouse button. |
+| `"joy_a"`, `"joy_b"`, `"joy_x"`, `"joy_y"`, `"joy_back"`, `"joy_guide"`, `"joy_start"`, `"joy_left_stick"`, `"joy_right_stick"`, `"joy_left_shoulder"`, `"joy_right_shoulder"`, `"joy_dpad_up"`, ... | Joypad button. |
+| `"joy_left_x+"`, `"joy_left_y-"`, `"joy_right_x+"`, `"joy_trigger_left+"`, ... | Joypad axis with a direction. |
+
+Objects: `{"type": "key", "keycode"? | "physical_keycode"? | "key_label"?, "modifiers"?}`, `{"type": "mouse_button", "button", "modifiers"?, "double_click"?}`, `{"type": "joypad_button", "button"}`, `{"type": "joypad_motion", "axis", "axis_value"}`. Keys and buttons are names (`"Space"`, `"left"`, `"a"`, `"left_x"`) or numbers. `device` defaults to -1, "All Devices" in the dialog. An unknown key name is `invalid_params` with suggestions.
+
+In results each event is an object with `type`, `text` (Godot's own name, for example `"A - Physical"`, `"Left Mouse Button"`), the fields above and `device`.
+
+## `get_input_actions`
+
+Toolset `core`, status `stable`, needs Godot 4.5 or newer.
+
+Lists the project's input actions in the order of the Input Map tab. Built-in `ui_*` actions are left out unless `include_builtin` is true or the project overrides them.
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `filter` | string | | Only actions whose name contains this text (case-insensitive). |
+| `include_builtin` | boolean | false | Include the engine's `ui_*` actions. |
+| `game` | boolean | false | Read the running game's `InputMap` instead (needs a game with the bridge). |
+| `instance` | integer 0 to 63 | 0 | With `game`: which running game. |
+
+### Result
+
+`{"actions": [{"name", "deadzone", "builtin", "overridden", "events"}], "total"}`; with `game: true` also `"game": true`.
+
+### Example
+
+`{"filter": "jump"}` on the input fixture:
+
+```json
+{
+  "actions": [
+    {
+      "name": "jump", "deadzone": 0.5, "builtin": false, "overridden": false,
+      "events": [
+        {"type": "key", "text": "Space", "keycode": "Space", "physical_keycode": null, "key_label": null, "unicode": 0, "modifiers": [], "device": -1},
+        {"type": "joypad_button", "text": "Joypad Button 0 (Bottom Action, Sony Cross, Xbox A, Nintendo B)", "button": "a", "device": -1}
+      ]
+    }
+  ],
+  "total": 1
+}
+```
+
+### Errors
+
+`invalid_params` for wrong parameter types; with `game: true` the [runtime errors](Runtime.md#errors-every-runtime-tool-can-return).
+
+## `set_input_action`
+
+Toolset `core`, status `stable`, needs Godot 4.5 or newer.
+
+Creates an input action, changes its events or deadzone, or removes it. `project.godot` is saved at once (in the format the Input Map tab writes), the Input Map tab is refreshed, and with `apply_to_game` (default) every running game's `InputMap` gets the same change, so the game reacts without a restart.
+
+- A new action takes `events` (or `add_events`) and `deadzone` (default 0.2, as in the dialog).
+- On an existing action: `events` replaces the list, `add_events` adds (an event already there is not added twice), `remove_events` removes (events that were not there are listed in `not_present`), `deadzone` changes it. At least one of them is needed.
+- `remove: true` deletes a custom action. A built-in `ui_*` action cannot be deleted: it gets an override without events (`"events": []` in `project.godot`); set its events again to bring it back.
+- Action names may not contain `/ : = \ "`, as in the dialog.
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `action` | string | | Action name. |
+| `events` | array, up to 64 | | The action's events (replaces the list). |
+| `add_events` | array, up to 64 | | Events to add. |
+| `remove_events` | array, up to 64 | | Events to remove. |
+| `deadzone` | number 0 to 1 | | Deadzone for analog inputs. |
+| `remove` | boolean | false | Delete the action. |
+| `apply_to_game` | boolean | true | Also change running games' `InputMap`. |
+
+### Result
+
+`{"action", "created" | "updated" | "removed": true, "events", "deadzone", "builtin", "override", "saved", "applied_to_game", "games"?, "game_errors"?, "not_present"?}`. `games` is the number of running games that took the change.
+
+### Examples
+
+`{"action": "dash", "events": ["Shift - Physical", "joy_b"]}` while the fixture game runs:
+
+```json
+{
+  "action": "dash",
+  "events": [
+    {"type": "key", "text": "Shift", "keycode": null, "physical_keycode": "Shift", "key_label": null, "unicode": 0, "modifiers": [], "device": -1},
+    {"type": "joypad_button", "text": "Joypad Button 1 (Right Action, Sony Circle, Xbox B, Nintendo A)", "button": "b", "device": -1}
+  ],
+  "deadzone": 0.2, "builtin": false, "override": false, "saved": true, "applied_to_game": true, "created": true, "games": 1
+}
+```
+
+`project.godot` then holds:
+
+```ini
+dash={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194325,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+, Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":1,"pressure":0.0,"pressed":false,"script":null)
+]
+}
+```
+
+`{"action": "ui_accept", "remove": true}`:
+
+```json
+{"action": "ui_accept", "events": [], "deadzone": 0.5, "builtin": true, "override": true, "saved": true, "applied_to_game": true, "removed": true, "games": 1}
+```
+
+### Errors
+
+| Code | When |
+|---|---|
+| `invalid_params` | A bad name, an unknown event or key (`data.suggestions`), `remove` with other changes, an existing action without changes (`data.current` holds it), a deadzone out of range. |
+| `not_found` | `remove` or `remove_events` on an action that does not exist; `data.suggestions` lists close names. |
+| `internal` | `project.godot` could not be written. |
+
+A running game that cannot take the change is listed in `game_errors` (`[{"instance", "error"}]`); the project is changed either way.

@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the one hundred and one M0 to M4b tools with their statuses", () => {
+  it("has unique names and exactly the one hundred and eleven M0 to M5a tools with their statuses", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -74,6 +74,8 @@ describe("the shipped manifest", () => {
       ["set_project_setting", "core", "stable"],
       ["add_autoload", "core", "stable"],
       ["remove_autoload", "core", "stable"],
+      ["get_input_actions", "core", "stable"],
+      ["set_input_action", "core", "stable"],
       ["get_scene_tree", "scene", "stable"],
       ["get_scene_file_content", "scene", "stable"],
       ["create_scene", "scene", "stable"],
@@ -140,6 +142,9 @@ describe("the shipped manifest", () => {
       ["get_game_screenshot", "runtime", "stable"],
       ["capture_frames", "runtime", "stable"],
       ["record_frames", "runtime", "stable"],
+      ["monitor_properties", "runtime", "stable"],
+      ["watch_signals", "runtime", "stable"],
+      ["set_game_speed", "runtime", "stable"],
       ["read_resource", "resource", "stable"],
       ["create_resource", "resource", "stable"],
       ["edit_resource", "resource", "stable"],
@@ -164,6 +169,11 @@ describe("the shipped manifest", () => {
       ["set_particle_color_gradient", "visual", "stable"],
       ["apply_particle_preset", "visual", "stable"],
       ["get_particle_info", "visual", "stable"],
+      ["simulate_key", "input", "stable"],
+      ["simulate_mouse_click", "input", "stable"],
+      ["simulate_mouse_move", "input", "stable"],
+      ["simulate_action", "input", "stable"],
+      ["simulate_sequence", "input", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

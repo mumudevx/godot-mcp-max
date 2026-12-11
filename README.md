@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders) and M4b (3D scene helpers and particles). One hundred and one tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles) and M5a (input simulation, the input map, values and signals over time). One hundred and eleven tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -24,6 +24,8 @@ Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools,
 | `set_project_setting` | Changes or resets one project setting; saved to `project.godot` and shown in the editor without a restart. |
 | `add_autoload` | Registers a script or scene as an autoload; the editor and scripts see it without a restart. |
 | `remove_autoload` | Removes an autoload. |
+| `get_input_actions` | Lists the input map: actions with deadzones and events, in the project or the running game. |
+| `set_input_action` | Creates, changes or removes an input action; saved at once, shown in the Input Map tab and sent to running games. |
 
 In the `scene` toolset:
 
@@ -110,6 +112,21 @@ In the `runtime` toolset, for the game the editor runs (see [docs/wiki/Runtime.m
 | `get_game_screenshot` | Screenshot of the running game, as an image. Needs a windowed game. |
 | `capture_frames` | A few frames of the running game, a set number of frames apart, as images. Needs a windowed game. |
 | `record_frames` | Records the running game to numbered PNG files. Needs a windowed game. |
+| `monitor_properties` | Samples node properties every frame for a time, with first, last, changes, min and max. |
+| `watch_signals` | Records signal emissions with their arguments, until a time, a signal or a count. |
+| `set_game_speed` | Changes the time scale, pauses the tree or changes the physics rate; `reset` restores. |
+
+In the `input` toolset, simulated input in the game the editor runs (see [docs/wiki/Input.md](docs/wiki/Input.md)). Events go through `Input.parse_input_event`, so polling and input callbacks both see them; positions are viewport coordinates, converted for every stretch mode and window size; the real mouse pointer and keyboard are never touched:
+
+| Tool | What it does |
+|---|---|
+| `simulate_key` | Taps, presses or releases a key or a combination such as `Shift+A`, or types text into the focused control. |
+| `simulate_mouse_click` | Clicks at a position or on a node (Control, 2D through its camera, 3D through the current camera); double, right, wheel, press, release. |
+| `simulate_mouse_move` | Moves the pointer to a position or node, glides, drags with buttons held, or moves by a relative amount for mouse-look. |
+| `simulate_action` | Presses or taps an input map action with a strength. |
+| `simulate_sequence` | Runs up to 500 steps (keys, clicks, moves, actions, waits, waits for nodes, screenshots) inside the game with frame-exact timing. |
+
+Held inputs are released by `release_all`, when the game stops, and when the plugin is disabled or its last client disconnects.
 
 In the `resource` toolset (see [docs/wiki/Resource.md](docs/wiki/Resource.md)):
 
@@ -258,10 +275,10 @@ The integration and e2e suites need Godot. They use `godot` from `PATH`, or the 
 GODOT_BIN=/path/to/Godot npm run test:integration
 ```
 
-Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel tests (`screenshots`, `runtime-pixels`, `shader-pixels`, `visual-pixels`, `m4-acceptance`), which run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and open normal editor and game windows to check real pixels:
+Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel and window tests (`screenshots`, `runtime-pixels`, `shader-pixels`, `visual-pixels`, `m4-acceptance`, `input-windowed`), which run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and open normal editor and game windows to check real pixels:
 
 ```sh
-GODOT_MCP_MAX_WINDOWED_TESTS=1 npx vitest run --project integration test/integration/screenshots.test.ts test/integration/runtime-pixels.test.ts test/integration/shader-pixels.test.ts test/integration/visual-pixels.test.ts test/integration/m4-acceptance.test.ts
+GODOT_MCP_MAX_WINDOWED_TESTS=1 npx vitest run --project integration test/integration/screenshots.test.ts test/integration/runtime-pixels.test.ts test/integration/shader-pixels.test.ts test/integration/visual-pixels.test.ts test/integration/m4-acceptance.test.ts test/integration/input-windowed.test.ts
 ``` Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
 
 Games started by the scene and runtime tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too. The runtime picture tools are tested with a generated stand-in image (`GODOT_MCP_MAX_TEST_SCREENSHOT=generated`); their tests with a real game window run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1`.

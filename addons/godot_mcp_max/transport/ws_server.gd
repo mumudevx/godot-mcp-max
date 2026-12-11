@@ -27,6 +27,11 @@ const CLOSE_UNAUTHORIZED: int = 4001
 const CLOSE_PROTOCOL_MISMATCH: int = 4002
 
 
+## Emitted when an authenticated client's connection ends, with the number
+## of authenticated clients still connected.
+signal client_closed(remaining: int)
+
+
 class Connection:
 	extends RefCounted
 
@@ -250,6 +255,12 @@ func _reject(conn: Connection, code: String, message: String, close_code: int) -
 
 func _drop(conn: Connection) -> void:
 	_connections.erase(conn)
+	if conn.authenticated:
+		var remaining: int = 0
+		for other: Connection in _connections:
+			if other.authenticated and not other.closing:
+				remaining += 1
+		client_closed.emit(remaining)
 
 
 func _error_response(id: Variant, err: Errors.McpError) -> Dictionary:

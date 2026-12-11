@@ -65,6 +65,9 @@ func register(router: CommandRouter) -> void:
 	router.register("get_game_screenshot", get_game_screenshot)
 	router.register("capture_frames", capture_frames)
 	router.register("record_frames", record_frames)
+	router.register("monitor_properties", monitor_properties)
+	router.register("watch_signals", watch_signals)
+	router.register("set_game_speed", set_game_speed)
 
 
 ## The instance parameter, or an error.
@@ -78,11 +81,11 @@ static func _without_instance(params: Dictionary) -> Dictionary:
 	return out
 
 
-func _call(method: String, params: Dictionary, timeout_ms: int, on_break: Callable = Callable()) -> Variant:
+func _call(method: String, params: Dictionary, timeout_ms: int, on_break: Callable = Callable(), keep_partial: bool = false) -> Variant:
 	var instance: Variant = _instance(params)
 	if instance is Errors.McpError:
 		return instance
-	return await _session.call_game(method, _without_instance(params), timeout_ms, Params.whole(instance), on_break)
+	return await _session.call_game(method, _without_instance(params), timeout_ms, Params.whole(instance), on_break, keep_partial)
 
 
 func _pass_through(params: Dictionary, method: String) -> Variant:
@@ -101,6 +104,58 @@ func get_performance_monitors(params: Dictionary) -> Variant:
 	if samples is Errors.McpError:
 		return samples
 	return await _call("get_performance_monitors", params, CALL_TIMEOUT_MS + Params.whole(samples) * 100)
+
+
+# --- live observation --------------------------------------------------------------
+
+
+## Returns the game's result, or the samples that arrived before the game
+## stopped, with ended_by game_exited, game_paused or timeout.
+func monitor_properties(params: Dictionary) -> Variant:
+	var timeout: int = CALL_TIMEOUT_MS + 60000
+	if params.get("duration_ms") is int or params.get("duration_ms") is float:
+		timeout = CALL_TIMEOUT_MS + clampi(int(Params.num(params["duration_ms"])), 0, 60000) * 2
+	if params.get("frames") is int or params.get("frames") is float:
+		var frames: int = clampi(int(Params.num(params["frames"])), 0, 3600) * maxi(1, int(Params.num(params.get("interval_frames", 1))))
+		timeout = CALL_TIMEOUT_MS + mini(frames, 36000) * 67
+	var result: Variant = await _call("monitor_properties", params, timeout, Callable(), true)
+	var partial: Dictionary = result if result is Dictionary else {}
+	if partial.get("$partial") == true:
+		var body: Dictionary = partial["body"]
+		var err: Errors.McpError = partial["error"]
+		return {
+			"samples": body.get("samples", []),
+			"summary": body.get("summary", []),
+			"truncated": body.get("truncated", false),
+			"ended_by": partial["ended_by"],
+			"error": err.to_dict(),
+		}
+	return result
+
+
+## Returns the game's result, or the events that arrived before the game
+## stopped, with ended_by game_exited, game_paused or timeout.
+func watch_signals(params: Dictionary) -> Variant:
+	var duration: int = 5000
+	if params.get("duration_ms") is int or params.get("duration_ms") is float:
+		duration = clampi(int(Params.num(params["duration_ms"])), 0, 60000)
+	var result: Variant = await _call("watch_signals", params, CALL_TIMEOUT_MS + duration * 2, Callable(), true)
+	var partial: Dictionary = result if result is Dictionary else {}
+	if partial.get("$partial") == true:
+		var body: Dictionary = partial["body"]
+		var err: Errors.McpError = partial["error"]
+		return {
+			"events": body.get("events", []),
+			"counts": body.get("counts", {}),
+			"truncated": body.get("truncated", false),
+			"ended_by": partial["ended_by"],
+			"error": err.to_dict(),
+		}
+	return result
+
+
+func set_game_speed(params: Dictionary) -> Variant:
+	return await _call("set_game_speed", params, CALL_TIMEOUT_MS)
 
 
 # --- execute_game_script -------------------------------------------------------

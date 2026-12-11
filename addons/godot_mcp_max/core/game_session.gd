@@ -52,7 +52,8 @@ var _connected: Dictionary[int, bool] = {}
 var _hello: Dictionary[int, Dictionary] = {}
 ## can_debug of the latest break of each session (false: a script error).
 var _break_can_debug: Dictionary[int, bool] = {}
-## Calls waiting for a reply, by id: {"session", "done", "ok", "body"}.
+## Calls waiting for a reply, by id: {"session", "done", "ok", "body",
+## "partial"}.
 var _pending: Dictionary[int, Dictionary] = {}
 var _next_id: int = 0
 var _file_counter: int = 0
@@ -97,6 +98,13 @@ func _capture(message: String, data: Array, session_id: int) -> bool:
 			if not data.is_empty() and data[0] is Dictionary:
 				var hello: Dictionary = data[0]
 				_hello[session_id] = hello
+		"mcp_max:progress":
+			if data.size() >= 2 and data[0] is int:
+				var progress_id: int = data[0]
+				var chunk: Variant = read_payload(data[1])
+				if _pending.has(progress_id) and chunk is Dictionary:
+					var chunk_dict: Dictionary = chunk
+					merge_partial(_pending[progress_id], chunk_dict)
 		"mcp_max:reply":
 			if data.size() >= 3 and data[0] is int:
 				var id: int = data[0]
@@ -189,7 +197,10 @@ func hello_of(session_id: int) -> Dictionary:
 ## on_break, when valid, is awaited with (session_id, break_info) when the
 ## game stops in the debugger during the call; it returns true after it has
 ## let the game continue, so the call keeps waiting.
-func call_game(method: String, params: Dictionary, timeout_ms: int, instance: int = 0, on_break: Callable = Callable()) -> Variant:
+## With keep_partial, a long call that ends early (game_exited, game_paused,
+## timeout) returns {"$partial": true, "ended_by", "body": what the game
+## sent as progress, "error": Errors.McpError} instead of the error.
+func call_game(method: String, params: Dictionary, timeout_ms: int, instance: int = 0, on_break: Callable = Callable(), keep_partial: bool = false) -> Variant:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var started: int = Time.get_ticks_msec()
 	var wait_until: int = started + mini(timeout_ms, HELLO_WAIT_MSEC)
@@ -237,13 +248,15 @@ func call_game(method: String, params: Dictionary, timeout_ms: int, instance: in
 		return await paused_error(session_id)
 	_next_id += 1
 	var id: int = _next_id
-	var pending: Dictionary = {"session": session_id, "done": false, "ok": false, "body": null}
+	var pending: Dictionary = {"session": session_id, "done": false, "ok": false, "body": null, "partial": {}}
 	_pending[id] = pending
 	session.send_message(CAPTURE + ":call", [id, method, write_payload(params, "call_%d" % id)])
 	var deadline: int = started + timeout_ms
 	while not pending["done"]:
 		if not session.is_active():
 			_pending.erase(id)
+			if keep_partial:
+				return _partial(pending, "game_exited", _exited_error(method))
 			return _exited_error(method)
 		if session.is_breaked():
 			var resumed: bool = false
@@ -252,6 +265,8 @@ func call_game(method: String, params: Dictionary, timeout_ms: int, instance: in
 				resumed = await on_break.call(session_id, info) == true
 			if not resumed:
 				_pending.erase(id)
+				if keep_partial:
+					return _partial(pending, "game_paused", await paused_error(session_id))
 				return await paused_error(session_id)
 			# Wait for the game to leave the break before checking again.
 			var resume_until: int = Time.get_ticks_msec() + BREAK_INFO_WAIT_MSEC
@@ -260,11 +275,14 @@ func call_game(method: String, params: Dictionary, timeout_ms: int, instance: in
 			continue
 		if Time.get_ticks_msec() >= deadline:
 			_pending.erase(id)
-			return Errors.timeout(
+			var timed_out: Errors.McpError = Errors.timeout(
 				"The game did not answer %s within %d ms." % [method, timeout_ms],
 				"The game may be busy (a long frame or a blocking script); try again, or raise the timeout where the tool has one.",
 				{"method": method}
 			)
+			if keep_partial:
+				return _partial(pending, "timeout", timed_out)
+			return timed_out
 		await tree.process_frame
 	_pending.erase(id)
 	var body: Variant = pending["body"]
@@ -274,6 +292,54 @@ func call_game(method: String, params: Dictionary, timeout_ms: int, instance: in
 		var err: Dictionary = body
 		return Errors.make(str(err.get("code", Errors.INTERNAL)), str(err.get("message", "The game reported an error.")), str(err.get("hint", "")), err.get("data"))
 	return Errors.internal("The game sent a malformed reply to %s." % method)
+
+
+static func _partial(pending: Dictionary, ended_by: String, error: Errors.McpError) -> Dictionary:
+	return {"$partial": true, "ended_by": ended_by, "body": pending.get("partial", {}), "error": error}
+
+
+## Merges a progress chunk ({"append": {key: [items]}, "set": {key: value}})
+## into a pending call's partial result.
+static func merge_partial(pending: Dictionary, chunk: Dictionary) -> void:
+	var partial: Dictionary = pending.get("partial", {})
+	var append: Variant = chunk.get("append")
+	if append is Dictionary:
+		var lists: Dictionary = append
+		for key: Variant in lists:
+			if not lists[key] is Array:
+				continue
+			var items: Array = lists[key]
+			var current: Variant = partial.get(key)
+			if not current is Array:
+				current = []
+				partial[key] = current
+			var list: Array = current
+			list.append_array(items)
+	var values: Variant = chunk.get("set")
+	if values is Dictionary:
+		var dict: Dictionary = values
+		for key: Variant in dict:
+			partial[key] = dict[key]
+	pending["partial"] = partial
+
+
+## Sends a call to every running game without waiting for the replies (the
+## replies are dropped). For releasing simulated input when the plugin goes
+## away or its clients disconnect.
+func notify_all(method: String, params: Dictionary) -> int:
+	var sent: int = 0
+	for session_id: int in active_sessions():
+		if not _hello.has(session_id):
+			continue
+		var session: EditorDebuggerSession = get_session(session_id)
+		if session == null:
+			continue
+		# A game stopped in the debugger still runs message captures: the
+		# release is parsed at once and delivered when the game continues.
+		_next_id += 1
+		session.send_message(CAPTURE + ":call", [_next_id, method, params])
+		sent += 1
+	return sent
 
 
 func _exited_error(method: String) -> Errors.McpError:

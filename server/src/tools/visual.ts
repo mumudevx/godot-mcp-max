@@ -355,8 +355,10 @@ export const createParticles = defineTool({
     "billboarded, vertex-coloured, transparent, unshaded StandardMaterial3D with a soft round texture, 2D ones " +
     "the same texture (the preset picks the shape: soft, glow, round or square); GPU " +
     "visibility bounds are sized to the motion. Result: {path, class, process_material? (GPU), draw, preset?, " +
-    "visibility_aabb | visibility_rect (GPU), warnings} (warnings include the node's configuration warnings, and " +
-    "for one-shot systems that the editor plays the shot at once and then saves emitting false). " +
+    "visibility_aabb | visibility_rect (GPU), warnings, one_shot? {plays_on_start, note}} (warnings include the " +
+    "node's configuration warnings). A one-shot system that emits is saved with emitting = true, so it plays when " +
+    "the scene starts: the editor turns emitting off when its preview shot ends, and the plugin turns it on again " +
+    "(update_property emitting false turns that off). " +
     EDIT_RESULT,
   input: z.object({
     scene: sceneTarget,
@@ -452,7 +454,7 @@ export const applyParticlePreset = defineTool({
     "(settings the preset does not use are reset), the colour ramp, the draw setup (unless keep_draw) and the " +
     "visibility bounds. scale multiplies sizes, distances and speeds; color tints the ramp. A ShaderMaterial " +
     "process material is replaced by a ParticleProcessMaterial. Result: {path, preset, written_to, changes, " +
-    "draw_changes, warnings}. " +
+    "draw_changes, warnings, one_shot? {plays_on_start, note} (see create_particles)}. " +
     EDIT_RESULT,
   input: z.object({
     scene: sceneTarget,

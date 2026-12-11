@@ -69,21 +69,21 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 63 | `get_unsaved_state` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 64 | `save_all` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 65 | `show_editor_dock` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
-| 66 | `simulate_key` | Input | M5 | planned |  |
-| 67 | `simulate_mouse_click` | Input | M5 | planned |  |
-| 68 | `simulate_mouse_move` | Input | M5 | planned |  |
-| 69 | `simulate_action` | Input | M5 | planned |  |
-| 70 | `simulate_sequence` | Input | M5 | planned |  |
-| 71 | `get_input_actions` | Input Map | M5 | planned |  |
-| 72 | `set_input_action` | Input Map | M5 | planned |  |
+| 66 | `simulate_key` | Input | M5a | stable | [wiki](wiki/Input.md) |
+| 67 | `simulate_mouse_click` | Input | M5a | stable | [wiki](wiki/Input.md) |
+| 68 | `simulate_mouse_move` | Input | M5a | stable | [wiki](wiki/Input.md) |
+| 69 | `simulate_action` | Input | M5a | stable | [wiki](wiki/Input.md) |
+| 70 | `simulate_sequence` | Input | M5a | stable | [wiki](wiki/Input.md) |
+| 71 | `get_input_actions` | Input Map | M5a | stable | [wiki](wiki/Project.md) |
+| 72 | `set_input_action` | Input Map | M5a | stable | [wiki](wiki/Project.md) |
 | 73 | `get_game_scene_tree` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 74 | `get_game_node_properties` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 75 | `set_game_node_property` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 76 | `execute_game_script` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 77 | `capture_frames` | Runtime | M3 | stable | [wiki](wiki/Runtime.md); needs a windowed game |
 | 78 | `record_frames` | Runtime | M3 | stable | [wiki](wiki/Runtime.md); needs a windowed game |
-| 79 | `monitor_properties` | Runtime | M5 | planned |  |
-| 80 | `watch_signals` | Runtime | M5 | planned |  |
+| 79 | `monitor_properties` | Runtime | M5a | stable | [wiki](wiki/Runtime.md) |
+| 80 | `watch_signals` | Runtime | M5a | stable | [wiki](wiki/Runtime.md) |
 | 81 | `start_recording` | Runtime | M5 | planned |  |
 | 82 | `stop_recording` | Runtime | M5 | planned |  |
 | 83 | `replay_recording` | Runtime | M5 | planned |  |
@@ -191,7 +191,7 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 185 | `assert_node_state` | Testing & QA | M5 | planned |  |
 | 186 | `assert_screen_text` | Testing & QA | M5 | planned |  |
 | 187 | `run_stress_test` | Testing & QA | M5 | planned |  |
-| 188 | `set_game_speed` | Testing & QA | M5 | planned |  |
+| 188 | `set_game_speed` | Testing & QA | M5a | stable | [wiki](wiki/Runtime.md) |
 | 189 | `get_test_report` | Testing & QA | M5 | planned |  |
 | 190 | `run_headless_scene` | Headless | M8 | planned |  |
 | 191 | `run_headless_script` | Headless | M8 | planned |  |

@@ -143,10 +143,10 @@ describe.skipIf(!WINDOWED)("visual tools in a windowed editor and game", () => {
     await session.ok("setup_environment", { sky: { type: "color", color: "#000000" }, ambient: { source: "disabled" }, tonemap: { mode: "linear" }, glow: { enabled: false } });
     await session.ok("setup_camera_3d", { position: [0, 0, 8], look_at: [0, 0, 0], current: true });
     // A longer burst than the preset's, so the first screenshot is taken while it lasts.
-    const boom = await session.ok<{ warnings: string[] }>("create_particles", { preset: "explosion", name: "Boom", lifetime: 3 });
-    expect(boom.warnings.join(" ")).toContain("one-shot");
-    // The editor plays the shot and turns emitting off: turn it on again right before saving.
-    await session.ok("update_property", { path: "Boom", property: "emitting", value: true });
+    const boom = await session.ok<{ one_shot: { plays_on_start: boolean } }>("create_particles", { preset: "explosion", name: "Boom", lifetime: 3 });
+    expect(boom.one_shot.plays_on_start).toBe(true);
+    // The editor plays the preview shot and turns emitting off when it ends; the scene is still saved emitting.
+    await new Promise((resolve) => setTimeout(resolve, 3500));
     await session.ok("save_scene");
     await playGame(session, BURST);
     const early = await session.ok<Shot>("get_game_screenshot", { max_size: 400, save_path: "res://shots/boom_early.png" });

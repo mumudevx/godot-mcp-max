@@ -1,6 +1,6 @@
 # Runtime
 
-Tools for the game the editor is running: its live scene tree, property values, running GDScript in it, waiting for nodes, autoloads, performance monitors and pictures of what it draws. All are in the `runtime` toolset and need Godot 4.5 or newer. Every tool except `get_editor_performance` needs a game started from the editor (`play_scene`, or the editor's own Run buttons).
+Tools for the game the editor is running: its live scene tree, property values, running GDScript in it, waiting for nodes, autoloads, performance monitors, pictures of what it draws, values and signals over time, and its speed. All are in the `runtime` toolset and need Godot 4.5 or newer. Every tool except `get_editor_performance` needs a game started from the editor (`play_scene`, or the editor's own Run buttons).
 
 | Tool | Status | Purpose |
 |---|---|---|
@@ -17,6 +17,11 @@ Tools for the game the editor is running: its live scene tree, property values, 
 | [`get_game_screenshot`](#get_game_screenshot) | stable | Screenshot of the running game, as an image (windowed game only). |
 | [`capture_frames`](#capture_frames) | stable | A few frames of the running game, as images (windowed game only). |
 | [`record_frames`](#record_frames) | stable | The running game recorded to numbered PNG files (windowed game only). |
+| [`monitor_properties`](#monitor_properties) | stable | Sample node properties every frame for a time, with a summary. |
+| [`watch_signals`](#watch_signals) | stable | Record signal emissions with their arguments. |
+| [`set_game_speed`](#set_game_speed) | stable | Change the time scale, pause the tree or change the physics rate. |
+
+Simulated keys, mouse and actions are on the [Input](Input.md) page (`input` toolset).
 
 The three picture tools need a game with a window; see [Pictures of the game](#pictures-of-the-game). `get_shader_params` and `set_shader_param` with `game: true` also talk to the running game; they are described on the [Shader](Shader.md) page.
 
@@ -457,7 +462,7 @@ Image blocks plus `{"folder", "frames": [{"index", "frame", "time_ms", "path", "
 
 ## `record_frames`
 
-Records the game for `duration_ms` at `fps` frames per second into numbered PNG files (`frame_00001.png`, ...). No images are returned; read the files from `folder`. A slot the game was too slow to fill is counted in `dropped_frames` (a frame is written at most once per slot).
+Records the game for `duration_ms` at `fps` frames per second into numbered PNG files (`frame_00001.png`, ...). No images are returned; read the files from `folder`. A slot the game was too slow to fill is counted in `dropped_frames` (a frame is written at most once per slot), so `frames + dropped_frames` is always `duration_ms * fps / 1000`. Frames are scaled and encoded on worker threads (at most 16 waiting), so the PNG encoding (about 10 ms for an 800-pixel frame) does not hold up the game; slots are dropped only when the game itself stalls, for example on a machine busy with other windowed games.
 
 ### Parameters
 
@@ -471,3 +476,103 @@ Records the game for `duration_ms` at `fps` frames per second into numbered PNG 
 ### Result
 
 `{"folder", "absolute_folder", "frames", "fps", "duration_ms", "dropped_frames"}`; `frames` is the number of files written.
+
+## Values and signals over time
+
+`monitor_properties` and `watch_signals` run inside the game for up to 60 seconds and send what they collect to the editor as they go. A game that exits, stops in the Godot debugger or does not answer in time ends the call with what was collected so far, `ended_by` (`game_exited`, `game_paused` or `timeout`) and `error`, instead of losing it.
+
+## `monitor_properties`
+
+Samples properties of nodes every frame (or every `interval_frames` frames) for `duration_ms` or a number of samples, in `_process` time or with `physics: true` in `_physics_process` time. Samples are taken at the start of a frame (the `SceneTree`'s `process_frame` or `physics_frame` signal), before the nodes run their own `_process` or `_physics_process`, so a value changed in frame N shows in the sample of frame N + 1. Every target is checked before sampling starts.
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `targets` | array of `{"path", "property"}`, 1 to 50 | | Node paths and properties (`"position"`, `"position:x"`, `"hp"`). |
+| `duration_ms` | integer 1 to 60000 | 1000 | How long to sample (when `frames` is not given). |
+| `frames` | integer 1 to 3600 | | Take this many samples instead. |
+| `interval_frames` | integer 1 to 600 | 1 | Sample every n frames. |
+| `physics` | boolean | false | Sample in physics frames. |
+| `only_changes` | boolean | true | Record a value only when it differs from the last one recorded. |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+### Result
+
+`{"samples": [{"frame", "time_ms", "values": {"<path>:<property>": value}}], "summary": [{"path", "property", "first", "last", "changes", "min", "max", "gone"?}], "truncated", "frames", "sampled", "duration_ms", "ended_by": "duration" | "frames"}`. Values use the [value encoding](Values.md); `min` and `max` are set for numbers (null otherwise). A node freed during the run records `{"$gone": true}` once and its summary gets `gone: {"frame", "time_ms"}`. At most 20000 samples are kept (`truncated: true`).
+
+### Examples
+
+`{"targets": [{"path": "Emitter", "property": "counter"}], "frames": 30, "physics": true}` on a counter that grows by one per physics frame: 30 samples, each one more than the last, and the summary `[{"path": "/root/Main/Emitter", "property": "counter", "min": 58, "max": 87, "first": 58, "last": 87, "changes": 29}]`.
+
+`{"targets": [{"path": "Player", "property": "positon"}]}`:
+
+```json
+{"code": "not_found", "message": "Node2D has no property positon.", "hint": "Did you mean position, global_position?", "data": {"property": "positon", "suggestions": ["position", "global_position"]}}
+```
+
+## `watch_signals`
+
+Connects to signals and records every emission with its frame, time and arguments, until `duration_ms`, until a given signal or number of emissions, or until `max_events`. A target is `{"path", "signal"}` (one signal), `{"path"}` (every signal of the node) or `{"group", "signal"?}` (every node of the group that has the signal). One handler that takes any number of arguments (a variadic GDScript function, Godot 4.5+) is connected per signal, so signals of any arity are recorded; arguments are encoded when the signal is emitted. Everything is disconnected at the end.
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `targets` | array, 1 to 50 | | Path or group targets. At most 2000 connections in all. |
+| `duration_ms` | integer 1 to 60000 | 5000 | Longest watch. |
+| `until` | `{"signal_count": n}` or `{"path", "signal"}` | | End after n emissions in all, or when this signal is emitted (it is recorded too). |
+| `max_events` | integer 1 to 10000 | 500 | Stop after this many events (`truncated: true`). |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+### Result
+
+`{"events": [{"frame", "time_ms", "path", "signal", "args"}], "counts": {"<path>:<signal>": n}, "watched", "truncated", "duration_ms", "ended_by": "duration" | "until" | "max_events", "warnings"?}`. `watched` is the number of connections; `warnings` names groups without nodes.
+
+### Example
+
+`{"targets": [{"path": "Emitter"}], "duration_ms": 1000}` while the fixture emits signals with zero, one, two and five arguments three times:
+
+```json
+{
+  "events": [
+    {"frame": 229, "time_ms": 207, "path": "/root/Main/Emitter", "signal": "zero", "args": []},
+    {"frame": 229, "time_ms": 207, "path": "/root/Main/Emitter", "signal": "one", "args": [0]},
+    {"frame": 229, "time_ms": 207, "path": "/root/Main/Emitter", "signal": "two", "args": ["round", "Vector2(0, 0)"]},
+    {"frame": 229, "time_ms": 207, "path": "/root/Main/Emitter", "signal": "five", "args": [0, 0.5, "five", "Vector3(1, 2, 3)", {"i": 0}]},
+    ...
+  ],
+  "counts": {"/root/Main/Emitter:zero": 3, "/root/Main/Emitter:one": 3, "/root/Main/Emitter:two": 3, "/root/Main/Emitter:five": 3},
+  "ended_by": "duration", "truncated": false, "watched": 17, "duration_ms": 1000
+}
+```
+
+(The first round is shown; `watched` counts the node's built-in signals too.) A signal the node does not have is `not_found` with suggestions.
+
+## `set_game_speed`
+
+Changes how fast the running game runs. The values the game had before the first change are kept, and `reset: true` restores them. Nothing is saved; the change ends with the game.
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `speed` | number 0 to 100 | | `Engine.time_scale` (1 is normal; 0 stops delta-based motion). |
+| `paused` | boolean | | `SceneTree.paused` (the bridge keeps answering). |
+| `physics_ticks` | integer 1 to 1000 | | `Engine.physics_ticks_per_second`. |
+| `reset` | boolean | false | Restore the values from before the first change. Not with the others. |
+| `instance` | integer 0 to 63 | 0 | Which running game. |
+
+### Result
+
+`{"speed", "paused", "physics_ticks_per_second", "previous": {"speed", "paused", "physics_ticks_per_second"}, "reset"?}`.
+
+### Example
+
+`{"speed": 2.5, "physics_ticks": 30}`:
+
+```json
+{"speed": 2.5, "paused": false, "physics_ticks_per_second": 30, "previous": {"speed": 1, "paused": false, "physics_ticks_per_second": 60}}
+```
+
+A call without changes is `invalid_params` with the current values in `data.current`.

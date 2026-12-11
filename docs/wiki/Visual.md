@@ -78,7 +78,7 @@ Values are in metres and seconds for 3D. In 2D, lengths and speeds are multiplie
 | `embers` | 30, 2.5 s | up, spread 30°, speed 0.6 to 1.2, rises, sphere 0.4, turbulence | `#ffd27a` → `#ff7a1a` → `#b3200d`, fades out | 0.12, glow, additive |
 | `fountain` | 120, 2.0 s | up, spread 12°, speed 5 to 6.5, gravity −9.8 | `#e8f6ff` → `#8cc8ff`, fades out | 0.15, round, mix |
 
-A one-shot system (`explosion`) emits once when `emitting` turns on. The editor plays the shot right away and then turns `emitting` off, so a scene saved after that starts with `emitting = false`; the tools say so in `warnings`. Start it from code (`restart()`), or set `emitting` to true just before saving.
+A one-shot system (`explosion`) emits once when `emitting` turns on. The editor plays the shot right away and turns `emitting` off when it ends, which would save the scene with `emitting = false`. The plugin keeps a one-shot system that emits saved with `emitting = true`, so the effect plays when the scene starts: it turns `emitting` on again when the editor's preview shot ends (the editor replays the preview) and right before a save. Turning `emitting` off on purpose stops that: `update_property` with `emitting: false` (also when the preview already turned it off), or the inspector's checkbox; undoing the change that turned it on does too. A system that is off plays only when code starts it (`restart()`). `create_particles` and `apply_particle_preset` report this in `one_shot`: `{"plays_on_start": true, "note": ...}`.
 
 ## `add_mesh_instance`
 
@@ -548,7 +548,7 @@ Adds a particle node: `kind` `gpu` (default) or `cpu`, `dimension` `3d` or `2d` 
 }
 ```
 
-`{"preset": "explosion", "name": "Boom"}` warns: `"Boom is one-shot: it emits once when emitting turns on. The editor plays it at once and then turns emitting off, so a scene saved after that has emitting false; start it from code (restart(), or emitting = true) when it should play."`
+`{"preset": "explosion", "name": "Boom"}` adds `"one_shot": {"plays_on_start": true, "note": "Boom plays its shot once when the scene starts. The editor replays the shot while the scene is open and the scene is saved with emitting = true. To fire it from code instead, set emitting to false and call restart() on the node when it should play."}`.
 
 ### Errors
 

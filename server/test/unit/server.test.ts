@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the one hundred and one stable tools with input schemas", async () => {
+  it("lists the one hundred and eleven stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -76,6 +76,8 @@ describe("MCP server over the fake editor", () => {
       "set_project_setting",
       "add_autoload",
       "remove_autoload",
+      "get_input_actions",
+      "set_input_action",
       "get_scene_tree",
       "get_scene_file_content",
       "create_scene",
@@ -142,6 +144,9 @@ describe("MCP server over the fake editor", () => {
       "get_game_screenshot",
       "capture_frames",
       "record_frames",
+      "monitor_properties",
+      "watch_signals",
+      "set_game_speed",
       "read_resource",
       "create_resource",
       "edit_resource",
@@ -166,6 +171,11 @@ describe("MCP server over the fake editor", () => {
       "set_particle_color_gradient",
       "apply_particle_preset",
       "get_particle_info",
+      "simulate_key",
+      "simulate_mouse_click",
+      "simulate_mouse_move",
+      "simulate_action",
+      "simulate_sequence",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);
@@ -296,6 +306,15 @@ describe("MCP server over the fake editor", () => {
       ["remove_autoload", {}],
       ["remove_autoload", { name: "" }],
       ["remove_autoload", { name: 3 }],
+      ["simulate_key", { key: "W", action: "hold" }],
+      ["simulate_mouse_click", { position: [1] }],
+      ["simulate_mouse_move", { relative: "left" }],
+      ["simulate_action", { action: "jump", strength: 2 }],
+      ["simulate_sequence", { steps: [] }],
+      ["set_input_action", { events: ["W"] }],
+      ["monitor_properties", { targets: [] }],
+      ["watch_signals", { targets: [{ path: "P" }], duration_ms: 0 }],
+      ["set_game_speed", { speed: 101 }],
     ];
     for (const [name, args] of bad) {
       const result = (await client.callTool({ name, arguments: args })) as CallToolResult;

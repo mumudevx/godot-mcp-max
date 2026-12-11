@@ -282,7 +282,10 @@ describe.skipIf(!WINDOWED)("with a windowed game", () => {
 
   it("record_frames writes frames in which the square moves", async () => {
     const recorded = await session.ok<Recorded>("record_frames", { duration_ms: 1000, fps: 10, max_size: 800 });
-    expect(recorded.frames).toBeGreaterThanOrEqual(5);
+    // Every slot is a written or a dropped frame. Slots are dropped only when the game itself stalls (a
+    // machine busy with parallel windowed tests); frames are written on worker threads.
+    expect(recorded.frames + recorded.dropped_frames).toBe(10);
+    expect(recorded.frames).toBeGreaterThanOrEqual(recorded.dropped_frames === 0 ? 10 : 2);
     const files = fs.readdirSync(recorded.absolute_folder).sort();
     expect(files).toHaveLength(recorded.frames);
     const xs: number[] = [];

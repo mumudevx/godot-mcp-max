@@ -161,7 +161,8 @@ describe("particle tools", () => {
     await session.restart();
     for (const [scene, saved] of Object.entries(dumps)) {
       await session.ok("open_scene", { path: scene });
-      // The editor plays one-shot systems and turns emitting off when the shot ends, at a time of its own.
+      // The editor plays one-shot systems and turns emitting off when the shot ends, at a time of its own
+      // (the file keeps emitting = true: particles-one-shot.test.ts).
       const withoutShot = (d: SceneDump): unknown =>
         (comparable(d) as Array<{ path: string; properties: Record<string, unknown> }>).map((n) =>
           n.path.endsWith("_explosion") ? { ...n, properties: { ...n.properties, emitting: null } } : n,
