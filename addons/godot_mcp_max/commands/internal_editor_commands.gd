@@ -40,7 +40,7 @@ func screenshot_pipeline(params: Dictionary) -> Variant:
 	var max_size: Variant = Params.optional_int(params, "max_size", ScreenshotCommands.DEFAULT_MAX_SIZE, 1, ScreenshotCommands.MAX_SIZE)
 	if max_size is Errors.McpError:
 		return max_size
-	var save_path: Variant = ScreenshotCommands._save_path(params)
+	var save_path: Variant = ScreenshotCommands.save_path_param(params)
 	if save_path is Errors.McpError:
 		return save_path
 	var w: int = width

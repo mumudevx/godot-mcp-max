@@ -475,7 +475,7 @@ Compares two images pixel by pixel. A pixel's difference is the largest absolute
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `a`, `b` | string | | PNG, JPG or WebP: a `res://` path, or a file in `.godot/mcp_max/screenshots/`. |
+| `a`, `b` | string | | PNG, JPG or WebP: a `res://` path, or a file in `.godot/mcp_max/screenshots/`, `.godot/mcp_max/captures/` or `.godot/mcp_max/recordings/` (see [Runtime](Runtime.md#pictures-of-the-game)). |
 | `tolerance` | integer 0 to 255 | 8 | Per-channel difference that still counts as the same. |
 | `grid` | integer 1 to 64 | 4 | Regions per side. |
 | `diff_path` | string | | `res://` path of a `.png` to write: changed pixels red, the rest of `b` dimmed. |
@@ -510,4 +510,4 @@ A 30x15 rectangle changed in a 100x80 image, `{"grid": 2, "diff_path": "res://sh
 
 ### Errors
 
-`not_found` for a missing image; `invalid_params` for a file that is not a PNG, JPG or WebP, a path inside `.godot/` other than the screenshot folder, a path outside the project, or a `diff_path` that is not a writable `.png`.
+`not_found` for a missing image; `invalid_params` for a file that is not a PNG, JPG or WebP, a path inside `.godot/` other than those three folders, a path outside the project, or a `diff_path` that is not a writable `.png`.

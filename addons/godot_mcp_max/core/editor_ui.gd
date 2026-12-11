@@ -84,6 +84,17 @@ extends RefCounted
 ## - Dialog actions. set_auto_dismiss presses a dialog's own OK or Cancel
 ##   button (pressed.emit()) or hides it, with public AcceptDialog API.
 
+## The runtime tools (M3) use the debugger protocol itself:
+## - Continue and break. EditorDebuggerSession has no method to continue a
+##   game stopped in the debugger or to pause one. The editor's own Continue
+##   and Break buttons send the protocol messages "continue" and "break"
+##   (no arguments) to the game; EditorDebuggerSession.send_message() sends a
+##   message of any name, so debugger_continue() and debugger_break() send
+##   the same ones (verified on Godot 4.7.2: the session emits continued and
+##   breaked as it does for the buttons, so the editor UI stays in step).
+##   execute_game_script uses debugger_continue() to resume a game its code
+##   stopped at a script error; debugger_break() is for tests.
+
 const PROJECT_SETTINGS_EDITOR: String = "ProjectSettingsEditor"
 const SECTIONED_INSPECTOR: String = "SectionedInspector"
 const AUTOLOAD_SETTINGS: String = "EditorAutoloadSettings"
@@ -582,3 +593,18 @@ static func dismiss_dialog(dialog: AcceptDialog, action: String) -> void:
 	if dialog.visible:
 		dialog.hide()
 		dialog.canceled.emit()
+
+
+# --- debugger protocol -------------------------------------------------------
+
+
+## Lets a game stopped in the debugger continue, as the Continue button does.
+static func debugger_continue(session: EditorDebuggerSession) -> void:
+	if session != null and session.is_active():
+		session.send_message("continue", [])
+
+
+## Stops a running game in the debugger, as the Break (pause) button does.
+static func debugger_break(session: EditorDebuggerSession) -> void:
+	if session != null and session.is_active():
+		session.send_message("break", [])

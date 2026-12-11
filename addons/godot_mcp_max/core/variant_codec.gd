@@ -214,7 +214,9 @@ static func node_path_text(node: Node) -> Variant:
 
 
 static func _edited_scene_root() -> Node:
-	if not Engine.has_singleton("EditorInterface"):
+	# A game started from the editor runs the editor binary, where the
+	# EditorInterface singleton exists but has no edited scene to give.
+	if not Engine.is_editor_hint() or not Engine.has_singleton("EditorInterface"):
 		return null
 	var editor: Object = Engine.get_singleton("EditorInterface")
 	var root: Variant = editor.call("get_edited_scene_root")

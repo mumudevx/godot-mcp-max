@@ -56,7 +56,7 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 50 | `get_editor_errors` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
 | 51 | `get_output_log` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
 | 52 | `get_editor_screenshot` | Editor | M2b | wip | [wiki](wiki/Editor.md) |
-| 53 | `get_game_screenshot` | Editor | M3 | planned |  |
+| 53 | `get_game_screenshot` | Editor | M3 | wip | [wiki](wiki/Runtime.md); headless games draw nothing; real pixels not verified in CI |
 | 54 | `execute_editor_script` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 55 | `clear_output` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
 | 56 | `get_signals` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
@@ -76,26 +76,26 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 70 | `simulate_sequence` | Input | M5 | planned |  |
 | 71 | `get_input_actions` | Input Map | M5 | planned |  |
 | 72 | `set_input_action` | Input Map | M5 | planned |  |
-| 73 | `get_game_scene_tree` | Runtime | M3 | planned |  |
-| 74 | `get_game_node_properties` | Runtime | M3 | planned |  |
-| 75 | `set_game_node_property` | Runtime | M3 | planned |  |
-| 76 | `execute_game_script` | Runtime | M3 | planned |  |
-| 77 | `capture_frames` | Runtime | M3 | planned |  |
-| 78 | `record_frames` | Runtime | M3 | planned |  |
+| 73 | `get_game_scene_tree` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
+| 74 | `get_game_node_properties` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
+| 75 | `set_game_node_property` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
+| 76 | `execute_game_script` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
+| 77 | `capture_frames` | Runtime | M3 | wip | [wiki](wiki/Runtime.md); headless games draw nothing; real pixels not verified in CI |
+| 78 | `record_frames` | Runtime | M3 | wip | [wiki](wiki/Runtime.md); headless games draw nothing; real pixels not verified in CI |
 | 79 | `monitor_properties` | Runtime | M5 | planned |  |
 | 80 | `watch_signals` | Runtime | M5 | planned |  |
 | 81 | `start_recording` | Runtime | M5 | planned |  |
 | 82 | `stop_recording` | Runtime | M5 | planned |  |
 | 83 | `replay_recording` | Runtime | M5 | planned |  |
-| 84 | `find_nodes_by_script` | Runtime | M3 | planned |  |
-| 85 | `get_autoload` | Runtime | M3 | planned |  |
+| 84 | `find_nodes_by_script` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
+| 85 | `get_autoload` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 86 | `find_ui_elements` | Runtime | M5 | planned |  |
 | 87 | `click_button_by_text` | Runtime | M5 | planned |  |
-| 88 | `wait_for_node` | Runtime | M3 | planned |  |
+| 88 | `wait_for_node` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 89 | `find_nearby_nodes` | Runtime | M5 | planned |  |
 | 90 | `navigate_to` | Runtime | M5 | planned |  |
 | 91 | `move_to` | Runtime | M5 | planned |  |
-| 92 | `batch_get_properties` | Runtime | M3 | planned |  |
+| 92 | `batch_get_properties` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 93 | `list_animations` | Animation | M6 | planned |  |
 | 94 | `create_animation` | Animation | M6 | planned |  |
 | 95 | `add_animation_track` | Animation | M6 | planned |  |
@@ -117,8 +117,8 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 111 | `add_virtual_joystick` | Theme & UI | M7 | planned |  |
 | 112 | `set_theme_sound` | Theme & UI | M8 | deferred | needs Godot 4.8 |
 | 113 | `get_theme_info` | Theme & UI | M7 | planned |  |
-| 114 | `get_performance_monitors` | Profiling | M3 | planned |  |
-| 115 | `get_editor_performance` | Profiling | M3 | planned |  |
+| 114 | `get_performance_monitors` | Profiling | M3 | stable | [wiki](wiki/Runtime.md) |
+| 115 | `get_editor_performance` | Profiling | M3 | stable | [wiki](wiki/Runtime.md) |
 | 116 | `find_nodes_by_type` | Batch & Refactoring | M7 | planned |  |
 | 117 | `find_signal_connections` | Batch & Refactoring | M7 | planned |  |
 | 118 | `batch_set_property` | Batch & Refactoring | M7 | planned |  |

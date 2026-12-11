@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the sixty-four M0 to M2b tools, sixty-two of them stable", () => {
+  it("has unique names and exactly the seventy-seven M0 to M3 tools, seventy-two of them stable", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -127,6 +127,19 @@ describe("the shipped manifest", () => {
       ["set_editor_camera", "editor", "wip"],
       ["get_editor_screenshot", "editor", "wip"],
       ["compare_screenshots", "editor", "stable"],
+      ["get_game_scene_tree", "runtime", "stable"],
+      ["get_game_node_properties", "runtime", "stable"],
+      ["batch_get_properties", "runtime", "stable"],
+      ["set_game_node_property", "runtime", "stable"],
+      ["execute_game_script", "runtime", "stable"],
+      ["wait_for_node", "runtime", "stable"],
+      ["find_nodes_by_script", "runtime", "stable"],
+      ["get_autoload", "runtime", "stable"],
+      ["get_performance_monitors", "runtime", "stable"],
+      ["get_editor_performance", "runtime", "stable"],
+      ["get_game_screenshot", "runtime", "wip"],
+      ["capture_frames", "runtime", "wip"],
+      ["record_frames", "runtime", "wip"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

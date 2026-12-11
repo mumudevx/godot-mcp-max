@@ -443,7 +443,7 @@ export const compareScreenshots = defineTool({
   status: "stable",
   title: "Compare two images",
   description:
-    "Compares two images (PNG, JPG or WebP; res:// paths or files in .godot/mcp_max/screenshots/) pixel by " +
+    "Compares two images (PNG, JPG or WebP; res:// paths or files in .godot/mcp_max/screenshots/, captures/ or recordings/) pixel by " +
     "pixel. A pixel counts as changed when one of its channels differs by more than tolerance (0 to 255, default " +
     "8). Images of different sizes are compared after scaling b to a's size (same_size false). regions splits " +
     "the image into grid x grid cells with their changed ratio. diff_path (a res:// .png) writes an image with " +

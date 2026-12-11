@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { assertNoEditorsLeft, createTestProject, removeTestProject, startEditor, trackGame, type GodotEditor } from "../helpers/godot.js";
 import { writeGeneratedFiles } from "../helpers/project-tools.js";
+import { addRuntimeFixture, RUNTIME_MAIN } from "../helpers/runtime-tools.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
 
@@ -132,6 +133,22 @@ const EDITOR_TOOL_NAMES = [
 /** Editor tools that are still wip, registered only with GODOT_MCP_MAX_INCLUDE_WIP=1. */
 const WIP_EDITOR_TOOL_NAMES = ["get_editor_screenshot", "set_editor_camera"];
 
+const RUNTIME_TOOL_NAMES = [
+  "batch_get_properties",
+  "execute_game_script",
+  "find_nodes_by_script",
+  "get_autoload",
+  "get_editor_performance",
+  "get_game_node_properties",
+  "get_game_scene_tree",
+  "get_performance_monitors",
+  "set_game_node_property",
+  "wait_for_node",
+];
+
+/** Runtime tools that are still wip. */
+const WIP_RUNTIME_TOOL_NAMES = ["capture_frames", "get_game_screenshot", "record_frames"];
+
 function errorText(result: CallToolResult): string {
   expect(result.isError).toBe(true);
   const first = result.content[0];
@@ -139,11 +156,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the sixty-two stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the seventy-two stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES].sort());
-    expect(tools).toHaveLength(62);
+    expect(tools.map((t) => t.name).sort()).toEqual(
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES].sort(),
+    );
+    expect(tools).toHaveLength(72);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -204,6 +223,8 @@ describe("MCP over stdio against a real editor", () => {
     expect((await script.listTools()).tools.map((t) => t.name).sort()).toEqual(SCRIPT_TOOL_NAMES);
     const editor = await connectClient(["--toolsets", "editor"]);
     expect((await editor.listTools()).tools.map((t) => t.name).sort()).toEqual(EDITOR_TOOL_NAMES);
+    const runtime = await connectClient(["--toolsets", "runtime"]);
+    expect((await runtime.listTools()).tools.map((t) => t.name).sort()).toEqual(RUNTIME_TOOL_NAMES);
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -564,6 +585,89 @@ describe("MCP over stdio against a real editor", () => {
       const restarted = await call("reload_project", { restart: true });
       expect(restarted).toMatchObject({ restarted: true, previous_pid: editor.pid });
       await editor.followRestart(restarted.pid as number);
+      expect(await call("get_unsaved_state", {})).toMatchObject({ any_unsaved: false });
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("each runtime tool works through the MCP client, including image results", async () => {
+    const own = await createTestProject({ mutate: (dir) => addRuntimeFixture(dir) });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true, env: { GODOT_MCP_MAX_TEST_SCREENSHOT: "generated" } });
+    try {
+      const client = await connectClient([], own, { GODOT_MCP_MAX_INCLUDE_WIP: "1" });
+      const listed = (await client.listTools()).tools;
+      expect(listed.map((t) => t.name)).toEqual(expect.arrayContaining([...RUNTIME_TOOL_NAMES, ...WIP_RUNTIME_TOOL_NAMES]));
+      for (const name of [...RUNTIME_TOOL_NAMES, ...WIP_RUNTIME_TOOL_NAMES].filter((n) => n !== "get_editor_performance")) {
+        expect(listed.find((t) => t.name === name)?.inputSchema.properties, name).toHaveProperty("instance", { type: "integer", minimum: 0, maximum: 63, description: expect.any(String) });
+      }
+      const callRaw = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        return result;
+      };
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = await callRaw(name, args);
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      const notRunning = (await client.callTool({ name: "get_game_scene_tree", arguments: {} })) as CallToolResult;
+      expect(JSON.parse(errorText(notRunning)).error).toMatchObject({ code: "game_not_running" });
+      expect(await call("get_editor_performance", { monitors: ["fps"] })).toMatchObject({ frames: 1, headless: true });
+      const played = await call("play_scene", { mode: "custom", path: RUNTIME_MAIN });
+      if (typeof played.pid === "number") trackGame(played.pid, own);
+      expect(await call("get_game_scene_tree", { max_depth: 1 })).toMatchObject({ current_scene: "/root/Main", root: { name: "Main" } });
+      expect(await call("get_game_node_properties", { path: "Data", names: ["count"] })).toMatchObject({ properties: { count: { value: 7, type: "int" } } });
+      expect(await call("batch_get_properties", { queries: [{ path: "Mover", names: ["speed"] }] })).toMatchObject({ results: [{ found: true, properties: { speed: { value: 60 } } }] });
+      expect(await call("set_game_node_property", { path: "Data", property: "count", value: 8 })).toMatchObject({ old_value: 7, value: 8 });
+      expect(await call("execute_game_script", { code: 'print("in game")\nreturn scene.get_node("Data").count' })).toMatchObject({ returned: 8, output: ["in game"] });
+      expect(await call("wait_for_node", { group: "late", timeout_ms: 10_000 })).toMatchObject({ found: true, path: "/root/Main/LateNode" });
+      expect(await call("find_nodes_by_script", { script: "FixtureRuntimeEnemy" })).toMatchObject({ total: 3 });
+      expect(await call("get_autoload", { name: "RuntimeState", names: ["score"] })).toMatchObject({ properties: { score: { value: 42 } } });
+      expect(await call("get_performance_monitors", { samples: 3 })).toMatchObject({ frames: 3, custom_monitors: ["fixture/spawned"] });
+
+      const shot = await callRaw("get_game_screenshot", { max_size: 320 });
+      expect(shot.content).toHaveLength(2);
+      const image = shot.content[1];
+      expect(image?.type === "image" && image.mimeType).toBe("image/png");
+      expect(Buffer.from(image?.type === "image" ? image.data : "", "base64").subarray(1, 4).toString()).toBe("PNG");
+      expect(shot.structuredContent).toMatchObject({ width: 320, height: 180 });
+      expect(shot.structuredContent).not.toHaveProperty("absolute_path");
+      const frames = await callRaw("capture_frames", { count: 2, interval_frames: 3, max_size: 64 });
+      expect(frames.content.filter((c) => c.type === "image")).toHaveLength(2);
+      expect((frames.structuredContent as { frames: unknown[] }).frames).toHaveLength(2);
+      expect(await call("record_frames", { duration_ms: 300, fps: 10, max_size: 32 })).toMatchObject({ fps: 10, duration_ms: 300 });
+      await call("stop_scene", {});
+      const stopped = (await client.callTool({ name: "get_autoload", arguments: {} })) as CallToolResult;
+      expect(JSON.parse(errorText(stopped)).error).toMatchObject({ code: "game_not_running" });
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("M3 milestone: play, read a property, change it, read it back, wait for a node created later, stop", async () => {
+    const own = await createTestProject({ mutate: (dir) => addRuntimeFixture(dir) });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
+    try {
+      const client = await connectClient([], own);
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        return result.structuredContent as Record<string, unknown>;
+      };
+      const played = await call("play_scene", { mode: "custom", path: RUNTIME_MAIN });
+      expect(played.playing).toBe(true);
+      if (typeof played.pid === "number") trackGame(played.pid, own);
+      const before = await call("get_game_node_properties", { path: "Mover", names: ["speed"] });
+      expect(before.properties).toEqual({ speed: { value: 60, type: "float" } });
+      expect(await call("set_game_node_property", { path: "Mover", property: "speed", value: 240 })).toMatchObject({ old_value: 60, value: 240 });
+      const after = await call("get_game_node_properties", { path: "Mover", names: ["speed"] });
+      expect(after.properties).toEqual({ speed: { value: 240, type: "float" } });
+      // LateNode is created by the game 1.5 s after it starts.
+      const waited = await call("wait_for_node", { path: "LateNode", timeout_ms: 10_000 });
+      expect(waited).toMatchObject({ found: true, path: "/root/Main/LateNode" });
+      expect(await call("stop_scene", {})).toMatchObject({ stopped: true });
       expect(await call("get_unsaved_state", {})).toMatchObject({ any_unsaved: false });
     } finally {
       await editor.stop();

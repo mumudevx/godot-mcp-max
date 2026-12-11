@@ -1,0 +1,214 @@
+extends RefCounted
+## Pixels of the running game: get_game_screenshot, capture_frames and
+## record_frames, game side.
+##
+## A frame is read from the root viewport's texture after
+## RenderingServer.frame_post_draw. A game started with --headless draws
+## nothing (the dummy renderer has no texture to read, and reading it logs an
+## engine error), so these commands refuse it with headless_game before
+## touching the texture.
+##
+## Test hook: with GODOT_MCP_MAX_TEST=1 and GODOT_MCP_MAX_TEST_SCREENSHOT set
+## to "generated" (the game inherits both from the editor), a generated image
+## that changes with the frame number stands in for the game's pixels, so the
+## file and image pipeline can be exercised headless.
+
+const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
+const Params := preload("res://addons/godot_mcp_max/core/params.gd")
+
+const HEADLESS_GAME: String = Errors.HEADLESS_GAME
+const TEST_ENV: String = "GODOT_MCP_MAX_TEST"
+const TEST_IMAGE_ENV: String = "GODOT_MCP_MAX_TEST_SCREENSHOT"
+const TMP_DIR: String = "res://.godot/mcp_max/tmp"
+const CAPTURE_DIR: String = "res://.godot/mcp_max/captures"
+const RECORDING_DIR: String = "res://.godot/mcp_max/recordings"
+const MAX_SIZE: int = 4096
+const CAPTURE_MAX_COUNT: int = 30
+const CAPTURE_MAX_INTERVAL: int = 120
+const RECORD_MAX_MS: int = 30000
+const RECORD_MAX_FPS: int = 60
+
+var _counter: int = 0
+
+
+static func generated_mode() -> bool:
+	return OS.get_environment(TEST_ENV) == "1" and OS.get_environment(TEST_IMAGE_ENV) == "generated"
+
+
+static func headless_error() -> Errors.McpError:
+	return Errors.make(
+		HEADLESS_GAME,
+		"The game runs headless (--headless), so it draws nothing to capture.",
+		"Run the game with a window: remove --headless from the run arguments (Project Settings > Editor > Run > Main Run Args) and play it again.",
+		{"display_server": DisplayServer.get_name()}
+	)
+
+
+## Waits for the next drawn frame and returns its pixels (RGBA8), or an error.
+func grab() -> Variant:
+	var main_loop: SceneTree = Engine.get_main_loop() as SceneTree
+	if generated_mode():
+		await main_loop.process_frame
+		return generated_image(640, 360, Engine.get_process_frames())
+	if DisplayServer.get_name() == "headless":
+		return headless_error()
+	await RenderingServer.frame_post_draw
+	var image: Image = main_loop.root.get_texture().get_image()
+	if image == null or image.is_empty():
+		return Errors.internal("The game's viewport returned no image.", "The game window may be minimised; show it and retry.")
+	if image.get_format() != Image.FORMAT_RGBA8:
+		image.convert(Image.FORMAT_RGBA8)
+	return image
+
+
+## A deterministic test image: a gradient with a white square that moves with
+## frame.
+static func generated_image(width: int, height: int, frame: int) -> Image:
+	var image: Image = Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.1, 0.2, 0.3, 1.0))
+	for y: int in range(0, height, 4):
+		image.fill_rect(Rect2i(0, y, width, 4), Color(0.1, float(y) / height, 0.3, 1.0))
+	var side: int = roundi(height / 6.0)
+	var x: int = (frame * 7) % maxi(1, width - side)
+	image.fill_rect(Rect2i(x, roundi(height / 3.0), side, side), Color.WHITE)
+	return image
+
+
+static func scaled(image: Image, max_size: int, fast: bool = false) -> Image:
+	var size: Vector2i = image.get_size()
+	var longest: int = maxi(size.x, size.y)
+	if longest > max_size:
+		var factor: float = float(max_size) / float(longest)
+		image.resize(maxi(1, roundi(size.x * factor)), maxi(1, roundi(size.y * factor)), Image.INTERPOLATE_BILINEAR if fast else Image.INTERPOLATE_LANCZOS)
+	return image
+
+
+func _stamp() -> String:
+	_counter += 1
+	return "%d_%d_%d" % [int(Time.get_unix_time_from_system() * 1000.0), OS.get_process_id(), _counter]
+
+
+## Returns {"file" (absolute path of a full-size PNG in .godot/mcp_max/tmp/),
+## "width", "height", "frame"}. The editor scales it and removes the file.
+func screenshot(_params: Dictionary) -> Variant:
+	var grabbed: Variant = await grab()
+	if grabbed is Errors.McpError:
+		return grabbed
+	var image: Image = grabbed
+	var dir: String = ProjectSettings.globalize_path(TMP_DIR)
+	var made: Error = DirAccess.make_dir_recursive_absolute(dir)
+	if made != OK:
+		return Errors.internal("Could not create %s: %s." % [dir, error_string(made)])
+	var file: String = dir.path_join("game_screenshot_%s.png" % _stamp())
+	var err: Error = image.save_png(file)
+	if err != OK:
+		return Errors.internal("Could not write %s: %s." % [file, error_string(err)])
+	return {"file": file, "width": image.get_width(), "height": image.get_height(), "frame": Engine.get_process_frames()}
+
+
+## Returns {"folder", "frames": [{"index", "frame", "time_ms", "path",
+## "absolute_path", "width", "height"}]}.
+func capture_frames(params: Dictionary) -> Variant:
+	var count: Variant = Params.optional_int(params, "count", 4, 1, CAPTURE_MAX_COUNT)
+	if count is Errors.McpError:
+		return count
+	var interval: Variant = Params.optional_int(params, "interval_frames", 10, 1, CAPTURE_MAX_INTERVAL)
+	if interval is Errors.McpError:
+		return interval
+	var max_size: Variant = Params.optional_int(params, "max_size", 640, 1, MAX_SIZE)
+	if max_size is Errors.McpError:
+		return max_size
+	if not generated_mode() and DisplayServer.get_name() == "headless":
+		return headless_error()
+	var folder: String = "%s/%s" % [CAPTURE_DIR, _stamp()]
+	var made: Error = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	if made != OK:
+		return Errors.internal("Could not create %s: %s." % [folder, error_string(made)])
+	var main_loop: SceneTree = Engine.get_main_loop() as SceneTree
+	var frames: Array = []
+	var started: int = -1
+	for i: int in Params.whole(count):
+		if i > 0:
+			for skip: int in Params.whole(interval) - 1:
+				await main_loop.process_frame
+		var grabbed: Variant = await grab()
+		if grabbed is Errors.McpError:
+			return grabbed
+		# Frame and time of the grab itself, before the PNG is written.
+		var frame_number: int = Engine.get_process_frames()
+		var now: int = Time.get_ticks_msec()
+		if started < 0:
+			started = now
+		var frame_image: Image = grabbed
+		var image: Image = scaled(frame_image, Params.whole(max_size))
+		var path: String = "%s/frame_%02d.png" % [folder, i]
+		var absolute: String = ProjectSettings.globalize_path(path)
+		var err: Error = image.save_png(absolute)
+		if err != OK:
+			return Errors.internal("Could not write %s: %s." % [path, error_string(err)])
+		frames.append({
+			"index": i,
+			"frame": frame_number,
+			"time_ms": now - started,
+			"path": path,
+			"absolute_path": absolute,
+			"width": image.get_width(),
+			"height": image.get_height(),
+		})
+	return {"folder": folder, "frames": frames}
+
+
+## Returns {"folder", "absolute_folder", "frames", "fps", "duration_ms",
+## "dropped_frames"}.
+func record_frames(params: Dictionary) -> Variant:
+	var duration: Variant = Params.optional_int(params, "duration_ms", 2000, 1, RECORD_MAX_MS)
+	if duration is Errors.McpError:
+		return duration
+	var fps: Variant = Params.optional_int(params, "fps", 10, 1, RECORD_MAX_FPS)
+	if fps is Errors.McpError:
+		return fps
+	var max_size: Variant = Params.optional_int(params, "max_size", 640, 1, MAX_SIZE)
+	if max_size is Errors.McpError:
+		return max_size
+	if not generated_mode() and DisplayServer.get_name() == "headless":
+		return headless_error()
+	var folder: String = "%s/%s" % [RECORDING_DIR, _stamp()]
+	var absolute_folder: String = ProjectSettings.globalize_path(folder)
+	var made: Error = DirAccess.make_dir_recursive_absolute(absolute_folder)
+	if made != OK:
+		return Errors.internal("Could not create %s: %s." % [folder, error_string(made)])
+	var duration_ms: int = Params.whole(duration)
+	var rate: int = Params.whole(fps)
+	var expected: int = maxi(1, floori(duration_ms * rate / 1000.0))
+	var step_ms: float = 1000.0 / rate
+	var written: int = 0
+	var dropped: int = 0
+	var slot: int = 0
+	var started: int = Time.get_ticks_msec()
+	while slot < expected:
+		var grabbed: Variant = await grab()
+		if grabbed is Errors.McpError:
+			return grabbed
+		var elapsed: float = float(Time.get_ticks_msec() - started)
+		if elapsed + 0.5 < slot * step_ms:
+			continue
+		# Slots that passed while the previous frame was written are dropped.
+		var due: int = mini(expected - 1, floori(elapsed / step_ms))
+		if due > slot:
+			dropped += due - slot
+			slot = due
+		var frame_image: Image = grabbed
+		var image: Image = scaled(frame_image, Params.whole(max_size), true)
+		written += 1
+		var err: Error = image.save_png(absolute_folder.path_join("frame_%05d.png" % written))
+		if err != OK:
+			return Errors.internal("Could not write a frame into %s: %s." % [folder, error_string(err)])
+		slot += 1
+	return {
+		"folder": folder,
+		"absolute_folder": absolute_folder,
+		"frames": written,
+		"fps": rate,
+		"duration_ms": duration_ms,
+		"dropped_frames": dropped,
+	}

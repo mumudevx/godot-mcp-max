@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the sixty-two stable tools with input schemas", async () => {
+  it("lists the seventy-two stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -127,6 +127,16 @@ describe("MCP server over the fake editor", () => {
       "show_editor_dock",
       "get_editor_camera",
       "compare_screenshots",
+      "get_game_scene_tree",
+      "get_game_node_properties",
+      "batch_get_properties",
+      "set_game_node_property",
+      "execute_game_script",
+      "wait_for_node",
+      "find_nodes_by_script",
+      "get_autoload",
+      "get_performance_monitors",
+      "get_editor_performance",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);

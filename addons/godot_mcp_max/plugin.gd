@@ -40,11 +40,20 @@ const ScreenshotCommands := preload("res://addons/godot_mcp_max/commands/screens
 const InternalEditorCommands := preload("res://addons/godot_mcp_max/commands/internal_editor_commands.gd")
 const DialogWatcher := preload("res://addons/godot_mcp_max/core/dialog_watcher.gd")
 const SceneDiskState := preload("res://addons/godot_mcp_max/core/scene_disk_state.gd")
+const RuntimeCommands := preload("res://addons/godot_mcp_max/commands/runtime_commands.gd")
+const InternalRuntimeCommands := preload("res://addons/godot_mcp_max/commands/internal_runtime_commands.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
 const TEST_ENV: String = "GODOT_MCP_MAX_TEST"
 const LOG_PREFIX: String = "[godot-mcp-max]"
+## The game bridge autoload (runtime/game_bridge.gd): registered when the
+## plugin is enabled, removed when it is disabled.
+const BRIDGE_AUTOLOAD: String = "GodotMcpMaxBridge"
+const BRIDGE_SCRIPT: String = "res://addons/godot_mcp_max/runtime/game_bridge.gd"
+## Set by reload_plugin's reloader while it disables and enables the plugin.
+const RELOADING_META: StringName = &"godot_mcp_max_reloading"
+const BRIDGE_SETTING: String = "autoload/" + BRIDGE_AUTOLOAD
 ## How often the running game's log file is read while a game runs.
 const GAME_LOG_POLL_SECONDS: float = 0.25
 
@@ -136,6 +145,9 @@ func _enter_tree() -> void:
 	var screenshot_commands: ScreenshotCommands = ScreenshotCommands.new()
 	screenshot_commands.register(_router)
 	_command_sets.append(screenshot_commands)
+	var runtime_commands: RuntimeCommands = RuntimeCommands.new(_game_session, _diagnostics)
+	runtime_commands.register(_router)
+	_command_sets.append(runtime_commands)
 	_game_log_timer = Timer.new()
 	_game_log_timer.name = "GodotMcpMaxGameLog"
 	_game_log_timer.wait_time = GAME_LOG_POLL_SECONDS
@@ -158,6 +170,9 @@ func _enter_tree() -> void:
 		var internal_editor_commands: InternalEditorCommands = InternalEditorCommands.new()
 		internal_editor_commands.register(_router)
 		_command_sets.append(internal_editor_commands)
+		var internal_runtime_commands: InternalRuntimeCommands = InternalRuntimeCommands.new(_game_session)
+		internal_runtime_commands.register(_router)
+		_command_sets.append(internal_runtime_commands)
 
 	var token: String = Crypto.new().generate_random_bytes(32).hex_encode()
 	var project_path: String = ProjectCommands.project_path()
@@ -199,6 +214,62 @@ func _enter_tree() -> void:
 		return
 	_active = true
 	print("%s Listening on %s:%d (plugin %s)." % [LOG_PREFIX, WsServer.BIND_ADDRESS, _server.port, PLUGIN_VERSION])
+
+
+## Called when the plugin is enabled (Project Settings > Plugins,
+## EditorInterface.set_plugin_enabled), not on every editor start. Godot
+## 4.7.2 stores the autoload as a uid:// path and does not save
+## project.godot by itself, so the plugin saves it.
+func _enable_plugin() -> void:
+	if _bridge_registered():
+		return
+	if Engine.has_meta(RELOADING_META):
+		# A project whose plugin was enabled before the bridge existed gets it
+		# on reload_plugin. add_autoload_singleton() would put an "Add
+		# Autoload" step on the global undo history, and the next restart
+		# would ask to save modified resources; the setting itself is the same.
+		ProjectSettings.set_setting(BRIDGE_SETTING, "*" + BRIDGE_SCRIPT)
+	else:
+		add_autoload_singleton(BRIDGE_AUTOLOAD, BRIDGE_SCRIPT)
+	_save_project_settings()
+
+
+## Called when the plugin is disabled.
+func _disable_plugin() -> void:
+	# reload_plugin disables and enables the plugin; removing and adding the
+	# autoload there would put two steps on the editor's global undo history
+	# (the project would count as modified) for no change.
+	if Engine.has_meta(RELOADING_META):
+		return
+	if ProjectSettings.has_setting(BRIDGE_SETTING):
+		remove_autoload_singleton(BRIDGE_AUTOLOAD)
+		_save_project_settings()
+
+
+## Saves project.godot once the editor has finished enabling or disabling
+## the plugin: it updates editor_plugins/enabled only after _enable_plugin()
+## and _disable_plugin() return, and saves that later on a timer. Saving
+## right away would write the old plugin list, and an editor restarted
+## before the timer fires would start without the plugin (seen on 4.7.2).
+## Deferred on the ProjectSettings singleton, because a disabled plugin is
+## freed before the deferred call runs.
+static func _save_project_settings() -> void:
+	ProjectSettings.save.call_deferred()
+
+
+## True when the bridge autoload is registered and points at its script
+## (as a res:// or uid:// path).
+static func _bridge_registered() -> bool:
+	var raw: String = str(ProjectSettings.get_setting(BRIDGE_SETTING, ""))
+	if not raw.begins_with("*"):
+		return false
+	var path: String = raw.substr(1)
+	if path.begins_with("uid://"):
+		var id: int = ResourceUID.text_to_id(path)
+		if id == ResourceUID.INVALID_ID or not ResourceUID.has_id(id):
+			return false
+		path = ResourceUID.get_id_path(id)
+	return path == BRIDGE_SCRIPT
 
 
 func _exit_tree() -> void:

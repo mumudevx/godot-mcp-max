@@ -818,7 +818,10 @@ static func _parse_array(value: Variant, hint: int, hint_string: String, path: S
 		return _fail(path, "Array", value)
 	var items: Array = value
 	var element: Dictionary = {"type": TYPE_NIL, "hint": PROPERTY_HINT_NONE, "hint_string": "", "class_name": ""}
-	if hint == PROPERTY_HINT_ARRAY_TYPE:
+	# Typed arrays: PROPERTY_HINT_ARRAY_TYPE ("int"), or for exported script
+	# variables PROPERTY_HINT_TYPE_STRING ("2:", "24/17:Texture2D"), as a
+	# running game reports them (Godot 4.7.2).
+	if hint == PROPERTY_HINT_ARRAY_TYPE or (hint == PROPERTY_HINT_TYPE_STRING and not hint_string.is_empty()):
 		element = _element_info(hint_string)
 		if element.has("error"):
 			return _fail(path, "Array", value, str(element["error"]))

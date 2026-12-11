@@ -29,6 +29,11 @@ const EditorUi := preload("res://addons/godot_mcp_max/core/editor_ui.gd")
 const HEADLESS_EDITOR: String = Errors.HEADLESS_EDITOR
 const SCREENSHOT_DIR: String = "res://.godot/mcp_max/screenshots"
 const TMP_DIR: String = "res://.godot/mcp_max/tmp"
+## Folders inside .godot/ whose images compare_screenshots may read: editor
+## and game screenshots, capture_frames and record_frames output.
+const READABLE_DIRS: PackedStringArray = [
+	"res://.godot/mcp_max/screenshots", "res://.godot/mcp_max/captures", "res://.godot/mcp_max/recordings",
+]
 const KEEP_SCREENSHOTS: int = 20
 const DEFAULT_MAX_SIZE: int = 1280
 const MAX_SIZE: int = 4096
@@ -62,7 +67,7 @@ func get_editor_screenshot(params: Dictionary) -> Variant:
 	var max_size: Variant = Params.optional_int(params, "max_size", DEFAULT_MAX_SIZE, 1, MAX_SIZE)
 	if max_size is Errors.McpError:
 		return max_size
-	var save_path: Variant = _save_path(params)
+	var save_path: Variant = save_path_param(params)
 	if save_path is Errors.McpError:
 		return save_path
 	var image: Image = null
@@ -136,7 +141,8 @@ static func generated_image(width: int, height: int) -> Image:
 
 
 ## Scales image to max_size, writes it as PNG and prunes old screenshots.
-static func finish(image: Image, max_size: int, save_path: String) -> Variant:
+## prefix starts the file name in the screenshot folder ("editor", "game").
+static func finish(image: Image, max_size: int, save_path: String, prefix: String = "editor") -> Variant:
 	var original: Vector2i = image.get_size()
 	if image.get_format() != Image.FORMAT_RGBA8:
 		image.convert(Image.FORMAT_RGBA8)
@@ -150,7 +156,7 @@ static func finish(image: Image, max_size: int, save_path: String) -> Variant:
 		var made: Error = DirAccess.make_dir_recursive_absolute(SCREENSHOT_DIR)
 		if made != OK:
 			return Errors.internal("Could not create %s: %s." % [SCREENSHOT_DIR, error_string(made)])
-		path = "%s/editor_%d_%03d.png" % [SCREENSHOT_DIR, int(Time.get_unix_time_from_system() * 1000.0), _next_counter()]
+		path = "%s/%s_%d_%03d.png" % [SCREENSHOT_DIR, prefix, int(Time.get_unix_time_from_system() * 1000.0), _next_counter()]
 	else:
 		var dir_error: Error = DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 		if dir_error != OK:
@@ -180,20 +186,21 @@ static func _next_counter() -> int:
 	return _static_counter
 
 
-## Deletes all but the newest keep PNG files in dir (newest by name, which
-## starts with the time).
+## Deletes all but the newest keep PNG files in dir. Names are
+## <prefix>_<unix ms>_<counter>.png; newest by the part after the prefix.
 static func prune(dir: String, keep: int) -> void:
-	var names: PackedStringArray = PackedStringArray()
+	var keyed: Array = []
 	for name: String in DirAccess.get_files_at(dir):
 		if name.get_extension().to_lower() == "png":
-			names.append(name)
-	names.sort()
-	for i: int in maxi(0, names.size() - keep):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir.path_join(names[i])))
+			keyed.append([name.substr(name.find("_") + 1), name])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool: return str(a[0]) < str(b[0]))
+	for i: int in maxi(0, keyed.size() - keep):
+		var name: String = keyed[i][1]
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir.path_join(name)))
 
 
 ## The optional save_path: a writable res:// path ending in .png, or "".
-static func _save_path(params: Dictionary) -> Variant:
+static func save_path_param(params: Dictionary) -> Variant:
 	var raw: Variant = Params.optional_string(params, "save_path", "")
 	if raw is Errors.McpError:
 		return raw
@@ -214,17 +221,21 @@ static func _save_path(params: Dictionary) -> Variant:
 # --- compare support -------------------------------------------------------------
 
 
-## An image path for compare_screenshots: a res:// file, or a file in the
-## screenshot folder. Returns the res:// path or an error.
+## An image path for compare_screenshots: a res:// file, or a file in one
+## of READABLE_DIRS. Returns the res:// path or an error.
 static func image_path(input: String, key: String) -> Variant:
 	var normalized: Variant = Paths.normalize(input)
 	if normalized is Errors.McpError:
 		return normalized
 	var path: String = normalized
-	if Paths.is_inside(path, Paths.PROJECT_DATA_DIR) and not Paths.is_inside(path, SCREENSHOT_DIR):
-		return Errors.invalid_params(
-			"%s: %s is inside .godot/; only screenshots in %s/ can be read from there." % [key, path, SCREENSHOT_DIR]
-		)
+	if Paths.is_inside(path, Paths.PROJECT_DATA_DIR):
+		var readable: bool = false
+		for dir: String in READABLE_DIRS:
+			readable = readable or Paths.is_inside(path, dir)
+		if not readable:
+			return Errors.invalid_params(
+				"%s: %s is inside .godot/; only images in %s can be read from there." % [key, path, ", ".join(READABLE_DIRS)]
+			)
 	if not IMAGE_EXTENSIONS.has(path.get_extension().to_lower()):
 		return Errors.invalid_params("%s must be a PNG, JPG or WebP image; got %s." % [key, path])
 	if not FileAccess.file_exists(path):

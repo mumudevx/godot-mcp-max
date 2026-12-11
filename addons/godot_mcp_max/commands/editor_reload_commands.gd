@@ -426,6 +426,8 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	# Tells the plugin's _disable_plugin() to keep the game bridge autoload.
+	Engine.set_meta(&"godot_mcp_max_reloading", true)
 	EditorInterface.set_plugin_enabled(plugin_name, false)
 	await get_tree().process_frame
 	var changed: Array[GDScript] = []
@@ -454,6 +456,7 @@ func _run() -> void:
 		for script: GDScript in changed:
 			script.reload(true)
 	EditorInterface.set_plugin_enabled(plugin_name, true)
+	Engine.remove_meta(&"godot_mcp_max_reloading")
 	Engine.set_meta(&"godot_mcp_max_reload_result", {"reloaded": failed.is_empty(), "failed": failed, "recompiled": recompiled})
 	queue_free()
 

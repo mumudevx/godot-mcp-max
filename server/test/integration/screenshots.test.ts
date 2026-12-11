@@ -227,7 +227,10 @@ describe.skipIf(process.env.GODOT_MCP_MAX_WINDOWED_TESTS !== "1")("get_editor_sc
         own.close();
       }
     } finally {
-      await windowed.stop();
+      // Not ToolSession.stop(): it asserts that no editor of this file is left,
+      // and the file's headless editor is still running.
+      windowed.client.close();
+      await windowed.editor.stop();
     }
   });
 });

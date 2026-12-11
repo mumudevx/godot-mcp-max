@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs) and M2b (editor tools). Sixty-two tools are available; two more are in progress (`wip`, registered with `GODOT_MCP_MAX_INCLUDE_WIP=1`). In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools) and M3 (the running game). Seventy-two tools are available; five more are in progress (`wip`, registered with `GODOT_MCP_MAX_INCLUDE_WIP=1`). In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -93,6 +93,23 @@ In the `editor` toolset:
 
 In progress (`wip`): `set_editor_camera` (moves the editor view; tested headless only) and `get_editor_screenshot` (returns an image; needs a windowed editor, not yet tested there).
 
+In the `runtime` toolset, for the game the editor runs (see [docs/wiki/Runtime.md](docs/wiki/Runtime.md)):
+
+| Tool | What it does |
+|---|---|
+| `get_game_scene_tree` | The running game's live node tree, with filters by type and group. |
+| `get_game_node_properties` | A node's current property values in the game, script variables included. |
+| `batch_get_properties` | Properties of up to 100 nodes, read in the same frame. |
+| `set_game_node_property` | Changes a property in the running game (not saved). |
+| `execute_game_script` | Runs GDScript inside the running game; runtime errors are reported and the game is resumed. |
+| `wait_for_node` | Waits until a node exists, is gone, or has a property value. |
+| `find_nodes_by_script` | Nodes that use a script or a script class, subclasses included. |
+| `get_autoload` | The autoloads as the game has them, or one autoload's properties. |
+| `get_performance_monitors` | The game's Performance monitors, once or over several frames. |
+| `get_editor_performance` | The editor's own Performance monitors. |
+
+In progress (`wip`): `get_game_screenshot`, `capture_frames` and `record_frames` (pictures of the game; a headless game draws nothing, and the windowed tests have not been run yet).
+
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept.
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md); the per-tool tracker is [docs/TOOLS.md](docs/TOOLS.md). Tool documentation lives in [docs/wiki](docs/wiki/Home.md).
@@ -115,6 +132,18 @@ On start the Godot output shows a line like:
 ```
 
 and the plugin writes `<project>/.godot/mcp_max/endpoint.json` with the port and token. The port is chosen automatically from 6570 to 6589; set the project setting `godot_mcp_max/port` (integer) to pin one.
+
+#### The game bridge autoload
+
+Enabling the plugin also adds an autoload, `GodotMcpMaxBridge` (`res://addons/godot_mcp_max/runtime/game_bridge.gd`), and saves `project.godot`; disabling the plugin removes it. The runtime tools talk to the game through it, over the editor's debugger connection. In a game started without the editor's debugger, such as an exported build, it does nothing: no nodes, no processing, nothing else of the addon is loaded. If the plugin was enabled before the bridge existed, call the `reload_plugin` tool (or disable and enable the plugin) once to add it.
+
+To keep the addon out of an export, either leave it in (it is inert), or exclude everything but the bridge script in the export preset's Resources tab ("Filters to exclude files/folders"):
+
+```
+addons/godot_mcp_max/commands/*, addons/godot_mcp_max/core/*, addons/godot_mcp_max/plugin.gd, addons/godot_mcp_max/runtime/game_commands.gd, addons/godot_mcp_max/runtime/game_exec.gd, addons/godot_mcp_max/runtime/game_capture.gd, addons/godot_mcp_max/runtime/game_logger.gd, addons/godot_mcp_max/runtime/performance_monitors.gd
+```
+
+or disable the plugin before exporting. Excluding the whole folder while the autoload is registered makes the exported game log a missing-script error at startup (it still runs). Details: [docs/wiki/Runtime.md](docs/wiki/Runtime.md#keeping-the-addon-out-of-an-export).
 
 ### 2. The MCP server
 
@@ -168,6 +197,7 @@ test/fixtures/project/     the Godot project the tests use
 test/fixtures/scenes/      scenes and scripts the scene tests add to it
 test/fixtures/nodes/       scenes, scripts and resources the node tests add to it
 test/fixtures/scripts/     scripts and scenes the script and log tests add to it
+test/fixtures/runtime/     the game the runtime tests run
 docs/                      analysis, plan, tool tracker, wiki
 ```
 
@@ -190,7 +220,7 @@ GODOT_BIN=/path/to/Godot npm run test:integration
 
 Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The one exception is the windowed screenshot test, which runs only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and opens a normal editor window. Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
 
-Games started by the scene tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too.
+Games started by the scene and runtime tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too. The runtime picture tools are tested with a generated stand-in image (`GODOT_MCP_MAX_TEST_SCREENSHOT=generated`); their tests with a real game window run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1`.
 
 Tests run with an isolated home folder: every Godot process the tests start (import, editors, the analyzer, probes) gets `HOME` (and the XDG folders; `USERPROFILE`, `APPDATA` and `LOCALAPPDATA` on Windows) pointing at a temp folder made for the run and removed afterwards. Editor settings, `app_userdata` and caches therefore go there, never into your own Godot configuration; a test checks this. The `delete_scene` test that uses the real system trash runs only on macOS: macOS moves files on the boot volume to your own Trash whatever `HOME` says, so that test creates a small disk image, mounts it inside the test project, and deletes a file on it, which lands in the image's own trash folder; the image is detached and removed afterwards.
 

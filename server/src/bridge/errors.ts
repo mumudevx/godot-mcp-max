@@ -15,7 +15,10 @@ export type EditorErrorCode =
   | "already_exists"
   | "no_scene_open"
   | "already_playing"
-  | "headless_editor";
+  | "headless_editor"
+  | "game_paused"
+  | "game_exited"
+  | "headless_game";
 
 export type BridgeErrorCode =
   | "project_not_found"
