@@ -11,6 +11,7 @@ import { writeGeneratedFiles } from "../helpers/project-tools.js";
 import { addRuntimeFixture, RUNTIME_MAIN } from "../helpers/runtime-tools.js";
 import { addResourceFixture, FLAT, RED, SHADED, USER_A } from "../helpers/resource-tools.js";
 import { solidPng } from "../helpers/asset-files.js";
+import { addVisualFixture, TILES } from "../helpers/visual-tools.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
 
@@ -154,6 +155,22 @@ const RESOURCE_TOOL_NAMES = ["create_resource", "edit_resource", "get_resource_p
 
 const SHADER_TOOL_NAMES = ["assign_shader_material", "create_shader", "edit_shader", "get_shader_params", "read_shader", "set_shader_param"];
 
+const VISUAL_TOOL_NAMES = [
+  "add_gridmap",
+  "add_mesh_instance",
+  "apply_particle_preset",
+  "create_particles",
+  "focus_node",
+  "get_gridmap_info",
+  "get_particle_info",
+  "set_material_3d",
+  "set_particle_color_gradient",
+  "set_particle_material",
+  "setup_camera_3d",
+  "setup_environment",
+  "setup_lighting",
+];
+
 function errorText(result: CallToolResult): string {
   expect(result.isError).toBe(true);
   const first = result.content[0];
@@ -161,13 +178,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the eighty-eight stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the one hundred and one stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES].sort(),
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(88);
+    expect(tools).toHaveLength(101);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -234,6 +251,8 @@ describe("MCP over stdio against a real editor", () => {
     expect((await resource.listTools()).tools.map((t) => t.name).sort()).toEqual(RESOURCE_TOOL_NAMES);
     const shader = await connectClient(["--toolsets", "shader"]);
     expect((await shader.listTools()).tools.map((t) => t.name).sort()).toEqual(SHADER_TOOL_NAMES);
+    const visual = await connectClient(["--toolsets", "visual"]);
+    expect((await visual.listTools()).tools.map((t) => t.name).sort()).toEqual(VISUAL_TOOL_NAMES);
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -681,6 +700,37 @@ describe("MCP over stdio against a real editor", () => {
       expect(await call("assign_shader_material", { path: "Box", shader: "res://e2e/glow.gdshader", params: { color: "red" } })).toMatchObject({ target: "material_override", params_set: [{ param: "color" }] });
       expect(await call("set_shader_param", { path: "Box", param: "color", value: "#00ff00" })).toMatchObject({ changes: [{ value: "Color(0, 1, 0, 1)" }] });
       expect(await call("get_shader_params", { path: "Box" })).toMatchObject({ params: [{ name: "color", value: "Color(0, 1, 0, 1)", changed: true }] });
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("each visual tool works through the MCP client", async () => {
+    const own = await createTestProject({ mutate: (dir) => addVisualFixture(dir, { "e2e_world.tscn": "world" }) });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
+    try {
+      const client = await connectClient([], own);
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      await call("open_scene", { path: "res://visual/e2e_world.tscn" });
+      expect(await call("add_mesh_instance", { primitive: "box", name: "Crate", material: { color: "orange" }, collision: "box" })).toMatchObject({ path: "Crate", collision: { shape: "BoxShape3D" } });
+      expect(await call("set_material_3d", { path: "Crate", properties: { roughness: 0.3 } })).toMatchObject({ created: false });
+      expect(await call("setup_lighting", { preset: "sunset" })).toMatchObject({ parent: "Lighting", lights: [{ path: "Lighting/Sun", status: "created" }] });
+      expect(await call("setup_environment", { preset: "sunset" })).toMatchObject({ path: "WorldEnvironment", created: true });
+      expect(await call("setup_camera_3d", { position: [0, 2, 5], look_at: [0, 0, 0], current: true })).toMatchObject({ path: "Camera3D", created: true });
+      expect(await call("add_gridmap", { mesh_library: TILES, cells: [{ position: [0, 0, 0], item: "Block" }] })).toMatchObject({ created: true, used_cells: 1 });
+      expect(await call("get_gridmap_info", { path: "GridMap" })).toMatchObject({ used_cells: 1, cells: [{ name: "Block" }] });
+      expect(await call("focus_node", { path: "Crate" })).toMatchObject({ view: "3d", selected: true });
+      expect(await call("create_particles", { preset: "fire" })).toMatchObject({ path: "Fire", class: "GPUParticles3D" });
+      expect(await call("set_particle_material", { path: "Fire", velocity: [1, 2] })).toMatchObject({ written_to: "process_material" });
+      expect(await call("set_particle_color_gradient", { path: "Fire", colors: ["white", "red"], alpha_fade: "out" })).toMatchObject({ replaced: true });
+      expect(await call("apply_particle_preset", { path: "Fire", preset: "embers" })).toMatchObject({ preset: "embers" });
+      expect(await call("get_particle_info", { path: "Fire" })).toMatchObject({ class: "GPUParticles3D", configuration_warnings: [] });
     } finally {
       await editor.stop();
     }

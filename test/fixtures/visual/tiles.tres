@@ -1,0 +1,18 @@
+[gd_resource type="MeshLibrary" format=3]
+
+[sub_resource type="BoxMesh" id="BoxMesh_block"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pillar"]
+height = 2.0
+
+[sub_resource type="PrismMesh" id="PrismMesh_ramp"]
+size = Vector3(2, 2, 2)
+
+[resource]
+item/0/name = "Block"
+item/0/mesh = SubResource("BoxMesh_block")
+item/1/name = "Pillar"
+item/1/mesh = SubResource("CylinderMesh_pillar")
+item/2/name = "Ramp"
+item/2/mesh = SubResource("PrismMesh_ramp")

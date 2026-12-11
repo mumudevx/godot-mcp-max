@@ -1,0 +1,4 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[resource]
+spread = 30.0

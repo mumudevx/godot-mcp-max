@@ -45,6 +45,10 @@ const InternalRuntimeCommands := preload("res://addons/godot_mcp_max/commands/in
 const ResourceCommands := preload("res://addons/godot_mcp_max/commands/resource_commands.gd")
 const ShaderCommands := preload("res://addons/godot_mcp_max/commands/shader_commands.gd")
 const ShaderMaterialCommands := preload("res://addons/godot_mcp_max/commands/shader_material_commands.gd")
+const VisualSceneCommands := preload("res://addons/godot_mcp_max/commands/visual_scene_commands.gd")
+const LightingCommands := preload("res://addons/godot_mcp_max/commands/lighting_commands.gd")
+const GridmapCommands := preload("res://addons/godot_mcp_max/commands/gridmap_commands.gd")
+const ParticleCommands := preload("res://addons/godot_mcp_max/commands/particle_commands.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -160,6 +164,18 @@ func _enter_tree() -> void:
 	var shader_material_commands: ShaderMaterialCommands = ShaderMaterialCommands.new(_log_buffer, _game_session)
 	shader_material_commands.register(_router)
 	_command_sets.append(shader_material_commands)
+	var visual_scene_commands: VisualSceneCommands = VisualSceneCommands.new(_log_buffer, editor_commands)
+	visual_scene_commands.register(_router)
+	_command_sets.append(visual_scene_commands)
+	var lighting_commands: LightingCommands = LightingCommands.new(_log_buffer)
+	lighting_commands.register(_router)
+	_command_sets.append(lighting_commands)
+	var gridmap_commands: GridmapCommands = GridmapCommands.new(_log_buffer)
+	gridmap_commands.register(_router)
+	_command_sets.append(gridmap_commands)
+	var particle_commands: ParticleCommands = ParticleCommands.new(_log_buffer)
+	particle_commands.register(_router)
+	_command_sets.append(particle_commands)
 	_game_log_timer = Timer.new()
 	_game_log_timer.name = "GodotMcpMaxGameLog"
 	_game_log_timer.wait_time = GAME_LOG_POLL_SECONDS

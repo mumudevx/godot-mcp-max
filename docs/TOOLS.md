@@ -147,20 +147,20 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 141 | `add_raycast` | Physics | M6 | planned |  |
 | 142 | `setup_physics_body` | Physics | M6 | planned |  |
 | 143 | `get_collision_info` | Physics | M6 | planned |  |
-| 144 | `add_mesh_instance` | 3D Scene | M4 | planned |  |
-| 145 | `setup_lighting` | 3D Scene | M4 | planned |  |
-| 146 | `set_material_3d` | 3D Scene | M4 | planned |  |
-| 147 | `setup_environment` | 3D Scene | M4 | planned |  |
-| 148 | `setup_camera_3d` | 3D Scene | M4 | planned |  |
-| 149 | `add_gridmap` | 3D Scene | M4 | planned |  |
-| 150 | `get_gridmap_info` | 3D Scene | M4 | planned |  |
+| 144 | `add_mesh_instance` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
+| 145 | `setup_lighting` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
+| 146 | `set_material_3d` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
+| 147 | `setup_environment` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
+| 148 | `setup_camera_3d` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
+| 149 | `add_gridmap` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
+| 150 | `get_gridmap_info` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
 | 151 | `add_trail_3d` | 3D Scene | M8 | deferred | needs Godot 4.8 |
-| 152 | `focus_node` | 3D Scene | M4 | planned |  |
-| 153 | `create_particles` | Particle | M4 | planned |  |
-| 154 | `set_particle_material` | Particle | M4 | planned |  |
-| 155 | `set_particle_color_gradient` | Particle | M4 | planned |  |
-| 156 | `apply_particle_preset` | Particle | M4 | planned |  |
-| 157 | `get_particle_info` | Particle | M4 | planned |  |
+| 152 | `focus_node` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
+| 153 | `create_particles` | Particle | M4b | stable | [wiki](wiki/Visual.md) |
+| 154 | `set_particle_material` | Particle | M4b | stable | [wiki](wiki/Visual.md) |
+| 155 | `set_particle_color_gradient` | Particle | M4b | stable | [wiki](wiki/Visual.md) |
+| 156 | `apply_particle_preset` | Particle | M4b | stable | [wiki](wiki/Visual.md) |
+| 157 | `get_particle_info` | Particle | M4b | stable | [wiki](wiki/Visual.md) |
 | 158 | `setup_navigation_region` | Navigation | M6 | planned |  |
 | 159 | `bake_navigation_mesh` | Navigation | M6 | planned |  |
 | 160 | `setup_navigation_agent` | Navigation | M6 | planned |  |

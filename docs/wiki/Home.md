@@ -2,7 +2,7 @@
 
 godot-mcp-max connects MCP clients to a live Godot 4 editor: an editor plugin (`addons/godot_mcp_max`) and an MCP server (`server/`) that talk over a local, token-protected WebSocket.
 
-Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3 and M4a. Eighty-eight tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource` and `shader` toolsets. The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
+Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a and M4b. One hundred and one tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader` and `visual` toolsets. The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
 
 ## Pages
 
@@ -15,7 +15,8 @@ Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3 and M4a. Eighty-eig
 - [Runtime](Runtime.md): the game bridge (the `GodotMcpMaxBridge` autoload, how it is registered, how to keep it out of an export), the errors of a game that is not running, stopped in the debugger or gone, then the runtime tools `get_game_scene_tree`, `get_game_node_properties`, `batch_get_properties`, `set_game_node_property`, `execute_game_script`, `wait_for_node`, `find_nodes_by_script`, `get_autoload`, `get_performance_monitors`, `get_editor_performance`, `get_game_screenshot`, `capture_frames` and `record_frames`.
 - [Resource](Resource.md): the loaded copy that open scenes share, undo in the global history, property paths into sub-resources, then the resource tools `read_resource`, `create_resource`, `edit_resource`, `get_resource_preview` and `wait_for_import`.
 - [Shader](Shader.md): the compile check (errors with lines, uniforms with types, hints, groups and defaults), which shader type each material slot takes, the templates, then the shader tools `create_shader`, `read_shader`, `edit_shader`, `assign_shader_material`, `set_shader_param` and `get_shader_params`.
-- [Values](Values.md): how Godot values (vectors, colors, resources, nodes, ...) appear in results, and how tools read the values you send.
+- [Visual](Visual.md): the shared rules (one undo step per setup, renderer warnings, the editor's preview light), the lighting, environment and particle presets, then the 3D tools `add_mesh_instance`, `set_material_3d`, `setup_lighting`, `setup_environment`, `setup_camera_3d`, `add_gridmap`, `get_gridmap_info` and `focus_node`, the particle tools `create_particles`, `set_particle_material`, `set_particle_color_gradient`, `apply_particle_preset` and `get_particle_info`, and a worked example.
+- [Values](Values.md): how Godot values (vectors, colors, resources, nodes, ...) appear in results, and how tools read the values you send, including new resources with `$new`.
 
 ## Toolsets
 
@@ -30,7 +31,7 @@ Tools are grouped into toolsets so a client sees only the groups it needs. Pick 
 | `runtime` | `get_game_scene_tree`, `get_game_node_properties`, `batch_get_properties`, `set_game_node_property`, `execute_game_script`, `wait_for_node`, `find_nodes_by_script`, `get_autoload`, `get_performance_monitors`, `get_editor_performance`, `get_game_screenshot`, `capture_frames`, `record_frames` | The running game: inspection, changes, scripts, performance, pictures (M3); input (M5) |
 | `resource` | `read_resource`, `create_resource`, `edit_resource`, `get_resource_preview`, `wait_for_import` | Resource files and imports (M4a) |
 | `shader` | `create_shader`, `read_shader`, `edit_shader`, `assign_shader_material`, `set_shader_param`, `get_shader_params` | Shader files and shader materials (M4a) |
-| `visual` | none yet | 3D scene helpers and particles (M4) |
+| `visual` | `add_mesh_instance`, `set_material_3d`, `setup_lighting`, `setup_environment`, `setup_camera_3d`, `add_gridmap`, `get_gridmap_info`, `focus_node`, `create_particles`, `set_particle_material`, `set_particle_color_gradient`, `apply_particle_preset`, `get_particle_info` | 3D scene helpers and particles (M4b) |
 | `2d` | none yet | TileMap, theme and UI (M7) |
 | `audio` | none yet | Audio (M6) |
 | `qa` | none yet | Tests and assertions (M5) |

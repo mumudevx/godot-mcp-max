@@ -95,9 +95,12 @@ static func resolve(node: Object, path: String, key: String = "property") -> Var
 			continue
 		var info_type: int = info["type"]
 		if value == null and info_type == TYPE_OBJECT:
+			var accepted: String = str(info.get("hint_string", "")).get_slice(",", 0).strip_edges()
+			if accepted.is_empty() or not ClassDB.class_exists(accepted) or not ClassDB.can_instantiate(accepted):
+				accepted = "<Resource class>"
 			return Errors.invalid_params(
 				"%s is empty (null), so %s cannot be reached." % [_label(walked, name), text],
-				"Set a resource first, for example with add_resource {\"property\": \"%s\", \"type\": \"...\"}." % _label(walked, name),
+				"Give it a new resource first, for example {\"property\": \"%s\", \"value\": {\"$new\": \"%s\", \"properties\": {...}}}, with the values of its parts inside properties." % [_label(walked, name), accepted],
 				{"property": _label(walked, name)}
 			)
 		var sub: String = ":".join(parts.slice(i + 1))
@@ -182,4 +185,13 @@ static func same_value(value: Variant, other: Variant) -> bool:
 		return false
 	if value is Object or other is Object:
 		return is_same(value, other)
+	if value is float:
+		# Many engine properties store 32-bit floats: 1.2 reads back as
+		# 1.2000000476837158. A value that rounds to the stored one is the same.
+		var a: float = value
+		var b: float = other
+		if a == b:
+			return true
+		var rounded: PackedFloat32Array = PackedFloat32Array([a, b])
+		return rounded[0] == a and rounded[1] == a
 	return value == other

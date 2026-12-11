@@ -104,6 +104,17 @@ describe("set_game_node_property", () => {
     expect(await read("Enemies/Enemy2", ["modulate"])).toEqual({ modulate: "Color(1, 1, 1, 0.25)" });
   });
 
+  it("creates new resources from the $new value form, as the editor tools do", async () => {
+    expect(await set("World/Mesh", "material_override", { $new: "StandardMaterial3D", properties: { albedo_color: "red" } })).toMatchObject({
+      old_value: null,
+      value: { $resource: null, class: "StandardMaterial3D" },
+    });
+    expect(await read("World/Mesh", ["material_override:albedo_color"])).toEqual({ "material_override:albedo_color": "Color(1, 0, 0, 1)" });
+    const wrong = await session.fail("set_game_node_property", { path: "World/Mesh", property: "mesh", value: { $new: "StandardMaterial3D" } });
+    expect(wrong.code).toBe("invalid_params");
+    expect(wrong.hint).toContain("A StandardMaterial3D is not a Mesh");
+  });
+
   it("runs script setters", async () => {
     await set("Main", "crowd_size", 5);
     const tree = await session.ok<{ total_nodes: number }>("get_game_scene_tree", { root: "Crowd" });

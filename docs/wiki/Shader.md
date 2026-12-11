@@ -215,7 +215,7 @@ With `share: true` the tool reuses a `ShaderMaterial` with the same shader alrea
 
 ### Result
 
-`{"path", "target", "shader", "material": {"class", "path"?, "shader"}, "shared", "replaced", "params_set": [{"param", "old_value", "value", "type"}], "scene", "unsaved", "undo_action"}`. `replaced` is the previous material (`{"class", "path"?, "shader"?}`) or null.
+`{"path", "target", "shader", "material": {"class", "path"?, "shader"}, "shared", "replaced", "params_set": [{"param", "old_value", "value", "type"}], "warnings", "scene", "unsaved", "undo_action"}`. `replaced` is the previous material (`{"class", "path"?, "shader"?}`) or null. `warnings` names values outside a uniform's `hint_range` (see [`set_shader_param`](#set_shader_param)).
 
 ### Example
 
@@ -233,6 +233,7 @@ With `share: true` the tool reuses a `ShaderMaterial` with the same shader alrea
     {"param": "color", "old_value": null, "value": "Color(1, 0, 1, 1)", "type": "Color"},
     {"param": "strength", "old_value": null, "value": 0.5, "type": "float"}
   ],
+  "warnings": [],
   "scene": "res://resource_fixture/shaded.tscn",
   "unsaved": true,
   "undo_action": "Assign flat.gdshader to Box"
@@ -258,7 +259,11 @@ Also `invalid_params` for a node without the target, an unknown target, a shader
 
 Sets one uniform (`param` + `value`) or several (`params`, all or nothing) of a `ShaderMaterial`. Address the material with `path` (a node) and optional `target` (default: the first `ShaderMaterial` on the node, including its mesh's surface materials), or with `resource` (a `ShaderMaterial` file).
 
-Values are read for the uniform's type: colours (`"red"`, `"#ff0000"`, `[1, 0, 0]`) for `source_color` uniforms, `[x, y, z]` or `"Vector3(1, 2, 3)"` for vectors, numbers, booleans, a `res://` texture path for samplers. `null` resets a uniform to the shader's default (`reset: true` in the change).
+Values are read for the uniform's type: colours (`"red"`, `"#ff0000"`, `[1, 0, 0]`) for `source_color` uniforms, `[x, y, z]` or `"Vector3(1, 2, 3)"` for vectors, numbers, booleans, a `res://` texture path or a new texture (`{"$new": "NoiseTexture2D", "properties": {...}}`, see [Values](Values.md#new-resources)) for samplers. `null` resets a uniform to the shader's default (`reset: true` in the change).
+
+A number outside the uniform's `hint_range` is set as given (the engine does not clamp it either), and `warnings` in the result names the range: `"strength is 5, outside its hint_range(0, 1); the value was set as given (the engine does not clamp it)."`
+
+Godot writes every uniform of a `ShaderMaterial` when it saves the file, set or not. A windowed editor writes the shader's defaults (`shader_parameter/amount = 0.5`); a headless editor, which has no renderer to ask, writes `shader_parameter/amount = null`. Both are harmless: on load a `null` parameter means the shader's default, and the windowed pixel tests check that such a file renders with the defaults. The tools do not rewrite these entries.
 
 Undo: a material built into a scene is one step in that scene's history and marks the scene unsaved; a material in its own file is one step in the global history that saves the file (like [`edit_resource`](Resource.md#edit_resource)), and every open scene using it shows the change.
 
@@ -282,7 +287,7 @@ Instance uniforms (`instance uniform`) are not material parameters: they are ref
 
 ### Result
 
-`{"material", "changes": [{"param", "old_value", "value", "type", "reset"?, "unchanged"?}]}` plus `scene`, `unsaved`, `undo_action` (material in a scene), or `resource`, `saved`, `undo_action` (material file), or `game: true`.
+`{"material", "changes": [{"param", "old_value", "value", "type", "reset"?, "unchanged"?}], "warnings"}` plus `scene`, `unsaved`, `undo_action` (material in a scene), or `resource`, `saved`, `undo_action` (material file), or `game: true`.
 
 ### Example
 
@@ -292,6 +297,7 @@ Instance uniforms (`instance uniform`) are not material parameters: they are ref
 {
   "material": {"class": "ShaderMaterial", "shader": "res://resource_fixture/flat.gdshader", "node": "Box", "target": "material_override"},
   "changes": [{"param": "color", "old_value": "Color(1, 0, 1, 1)", "value": "Color(0, 1, 0, 1)", "type": "Color"}],
+  "warnings": [],
   "scene": "res://resource_fixture/shaded.tscn",
   "unsaved": true,
   "undo_action": "Set color on Box"
@@ -346,4 +352,4 @@ As `set_shader_param`, without the value errors.
 
 ## Tested with pixels
 
-With `GODOT_MCP_MAX_WINDOWED_TESTS=1` the suite also runs these tools in a windowed editor and game and checks the pixels: a box with the flat shader is blue in the editor's 3D view, turns green after `set_shader_param` and darker after `strength` 0.5; in a running game it is blue and turns yellow after `set_shader_param` with `game: true`; `get_resource_preview` of the blue material is a blue sphere.
+With `GODOT_MCP_MAX_WINDOWED_TESTS=1` the suite also runs these tools in a windowed editor and game and checks the pixels: a box with the flat shader is blue in the editor's 3D view, turns green after `set_shader_param` and darker after `strength` 0.5; in a running game it is blue and turns yellow after `set_shader_param` with `game: true`; `get_resource_preview` of the blue material is a blue sphere. A material file whose parameters are all saved as `null` draws a box in the shader's default red (`visual-pixels.test.ts`).

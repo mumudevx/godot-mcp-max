@@ -22,7 +22,8 @@ const PROPERTY_PATHS =
   "Property paths are those of update_property: \"albedo_color\", \"albedo_color:a\", and a path through a " +
   "built-in sub-resource continues on it (\"gradient:colors\", \"surface_0/material:roughness\"). Values are " +
   "parsed for the property's type and hint: numbers, booleans, enum names, colours (\"red\", \"#ff0000\", " +
-  "[1, 0, 0]), vectors, resources by res:// path, null to clear.";
+  "[1, 0, 0]), vectors, resources by res:// path or new ones inline ({\"$new\": \"Gradient\", \"properties\": " +
+  "{...}}, nested up to 4 levels), null to clear.";
 
 export const readResource = defineTool({
   name: "read_resource",

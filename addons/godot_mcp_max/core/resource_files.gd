@@ -92,6 +92,41 @@ static func uid_text(path: String) -> Variant:
 	return ResourceUID.id_to_text(uid)
 
 
+## The file a resource is saved in when it is not built into the scene of
+## root ("" when it is built in, or new).
+static func own_file(resource: Resource, root: Node) -> String:
+	var file: String = resource.resource_path.get_slice("::", 0)
+	if file.is_empty() or (root != null and file == root.scene_file_path):
+		return ""
+	return file
+
+
+## Checks that a resource saved in file (what names it in messages, for
+## example "material") can be changed and saved there. Returns the resource
+## to save (the file's own resource) or an error for resources built into
+## another scene and for parts of imported assets.
+static func file_owner(resource: Resource, file: String, what: String, override_hint: String) -> Variant:
+	if not resource.resource_path.contains("::"):
+		return resource
+	var extension: String = file.get_extension().to_lower()
+	if SCENE_EXTENSIONS.has(extension):
+		return Errors.invalid_params(
+			"The %s is built into the scene %s; change it there." % [what, file],
+			"Open %s and address the %s through its node." % [file, what],
+			{"resource": file}
+		)
+	if is_imported(file):
+		return Errors.invalid_params(
+			"The %s is part of the imported asset %s; its changes would be lost on the next import." % [what, file],
+			"Extract the %s to its own file in the asset's import settings, or %s." % [what, override_hint],
+			{"resource": file}
+		)
+	var owner: Resource = ResourceLoader.load(file)
+	if owner == null:
+		return Errors.internal("Could not load %s, the file the %s is saved in." % [file, what])
+	return owner
+
+
 ## True when a resource is built into the file at file (or into nothing yet).
 static func built_into_file(resource: Resource, file: String) -> bool:
 	var path: String = resource.resource_path

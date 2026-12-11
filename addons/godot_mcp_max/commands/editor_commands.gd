@@ -621,8 +621,8 @@ static func _focus_bounds(node: Node3D) -> Dictionary:
 			found = true
 		stack.append_array(current.get_children())
 	if not found:
-		return {"center": node.global_position, "radius": FOCUS_MIN_RADIUS}
-	return {"center": box.get_center(), "radius": maxf(box.size.length() / 2.0, FOCUS_MIN_RADIUS)}
+		return {"center": node.global_position, "radius": FOCUS_MIN_RADIUS, "found": false}
+	return {"center": box.get_center(), "radius": maxf(box.size.length() / 2.0, FOCUS_MIN_RADIUS), "found": true}
 
 
 func _set_2d(params: Dictionary) -> Variant:

@@ -173,7 +173,8 @@ export const updateProperty = defineTool({
     "step. Names may be indexed: \"position:x\", \"modulate:a\", and a path through a resource edits that resource " +
     "in place (\"mesh:size\", \"material_override:albedo_color\"). Values are parsed for the property's type and " +
     "hint: numbers, booleans, enum names (\"MODE_DISABLED\" or \"disabled\"), colours (\"red\", \"#ff0000\", [1, 0, 0]), " +
-    "vectors ([1, 2] or \"Vector2(1, 2)\"), resources by res:// path, null to clear. An unknown property is " +
+    "vectors ([1, 2] or \"Vector2(1, 2)\"), resources by res:// path or new ones inline ({\"$new\": \"BoxMesh\", " +
+    "\"properties\": {\"size\": [1, 2, 1]}}, nested up to 4 levels), null to clear. An unknown property is " +
     "not_found with close names in data.suggestions; read-only properties are refused; name is set with " +
     "rename_node. Result: {path, changes: [{property, old_value, old_type, value, type, unchanged?}]}. A value " +
     "equal to the current one is reported with unchanged: true; when nothing changes there is no undo step " +

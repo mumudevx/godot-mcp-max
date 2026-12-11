@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the eighty-eight stable tools with input schemas", async () => {
+  it("lists the one hundred and one stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -153,6 +153,19 @@ describe("MCP server over the fake editor", () => {
       "assign_shader_material",
       "set_shader_param",
       "get_shader_params",
+      "add_mesh_instance",
+      "set_material_3d",
+      "setup_lighting",
+      "setup_environment",
+      "setup_camera_3d",
+      "add_gridmap",
+      "get_gridmap_info",
+      "focus_node",
+      "create_particles",
+      "set_particle_material",
+      "set_particle_color_gradient",
+      "apply_particle_preset",
+      "get_particle_info",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);

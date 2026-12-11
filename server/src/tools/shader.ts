@@ -132,7 +132,7 @@ export const assignShaderMaterial = defineTool({
     "with the same shader already used in the scene (shared: false in the result when there is none). params " +
     "sets uniform values as set_shader_param does. One undo step in the scene's history. Result: {path, " +
     "target, shader, material, shared, replaced (the previous material's {class, path?, shader?} or null), " +
-    "params_set, scene, unsaved, undo_action}.",
+    "params_set, warnings (numbers outside a hint_range, which are set as given), scene, unsaved, undo_action}.",
   input: z.object({
     scene: sceneTarget,
     path: z.string().describe('Node, relative to the scene root ("." is the root).'),
@@ -166,8 +166,10 @@ export const setShaderParam = defineTool({
     "(in the scene's history for a material built into the scene; in the global history, saving the file, for " +
     "a material file). With game: true the value is set in the running game instead (not undoable, not " +
     "saved; errors as the runtime tools). Result: {material, changes: [{param, old_value, value, type, " +
-    "reset?, unchanged?}]} plus scene, unsaved, undo_action (material in a scene) or resource, saved, " +
-    "undo_action (material file), or game: true.",
+    "reset?, unchanged?}], warnings} plus scene, unsaved, undo_action (material in a scene) or resource, " +
+    "saved, undo_action (material file), or game: true. A number outside a uniform's hint_range is set as " +
+    "given (the engine does not clamp it) and named in warnings. A value may be a new texture made inline, " +
+    'for example {"$new": "NoiseTexture2D", "properties": {"noise": {"$new": "FastNoiseLite"}}}.',
   input: z.object({
     scene: sceneTarget,
     path: z.string().optional().describe("Node with the material (scene-relative; with game, a game node path)."),

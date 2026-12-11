@@ -329,8 +329,45 @@ static func plan_params(material: ShaderMaterial, params: Dictionary, label: Str
 			"old": old,
 			"new": new_value,
 			"unchanged": PropertyAccess.same_value(old, new_value),
+			"warning": range_warning(name, new_value, info),
 		})
 	return plans
+
+
+## A warning when a number is outside the uniform's hint_range ("" when it
+## is inside, or the uniform has no range). The engine keeps such values, so
+## they are set anyway.
+static func range_warning(name: String, value: Variant, info: Dictionary) -> String:
+	if not (value is float or value is int):
+		return ""
+	var hint: int = info.get("hint", PROPERTY_HINT_NONE)
+	if hint != PROPERTY_HINT_RANGE:
+		return ""
+	var parts: PackedStringArray = str(info.get("hint_string", "")).split(",")
+	if parts.size() < 2 or not parts[0].strip_edges().is_valid_float() or not parts[1].strip_edges().is_valid_float():
+		return ""
+	var low: float = parts[0].strip_edges().to_float()
+	var high: float = parts[1].strip_edges().to_float()
+	var number: float = value
+	if number >= low and number <= high:
+		return ""
+	return "%s is %s, outside its hint_range(%s, %s); the value was set as given (the engine does not clamp it)." % [name, _number_text(number), _number_text(low), _number_text(high)]
+
+
+static func _number_text(number: float) -> String:
+	if number == floorf(number) and absf(number) < 1e15:
+		return str(int(number))
+	return str(snappedf(number, 0.0001))
+
+
+## The warnings of applied plans (see range_warning), in order.
+static func warnings_of(plans: Array) -> Array:
+	var out: Array = []
+	for plan: Dictionary in plans:
+		var warning: String = plan.get("warning", "")
+		if not warning.is_empty():
+			out.append(warning)
+	return out
 
 
 ## The changes entry of a set parameter after it was applied.

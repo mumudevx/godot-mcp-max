@@ -32,10 +32,24 @@ describe("value parser safety", () => {
     expect(found).toEqual([]);
   });
 
-  it("the value parser creates no objects other than loading resources the caller named", () => {
+  it("the value parser creates no objects other than resources the caller named or asked for with $new", () => {
     const code = codeOnly(fs.readFileSync(path.join(ADDON_DIR, "core", "value_parser.gd"), "utf8"));
     // RegEx.new() for its own patterns is the only .new() call.
     expect([...code.matchAll(/(\w+)\.new\(/g)].map((m) => m[1])).toEqual(["RegEx"]);
-    expect([...code.matchAll(/\b(load|ResourceLoader\.load|instantiate|call|callv|set_script)\s*\(/g)].map((m) => m[0])).toEqual(["ResourceLoader.load("]);
+    // Loading a named resource, and for {"$new": "Class"}: ClassDB.instantiate of a
+    // Resource class and set_script with the script of a project class_name.
+    expect([...code.matchAll(/\b(load|ResourceLoader\.load|instantiate|call|callv|set_script)\s*\(/g)].map((m) => m[0])).toEqual([
+      "ResourceLoader.load(",
+      "instantiate(",
+      "set_script(",
+      "ResourceLoader.load(",
+    ]);
+    const parseNew = code.slice(code.indexOf("static func _parse_new("), code.indexOf("static func _set_new_properties("));
+    expect(parseNew).toContain("ClassDB.instantiate(");
+    expect(parseNew).toContain("set_script(");
+    // Only Resource classes of the core API (no Node, no editor class) can be made.
+    const newClass = code.slice(code.indexOf("static func _new_class("), code.indexOf("static func _new_class_fits("));
+    expect(newClass).toContain('ClassDB.is_parent_class(class_text, "")');
+    expect(newClass).toContain("ClassDB.API_CORE");
   });
 });

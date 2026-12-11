@@ -9,18 +9,23 @@ extends RefCounted
 ## JSON values as they are, apart from constructor strings and the "$" forms.
 ##
 ## Safety: the parser never calls str_to_var(), bytes_to_var(), Expression or
-## anything else that can construct objects or run code. Constructor strings
-## ("Vector2(1, 2)") are read by the small tokenizer below, which accepts a
-## type name from a fixed list and a flat list of numbers, nothing else. The
-## only objects it ever returns are resources loaded from project files the
-## caller named, and only for Object targets or "$resource".
+## anything else that can run code. Constructor strings ("Vector2(1, 2)") are
+## read by the small tokenizer below, which accepts a type name from a fixed
+## list and a flat list of numbers, nothing else. The only objects it ever
+## returns are resources loaded from project files the caller named (Object
+## targets and "$resource"), and new resources made with the "$new" form:
+## an instantiable Resource class (an engine class or a project class_name
+## extending Resource), whose properties are set one by one through this
+## parser, at most MAX_NEW_DEPTH levels deep.
 ##
 ## Result: {"ok": true, "value": <typed value>} or {"ok": false, "message":
 ## <text naming the path, the expected type, what was received and one
-## accepted example>, "expected": <type name>, "path": <path>}.
+## accepted example>, "expected": <type name>, "path": <path>,
+## "suggestions"?: [...]}.
 
 const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 const Paths := preload("res://addons/godot_mcp_max/core/paths.gd")
+const PropertyAccess := preload("res://addons/godot_mcp_max/core/property_access.gd")
 
 ## Containers nested deeper than this are refused.
 const MAX_DEPTH: int = 64
@@ -67,6 +72,10 @@ const PACKED_ELEMENT: Dictionary[int, int] = {
 	TYPE_PACKED_VECTOR3_ARRAY: TYPE_VECTOR3, TYPE_PACKED_COLOR_ARRAY: TYPE_COLOR,
 	TYPE_PACKED_VECTOR4_ARRAY: TYPE_VECTOR4,
 }
+## How deeply {"$new": ...} values may be nested in each other.
+const MAX_NEW_DEPTH: int = 4
+## Properties a {"$new": ...} value may not set.
+const NEW_MANAGED_PROPERTIES: PackedStringArray = ["resource_path", "resource_scene_unique_id", "script"]
 ## Output-only forms of the encoding that cannot be used as input.
 const OUTPUT_ONLY_KEYS: PackedStringArray = ["$node", "$object", "$callable", "$signal", "$rid", "$bytes", "$truncated"]
 
@@ -90,7 +99,7 @@ const EXAMPLES: Dictionary[int, String] = {
 	TYPE_PACKED_STRING_ARRAY: "[\"a\", \"b\"]", TYPE_PACKED_VECTOR2_ARRAY: "[[1, 2], \"Vector2(3, 4)\"]",
 	TYPE_PACKED_VECTOR3_ARRAY: "[[1, 2, 3]]", TYPE_PACKED_COLOR_ARRAY: "[\"#ff0000\", [0, 1, 0]]",
 	TYPE_PACKED_VECTOR4_ARRAY: "[[1, 2, 3, 4]]",
-	TYPE_OBJECT: "\"res://materials/red.tres\" or null",
+	TYPE_OBJECT: "\"res://materials/red.tres\", {\"$new\": \"BoxMesh\", \"properties\": {\"size\": [1, 2, 1]}} or null",
 }
 
 static var _number_re: RegEx = _compile("^[+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$")
@@ -101,6 +110,8 @@ static var _hex_re: RegEx = _compile("^(#?)([0-9a-fA-F]+)$")
 static var _color_name_re: RegEx = _compile("^[A-Za-z][A-Za-z0-9_ ]*$")
 static var _base64_re: RegEx = _compile("^[A-Za-z0-9+/]*={0,2}$")
 static var _element_hint_re: RegEx = _compile("^([0-9]+)(?:/([0-9]+))?:(.*)$")
+## How many {"$new": ...} values the parser is inside right now.
+static var _new_level: int = 0
 
 
 static func _compile(pattern: String) -> RegEx:
@@ -134,10 +145,13 @@ static func parse_property(value: Variant, property: Dictionary, path: String = 
 static func to_error(result: Dictionary, what: String) -> Errors.McpError:
 	var expected: String = str(result.get("expected", ""))
 	var message: String = str(result.get("message", "Invalid value."))
+	var data: Dictionary = {"path": result.get("path", "value"), "expected": expected}
+	if result.has("suggestions"):
+		data["suggestions"] = result["suggestions"]
 	return Errors.invalid_params(
 		"The value for %s is not a valid %s." % [what, expected],
 		message,
-		{"path": result.get("path", "value"), "expected": expected}
+		data
 	)
 
 
@@ -988,7 +1002,7 @@ static func _parse_untyped(value: Variant, path: String, depth: int) -> Dictiona
 				if dict["$string"] is String:
 					return _ok(dict["$string"])
 				return _fail(path + ".$string", "String", dict["$string"])
-			if dict.has("$resource"):
+			if dict.has("$resource") or dict.has("$new"):
 				return _parse_object(value, PROPERTY_HINT_NONE, "", "", path)
 			if dict.size() == 1 and dict.has("$base64"):
 				return _parse_base64(value, path)
@@ -1024,10 +1038,12 @@ static func _parse_object(value: Variant, hint: int, hint_string: String, class_
 		source = value
 	elif value is Dictionary:
 		var dict: Dictionary = value
+		if dict.has("$new"):
+			return _parse_new(dict, classes, label, path)
 		for key: Variant in dict:
 			var key_text: String = str(key)
 			if key_text != "$resource" and key_text != "class":
-				return _fail(path, label, value, "Resources are a res:// or uid:// path, {\"$resource\": \"res://...\"} or null.")
+				return _fail(path, label, value, "Resources are a res:// or uid:// path, {\"$resource\": \"res://...\"}, {\"$new\": \"Class\", \"properties\": {...}} or null.")
 		if not dict.has("$resource") or not dict["$resource"] is String:
 			return _fail(path, label, value, "Resources are a res:// or uid:// path, {\"$resource\": \"res://...\"} or null. Resources without a file cannot be referenced.")
 		source = dict["$resource"]
@@ -1036,7 +1052,7 @@ static func _parse_object(value: Variant, hint: int, hint_string: String, class_
 				return _fail(path + ".class", "String", dict["class"])
 			wanted_class = dict["class"]
 	else:
-		return _fail(path, label, value, "Objects cannot be built from JSON; reference a resource file by path.")
+		return _fail(path, label, value, "Reference a resource file by path, or create a resource with {\"$new\": \"Class\", \"properties\": {...}}.")
 	var resolved: Variant = _resource_path(source)
 	if resolved is Dictionary:
 		var reason: Dictionary = resolved
@@ -1056,6 +1072,222 @@ static func _parse_object(value: Variant, hint: int, hint_string: String, class_
 		if not fits:
 			return _fail(path, label, value, "%s is a %s, which is not a %s." % [res_path, loaded.get_class(), " or ".join(classes)])
 	return _ok(loaded)
+
+
+# --- new resources ({"$new": ...}) -------------------------------------------
+
+
+## Creates a resource from {"$new": "<class>", "properties": {...}}. classes
+## are the classes the target accepts (empty: any resource). The class is
+## checked first, then the resource is made and each property is parsed for
+## its own type and set, in the order given (so a property that adds others,
+## such as Curve.point_count, can come before them). Nothing outside the new
+## resource is touched; a failure returns before the resource is used.
+static func _parse_new(dict: Dictionary, classes: PackedStringArray, label: String, path: String) -> Dictionary:
+	for key: Variant in dict:
+		var key_text: String = str(key)
+		if key_text != "$new" and key_text != "properties":
+			return _fail(path, label, dict, "A new resource is {\"$new\": \"Class\", \"properties\": {...}}; %s is not allowed there." % JSON.stringify(_clip(key_text, 30)), _new_example(classes))
+	var class_value: Variant = dict["$new"]
+	if not class_value is String or str(class_value).strip_edges().is_empty():
+		return _fail(path + ".$new", "a Resource class name", class_value, "", _new_example(classes))
+	var properties_value: Variant = dict.get("properties", {})
+	if properties_value == null:
+		properties_value = {}
+	if not properties_value is Dictionary:
+		return _fail(path + ".properties", "an object of property name to value", properties_value, "", _new_example(classes))
+	if _new_level >= MAX_NEW_DEPTH:
+		return _fail(path, label, dict, "New resources may be nested at most %d levels deep." % MAX_NEW_DEPTH)
+	var class_text: String = str(class_value).strip_edges()
+	var resolved: Dictionary = _new_class(class_text)
+	if resolved.has("error"):
+		var candidates: Array = _suggest_new_classes(class_text, classes)
+		var reason: String = str(resolved["error"])
+		if not candidates.is_empty():
+			reason += " Did you mean %s?" % ", ".join(PackedStringArray(candidates))
+		var unknown: Dictionary = _fail(path + ".$new", label, class_value, reason)
+		if not candidates.is_empty():
+			unknown["suggestions"] = candidates
+		return unknown
+	var native: String = resolved["native"]
+	if not classes.is_empty() and not _new_class_fits(class_text, native, classes):
+		var fitting: Array = _fitting_new_classes(classes)
+		var wrong_reason: String = "A %s is not a %s." % [class_text, " or ".join(classes)]
+		if not fitting.is_empty():
+			wrong_reason += " Classes that fit: %s." % ", ".join(PackedStringArray(fitting))
+		var wrong: Dictionary = _fail(path + ".$new", label, class_value, wrong_reason)
+		if not fitting.is_empty():
+			wrong["suggestions"] = fitting
+		return wrong
+	var created: Object = ClassDB.instantiate(native)
+	if not created is Resource:
+		return _fail(path + ".$new", label, class_value, "A %s could not be created." % class_text)
+	var resource: Resource = created
+	var script: Variant = resolved["script"]
+	if script is Script:
+		resource.set_script(script)
+	var properties: Dictionary = properties_value
+	_new_level += 1
+	var result: Dictionary = _set_new_properties(resource, properties, path + ".properties")
+	_new_level -= 1
+	if not result["ok"]:
+		return result
+	return _ok(resource)
+
+
+static func _set_new_properties(resource: Resource, properties: Dictionary, path: String) -> Dictionary:
+	for key: Variant in properties:
+		var name: String = str(key)
+		var key_path: String = "%s.%s" % [path, name]
+		var infos: Dictionary = {}
+		for info: Dictionary in resource.get_property_list():
+			var structure: int = info["usage"]
+			if (structure & (PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP)) == 0 and not infos.has(str(info["name"])):
+				infos[str(info["name"])] = info
+		if NEW_MANAGED_PROPERTIES.has(name):
+			return _fail(key_path, "a property of %s" % resource.get_class(), properties[key], "%s cannot be set on a new resource." % name)
+		if not infos.has(name):
+			var names: Array = []
+			for candidate: String in infos:
+				var candidate_info: Dictionary = infos[candidate]
+				var candidate_usage: int = candidate_info["usage"]
+				if (candidate_usage & (PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_STORAGE)) != 0 and not NEW_MANAGED_PROPERTIES.has(candidate):
+					names.append(candidate)
+			var unknown: Dictionary = {
+				"ok": false,
+				"message": "%s: %s has no property %s." % [key_path, resource.get_class(), name],
+				"expected": "a property of %s" % resource.get_class(),
+				"path": key_path,
+			}
+			var suggestions: Array = PropertyAccess.suggest(name, names)
+			if not suggestions.is_empty():
+				unknown["message"] = str(unknown["message"]) + " Did you mean %s?" % ", ".join(PackedStringArray(suggestions))
+				unknown["suggestions"] = suggestions
+			return unknown
+		var info: Dictionary = infos[name]
+		var usage: int = info["usage"]
+		if (usage & PROPERTY_USAGE_READ_ONLY) != 0 or (usage & (PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_STORAGE)) == 0:
+			return _fail(key_path, "a property of %s" % resource.get_class(), properties[key], "%s cannot be set: it is read-only or not an editable property." % name)
+		var type: int = info.get("type", TYPE_NIL)
+		var hint: int = info.get("hint", PROPERTY_HINT_NONE)
+		var hint_string: String = str(info.get("hint_string", ""))
+		var class_name_text: String = str(info.get("class_name", ""))
+		var parsed: Dictionary = _parse(properties[key], type, hint, hint_string, class_name_text, key_path, 0)
+		if not parsed["ok"]:
+			return parsed
+		resource.set(name, parsed["value"])
+	return _ok(resource)
+
+
+## {"native", "script"} for a class a new resource can be made of, or
+## {"error"}.
+static func _new_class(class_text: String) -> Dictionary:
+	if ClassDB.class_exists(class_text):
+		if class_text != "Resource" and not ClassDB.is_parent_class(class_text, "Resource"):
+			return {"error": "%s is not a Resource class; only resources can be created in a value." % class_text}
+		if not ClassDB.can_instantiate(class_text):
+			return {"error": "%s is abstract and cannot be created." % class_text}
+		if ClassDB.class_get_api_type(class_text) != ClassDB.API_CORE:
+			return {"error": "%s is an editor class and cannot be created in a value." % class_text}
+		return {"native": class_text, "script": null}
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		if str(entry.get("class", "")) != class_text:
+			continue
+		var script: Script = ResourceLoader.load(str(entry.get("path", ""))) as Script
+		if script == null:
+			return {"error": "The script of the class %s could not be loaded." % class_text}
+		var native: String = str(script.get_instance_base_type())
+		if native != "Resource" and not ClassDB.is_parent_class(native, "Resource"):
+			return {"error": "%s extends %s, which is not a Resource class." % [class_text, native]}
+		if not ClassDB.can_instantiate(native):
+			return {"error": "%s extends the abstract class %s." % [class_text, native]}
+		return {"native": native, "script": script}
+	return {"error": "There is no Resource class named %s." % class_text}
+
+
+## True when a class (engine or script) is one of classes or inherits one.
+static func _new_class_fits(class_text: String, native: String, classes: PackedStringArray) -> bool:
+	for wanted: String in classes:
+		if wanted == class_text or wanted == native or wanted == "Resource":
+			return true
+		if ClassDB.class_exists(wanted) and ClassDB.is_parent_class(native, wanted):
+			return true
+		if _global_class_inherits(class_text, wanted, 0):
+			return true
+	return false
+
+
+static func _global_class_inherits(class_text: String, wanted: String, depth: int) -> bool:
+	if depth > 32:
+		return false
+	if class_text == wanted:
+		return true
+	if ClassDB.class_exists(class_text):
+		return ClassDB.is_parent_class(class_text, wanted)
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		if str(entry.get("class", "")) == class_text:
+			return _global_class_inherits(str(entry.get("base", "")), wanted, depth + 1)
+	return false
+
+
+## Up to five creatable resource classes that fit classes (any resource when
+## empty) and look like class_text.
+## Up to eight classes that fit, in name order (the start of the list), for
+## a class that exists but is of the wrong kind.
+static func _fitting_new_classes(classes: PackedStringArray) -> Array:
+	var all: Array = _new_candidates(classes)
+	all.sort()
+	return all.slice(0, 8)
+
+
+static func _new_candidates(classes: PackedStringArray) -> Array:
+	var bases: PackedStringArray = classes if not classes.is_empty() else PackedStringArray(["Resource"])
+	var candidates: Array = []
+	for base: String in bases:
+		if not ClassDB.class_exists(base):
+			continue
+		var names: PackedStringArray = PackedStringArray([base])
+		names.append_array(ClassDB.get_inheriters_from_class(base))
+		for name: String in names:
+			# Placeholder classes stand in for classes of missing modules; never useful here.
+			if ClassDB.can_instantiate(name) and ClassDB.class_get_api_type(name) == ClassDB.API_CORE and not name.begins_with("Placeholder") and not candidates.has(name):
+				candidates.append(name)
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		var global_name: String = str(entry.get("class", ""))
+		for base: String in bases:
+			if _global_class_inherits(global_name, base, 0) and not candidates.has(global_name):
+				candidates.append(global_name)
+	return candidates
+
+
+static func _suggest_new_classes(class_text: String, classes: PackedStringArray) -> Array:
+	var candidates: Array = _new_candidates(classes)
+	if not classes.is_empty() and candidates.size() <= 5:
+		candidates.sort()
+		return candidates
+	var scored: Array = []
+	var wanted: String = class_text.to_lower()
+	for candidate: String in candidates:
+		var score: float = wanted.similarity(candidate.to_lower())
+		if candidate.to_lower().contains(wanted) and wanted.length() >= 3:
+			score = maxf(score, 0.5)
+		if score > 0.2:
+			scored.append([score, candidate])
+	scored.sort_custom(func(a: Array, b: Array) -> bool:
+		var sa: float = a[0]
+		var sb: float = b[0]
+		return sa > sb if sa != sb else str(a[1]) < str(b[1]))
+	var out: Array = []
+	for item: Array in scored.slice(0, 5):
+		out.append(item[1])
+	return out
+
+
+static func _new_example(classes: PackedStringArray) -> String:
+	var class_text: String = "Gradient"
+	if not classes.is_empty() and ClassDB.class_exists(classes[0]) and ClassDB.can_instantiate(classes[0]):
+		class_text = classes[0]
+	return "{\"$new\": \"%s\", \"properties\": {}}" % class_text
 
 
 ## True when resource has a script whose global class (or a base of it) is

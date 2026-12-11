@@ -64,7 +64,7 @@ From `get_project_settings` on the test fixture:
 
 A tool that takes a Godot value knows the type it needs (for a project setting, the setting's current type and its property hint) and reads the JSON value for that type. The rules are strict: a value of the wrong kind is refused with a message that says what to send instead, never silently converted.
 
-The parser never evaluates text. It does not use `str_to_var`, `Expression` or anything else that can build objects or run code; constructor strings are read by a small tokenizer that accepts a type name from the list below and plain numbers, nothing else. The only objects it returns are resources loaded from files you name.
+The parser never evaluates text. It does not use `str_to_var`, `Expression` or anything else that can build objects or run code; constructor strings are read by a small tokenizer that accepts a type name from the list below and plain numbers, nothing else. The only objects it returns are resources loaded from files you name and new resources of classes you name with `$new`.
 
 ### Accepted forms
 
@@ -87,12 +87,38 @@ The parser never evaluates text. It does not use `str_to_var`, `Expression` or a
 | `PackedByteArray` | array of numbers from 0 to 255, or `{"$base64": "AP8="}` | |
 | Other packed arrays | an array whose elements are read as `int` (32 or 64 bits), `float`, `String`, `Vector2`, `Vector3`, `Vector4` or `Color` | |
 | `Dictionary` | a JSON object. Typed dictionaries parse each key (from its string form, so `"3"` for an `int` key and `"Vector2i(1, 2)"` for a `Vector2i` key) and each value with their types | non-objects |
-| `Object` (a resource property) | `null` (clears), a `res://` or `uid://` path, or `{"$resource": "res://..."}` (an optional `"class"` must match). The file must exist, load as a resource, and be of the class the property asks for | other schemes and relative paths, missing files, files that are not resources, resources of the wrong class, `{"$resource": null}`, every other object form; non-resource objects (nodes) cannot be set from JSON |
+| `Object` (a resource property) | `null` (clears), a `res://` or `uid://` path, `{"$resource": "res://..."}` (an optional `"class"` must match), or a new resource `{"$new": "<class>", "properties": {...}}` ([below](#new-resources)). The file must exist, load as a resource, and be of the class the property asks for | other schemes and relative paths, missing files, files that are not resources, resources of the wrong class, `{"$resource": null}`, every other object form; non-resource objects (nodes) cannot be set from JSON |
 | Untyped (`Variant`) | JSON values as they are, except: whole numbers become `int`; a string that is a complete constructor of a type above becomes that type; a string starting with `#` that is a valid hex colour becomes a `Color`; `{"$string": "..."}` keeps a string literally; `{"$resource": ...}` loads a resource; `{"$base64": ...}` gives a `PackedByteArray`. Arrays and objects are read the same way, element by element | a broken constructor of a known type (`"Vector2(1, x)"`; send `{"$string": ...}` to store such text), the output-only forms `$node`, `$object`, `$callable`, `$signal`, `$rid`, `$bytes`, `$truncated` |
 
 `Callable`, `Signal` and `RID` cannot be set from JSON.
 
 Constructor strings are `TypeName(n, n, ...)` for the types above only, with optional spaces. Each argument is a plain number: an integer, a decimal, an exponent (`1e-30`, `3.4e+38`), `inf`, `-inf`, `inf_neg` or `nan`. Nested calls, names and anything else are refused. Strings longer than 4096 characters are never read as constructors, and values nested deeper than 64 levels are refused.
+
+### New resources
+
+`{"$new": "<Resource class>", "properties": {...}}` creates a new resource wherever a resource value is accepted: node properties (`update_property`, `add_node` properties, the visual tools), resource properties (`create_resource`, `edit_resource`), shader sampler parameters (`set_shader_param`, `assign_shader_material` params), elements of typed resource arrays, and the running game (`set_game_node_property`). In a scene or resource file it is saved as a built-in sub-resource.
+
+```json
+{"$new": "GradientTexture1D", "properties": {"width": 128, "gradient": {"$new": "Gradient", "properties": {"colors": ["red", "blue"]}}}}
+```
+
+- The class is an engine class that can be created, or a project `class_name` that extends `Resource`. It must fit the property: `{"$new": "StandardMaterial3D"}` for `mesh` is refused, and the message lists classes that fit. An unknown name gets close names (`BoxMsh`: `Did you mean BoxMesh, Mesh, RibbonTrailMesh?`, also in `data.suggestions`). Editor-only classes, nodes and other non-resource classes are refused.
+- `properties` is optional. Its keys are property names of the new resource, read in order with these same rules (so `point_count` before `point_1/position` on a `Curve` works). An unknown property is refused with close names; `resource_path`, `resource_scene_unique_id` and `script` are not allowed there.
+- New resources nest up to 4 levels (a `$new` inside the properties of a `$new` is level 2).
+- Only `$new` and `properties` are allowed in the object. Nothing is created when any part fails.
+
+The error of a wrong class, as `update_property` returns it:
+
+```json
+{
+  "code": "invalid_params",
+  "message": "The value for the property mesh is not a valid Object (Mesh).",
+  "hint": "value.$new: expected Object (Mesh), got the string \"StandardMaterial3D\". A StandardMaterial3D is not a Mesh. Classes that fit: ArrayMesh, BoxMesh, CapsuleMesh, CylinderMesh, ImmediateMesh, Mesh, PlaneMesh, PointMesh. Example: \"res://materials/red.tres\", {\"$new\": \"BoxMesh\", \"properties\": {\"size\": [1, 2, 1]}} or null",
+  "data": {"path": "value.$new", "expected": "Object (Mesh)", "suggestions": ["ArrayMesh", "BoxMesh", "CapsuleMesh", "CylinderMesh", "ImmediateMesh", "Mesh", "PlaneMesh", "PointMesh"]}
+}
+```
+
+The parser still never evaluates text: `$new` creates an object of a class you name with `ClassDB.instantiate` (or the project class's script) and sets its properties through the same rules, nothing else.
 
 ### Errors
 

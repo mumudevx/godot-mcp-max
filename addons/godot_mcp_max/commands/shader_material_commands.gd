@@ -79,34 +79,13 @@ func _game_call(method: String, params: Dictionary) -> Variant:
 ## The file a material is saved in when it is not built into the scene of
 ## root ("" when it is built in).
 static func _own_file(material: Resource, root: Node) -> String:
-	var file: String = material.resource_path.get_slice("::", 0)
-	if file.is_empty() or (root != null and file == root.scene_file_path):
-		return ""
-	return file
+	return ResourceFiles.own_file(material, root)
 
 
 ## Checks that a material saved in file can be changed and saved there.
 ## Returns the resource to save (the file's own resource) or an error.
 func _file_owner(material: Resource, file: String) -> Variant:
-	if not material.resource_path.contains("::"):
-		return material
-	var extension: String = file.get_extension().to_lower()
-	if ResourceFiles.SCENE_EXTENSIONS.has(extension):
-		return Errors.invalid_params(
-			"The material is built into the scene %s; change it there." % file,
-			"Open %s and address the material through its node." % file,
-			{"resource": file}
-		)
-	if ResourceFiles.is_imported(file):
-		return Errors.invalid_params(
-			"The material is part of the imported asset %s; its changes would be lost on the next import." % file,
-			"Extract the material to its own file in the asset's import settings, or override it on the node with assign_shader_material.",
-			{"resource": file}
-		)
-	var owner: Resource = ResourceLoader.load(file)
-	if owner == null:
-		return Errors.internal("Could not load %s, the file the material is saved in." % file)
-	return owner
+	return ResourceFiles.file_owner(material, file, "material", "override it on the node with assign_shader_material")
 
 
 # --- addressing ------------------------------------------------------------------
@@ -273,7 +252,7 @@ func set_shader_param(params: Dictionary) -> Variant:
 	var changes: Array = []
 	for plan: Dictionary in plans:
 		changes.append(ShaderParams.change_entry(material, plan))
-	var result: Dictionary = {"material": summary, "changes": changes}
+	var result: Dictionary = {"material": summary, "changes": changes, "warnings": ShaderParams.warnings_of(plans)}
 	result.merge(fields)
 	return _merge_flags(result, info.get("flags"))
 
@@ -409,6 +388,7 @@ func assign_shader_material(params: Dictionary) -> Variant:
 		"shared": shared,
 		"replaced": replaced,
 		"params_set": params_set,
+		"warnings": ShaderParams.warnings_of(plans),
 	}
 	result.merge(fields)
 	return _merge_flags(result, info["flags"])

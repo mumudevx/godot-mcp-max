@@ -704,7 +704,7 @@ func set_shader_param(params: Dictionary) -> Variant:
 	var changes: Array = []
 	for plan: Dictionary in plans:
 		changes.append(ShaderParams.change_entry(material, plan))
-	return {"material": summary, "changes": changes, "game": true}
+	return {"material": summary, "changes": changes, "warnings": ShaderParams.warnings_of(plans), "game": true}
 
 
 # --- wait_for_node ---------------------------------------------------------

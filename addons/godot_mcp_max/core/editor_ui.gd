@@ -95,6 +95,19 @@ extends RefCounted
 ##   execute_game_script uses debugger_continue() to resume a game its code
 ##   stopped at a script error; debugger_break() is for tests.
 
+## The visual tools (M4b) use one more:
+## - Node configuration warnings. Node.get_configuration_warnings() is not
+##   bound for scripts (only the _get_configuration_warnings() override of a
+##   script is), so the warnings of engine classes such as GPUParticles3D
+##   ("Nothing is visible because meshes have not been assigned to draw
+##   passes.") cannot be read through the API. The Scene dock shows them as
+##   the tooltip of a button on the node's row in the internal
+##   SceneTreeEditor's Tree ("Node configuration warning:" followed by one
+##   "•" line per warning); node_configuration_warnings() reads that
+##   tooltip, finding the row by its metadata (the node's path, as the dock
+##   stores it). Without the dock (or the row) the warnings are unknown (null)
+##   and the tools say so. Verified on Godot 4.7.2, headless too.
+
 const PROJECT_SETTINGS_EDITOR: String = "ProjectSettingsEditor"
 const SECTIONED_INSPECTOR: String = "SectionedInspector"
 const AUTOLOAD_SETTINGS: String = "EditorAutoloadSettings"
@@ -110,6 +123,9 @@ const NODE_3D_EDITOR_VIEWPORT: String = "Node3DEditorViewport"
 const CANVAS_ITEM_EDITOR: String = "CanvasItemEditor"
 const EDITOR_ZOOM_WIDGET: String = "EditorZoomWidget"
 const SURFACE_INPUT_METHOD: String = "_sinput"
+const SCENE_TREE_EDITOR: String = "SceneTreeEditor"
+const SCENE_TREE_DOCK: String = "SceneTreeDock"
+const WARNING_BULLET: String = "•"
 
 static var _cache: Dictionary[String, int] = {}
 
@@ -608,3 +624,45 @@ static func debugger_continue(session: EditorDebuggerSession) -> void:
 static func debugger_break(session: EditorDebuggerSession) -> void:
 	if session != null and session.is_active():
 		session.send_message("break", [])
+
+
+## The configuration warnings the Scene dock shows for node (an Array of
+## strings, empty when there are none), or null when the dock or the node's
+## row was not found. Waits a few frames so the dock has caught up with
+## changes made just before.
+static func node_configuration_warnings(node: Node) -> Variant:
+	node.update_configuration_warnings()
+	var tree_loop: SceneTree = Engine.get_main_loop() as SceneTree
+	for i: int in 3:
+		await tree_loop.process_frame
+	var dock: Node = find_node(SCENE_TREE_DOCK)
+	if dock == null:
+		return null
+	var editor: Node = find_node(SCENE_TREE_EDITOR, dock)
+	if editor == null:
+		return null
+	var tree: Tree = null
+	for child: Node in editor.get_children(true):
+		if child is Tree:
+			tree = child
+			break
+	if tree == null or tree.get_root() == null:
+		return null
+	var wanted: NodePath = node.get_path()
+	var stack: Array[TreeItem] = [tree.get_root()]
+	while not stack.is_empty():
+		var item: TreeItem = stack.pop_back()
+		var meta: Variant = item.get_metadata(0)
+		if meta is NodePath and NodePath(str(meta)) == wanted:
+			var out: Array = []
+			for b: int in item.get_button_count(0):
+				var tooltip: String = item.get_button_tooltip_text(0, b)
+				if not tooltip.contains(WARNING_BULLET):
+					continue
+				for line: String in tooltip.split("\n"):
+					var text: String = line.strip_edges()
+					if text.begins_with(WARNING_BULLET):
+						out.append(text.trim_prefix(WARNING_BULLET).strip_edges())
+			return out
+		stack.append_array(item.get_children())
+	return null

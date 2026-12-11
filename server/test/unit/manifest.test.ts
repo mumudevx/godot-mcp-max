@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the eighty-eight M0 to M4a tools, all stable", () => {
+  it("has unique names and exactly the one hundred and one M0 to M4b tools with their statuses", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -151,6 +151,19 @@ describe("the shipped manifest", () => {
       ["assign_shader_material", "shader", "stable"],
       ["set_shader_param", "shader", "stable"],
       ["get_shader_params", "shader", "stable"],
+      ["add_mesh_instance", "visual", "stable"],
+      ["set_material_3d", "visual", "stable"],
+      ["setup_lighting", "visual", "stable"],
+      ["setup_environment", "visual", "stable"],
+      ["setup_camera_3d", "visual", "stable"],
+      ["add_gridmap", "visual", "stable"],
+      ["get_gridmap_info", "visual", "stable"],
+      ["focus_node", "visual", "stable"],
+      ["create_particles", "visual", "stable"],
+      ["set_particle_material", "visual", "stable"],
+      ["set_particle_color_gradient", "visual", "stable"],
+      ["apply_particle_preset", "visual", "stable"],
+      ["get_particle_info", "visual", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

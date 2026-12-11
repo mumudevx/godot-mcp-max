@@ -412,7 +412,7 @@ describe("value parser: resources (Object targets)", () => {
     await rejects({ $resource: null, class: "BoxShape3D" }, "Object", /Resources without a file cannot be referenced/, material);
     await rejects({ $object: "Node" }, "Object", /Resources are a res:\/\/ or uid:\/\/ path/, material);
     await rejects({ $resource: "res://resources/materials/red.tres", class: "Texture2D" }, "Object", /is a StandardMaterial3D, not a Texture2D/, material);
-    await rejects(5, "Object", /Objects cannot be built from JSON; reference a resource file by path\. Example: "res:\/\/materials\/red\.tres" or null/, material);
+    await rejects(5, "Object", /Reference a resource file by path, or create a resource with \{"\$new": "Class", "properties": \{\.\.\.\}\}\. Example: "res:\/\/materials\/red\.tres", \{"\$new": "BoxMesh"/, material);
     await rejects("res://main.tscn", "Object", /Only resources can be set from JSON; Node is not a Resource class/, { hint: "resource_type", hint_string: "Node" });
   });
 });

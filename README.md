@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game) and M4a (resources and shaders). Eighty-eight tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders) and M4b (3D scene helpers and particles). One hundred and one tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -132,7 +132,25 @@ In the `shader` toolset (see [docs/wiki/Shader.md](docs/wiki/Shader.md)):
 | `set_shader_param` | Sets uniforms in the editor (undoable) or, with `game: true`, in the running game. |
 | `get_shader_params` | The uniforms of a material with their current values, in the editor or the game. |
 
-Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept.
+In the `visual` toolset (see [docs/wiki/Visual.md](docs/wiki/Visual.md)):
+
+| Tool | What it does |
+|---|---|
+| `add_mesh_instance` | Adds a mesh (a primitive or a mesh file) with a new or file material and static collision; one undo step. |
+| `set_material_3d` | Edits or creates the `StandardMaterial3D` of a mesh with friendly keys, or assigns a material file. |
+| `setup_lighting` | Lights a scene from a preset (sunny day, sunset, night, studio, ...) and overrides; calling twice gives the same scene. |
+| `setup_environment` | Sets sky, ambient light, tonemap and effects of the scene's `WorldEnvironment` from a preset and grouped overrides; warns about features the renderer ignores. |
+| `setup_camera_3d` | Creates or updates a `Camera3D`, aimed at a point or copied from the editor view. |
+| `add_gridmap` | Creates a `GridMap` and paints cells and boxes by item name or id, with orientations. |
+| `get_gridmap_info` | A `GridMap`'s items with use counts, bounds and cells. |
+| `focus_node` | Selects a node and moves the 2D or 3D editor view so the node fills it. |
+| `create_particles` | Adds a GPU or CPU, 3D or 2D particle system that shows coloured particles at once, optionally from one of ten presets. |
+| `set_particle_material` | Changes particle settings with the same friendly keys for all four particle classes, the draw setup, or a particles shader. |
+| `set_particle_color_gradient` | Sets the colour ramp over lifetime or the initial colour ramp, with alpha fades. |
+| `apply_particle_preset` | Turns a particle system into a preset (fire, smoke, sparks, explosion, rain, snow, ...), scaled and tinted. |
+| `get_particle_info` | Settings, ramps, draw setup, bounds and the Scene dock's configuration warnings of a particle system. |
+
+Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept; `{"$new": "Class", "properties": {...}}` creates a new resource wherever a resource is accepted.
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md); the per-tool tracker is [docs/TOOLS.md](docs/TOOLS.md). Tool documentation lives in [docs/wiki](docs/wiki/Home.md).
 
@@ -240,10 +258,10 @@ The integration and e2e suites need Godot. They use `godot` from `PATH`, or the 
 GODOT_BIN=/path/to/Godot npm run test:integration
 ```
 
-Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel tests (`screenshots`, `runtime-pixels`, `shader-pixels`), which run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and open normal editor and game windows to check real pixels:
+Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel tests (`screenshots`, `runtime-pixels`, `shader-pixels`, `visual-pixels`, `m4-acceptance`), which run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and open normal editor and game windows to check real pixels:
 
 ```sh
-GODOT_MCP_MAX_WINDOWED_TESTS=1 npx vitest run --project integration test/integration/screenshots.test.ts test/integration/runtime-pixels.test.ts test/integration/shader-pixels.test.ts
+GODOT_MCP_MAX_WINDOWED_TESTS=1 npx vitest run --project integration test/integration/screenshots.test.ts test/integration/runtime-pixels.test.ts test/integration/shader-pixels.test.ts test/integration/visual-pixels.test.ts test/integration/m4-acceptance.test.ts
 ``` Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
 
 Games started by the scene and runtime tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too. The runtime picture tools are tested with a generated stand-in image (`GODOT_MCP_MAX_TEST_SCREENSHOT=generated`); their tests with a real game window run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1`.
