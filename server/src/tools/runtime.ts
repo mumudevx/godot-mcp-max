@@ -344,13 +344,13 @@ async function withImage(result: Record<string, unknown>): Promise<RichResult> {
 }
 
 const HEADLESS_NOTE =
-  "A game run with --headless draws nothing: the call fails with headless_game (remove --headless from " +
-  "Project Settings > Editor > Run > Main Run Args and play again).";
+  "Needs a windowed game: a game run with --headless draws nothing, so the call fails with headless_game " +
+  "(remove --headless from Project Settings > Editor > Run > Main Run Args and play again).";
 
 export const getGameScreenshot = defineTool({
   name: "get_game_screenshot",
   toolset: "runtime",
-  status: "wip",
+  status: "stable",
   title: "Screenshot the running game",
   description:
     "Captures the running game's window (its root viewport, the next frame drawn) and returns it as an image, " +
@@ -386,7 +386,7 @@ interface CapturedFrame {
 export const captureFrames = defineTool({
   name: "capture_frames",
   toolset: "runtime",
-  status: "wip",
+  status: "stable",
   title: "Capture a few frames of the running game",
   description:
     "Captures count frames of the running game, interval_frames apart, scaled to max_size, and returns them as " +
@@ -436,7 +436,7 @@ export const captureFrames = defineTool({
 export const recordFrames = defineTool({
   name: "record_frames",
   toolset: "runtime",
-  status: "wip",
+  status: "stable",
   title: "Record the running game to PNG frames",
   description:
     "Records the running game for duration_ms at fps frames per second into numbered PNG files " +

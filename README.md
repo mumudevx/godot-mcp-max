@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools) and M3 (the running game). Seventy-two tools are available; five more are in progress (`wip`, registered with `GODOT_MCP_MAX_INCLUDE_WIP=1`). In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game) and M4a (resources and shaders). Eighty-eight tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -89,9 +89,9 @@ In the `editor` toolset:
 | `set_auto_dismiss` | Closes blocking editor dialogs as they appear and records them. |
 | `show_editor_dock` | Brings a main screen, dock or bottom panel to the front. |
 | `get_editor_camera` | Reads the 3D or 2D editor view. |
+| `set_editor_camera` | Moves the 3D or 2D editor view with the editor's own navigation. |
+| `get_editor_screenshot` | Screenshot of the editor window, the 3D view or the 2D view, as an image. Needs a windowed editor. |
 | `compare_screenshots` | Pixel comparison of two images with changed ratio, bounding box, regions and a diff image. |
-
-In progress (`wip`): `set_editor_camera` (moves the editor view; tested headless only) and `get_editor_screenshot` (returns an image; needs a windowed editor, not yet tested there).
 
 In the `runtime` toolset, for the game the editor runs (see [docs/wiki/Runtime.md](docs/wiki/Runtime.md)):
 
@@ -107,8 +107,30 @@ In the `runtime` toolset, for the game the editor runs (see [docs/wiki/Runtime.m
 | `get_autoload` | The autoloads as the game has them, or one autoload's properties. |
 | `get_performance_monitors` | The game's Performance monitors, once or over several frames. |
 | `get_editor_performance` | The editor's own Performance monitors. |
+| `get_game_screenshot` | Screenshot of the running game, as an image. Needs a windowed game. |
+| `capture_frames` | A few frames of the running game, a set number of frames apart, as images. Needs a windowed game. |
+| `record_frames` | Records the running game to numbered PNG files. Needs a windowed game. |
 
-In progress (`wip`): `get_game_screenshot`, `capture_frames` and `record_frames` (pictures of the game; a headless game draws nothing, and the windowed tests have not been run yet).
+In the `resource` toolset (see [docs/wiki/Resource.md](docs/wiki/Resource.md)):
+
+| Tool | What it does |
+|---|---|
+| `read_resource` | Properties and sub-resources of a resource file, the files that use it, and whether the editor holds unsaved changes. |
+| `create_resource` | Creates a `.tres` or `.res` of an engine class or a project `class_name`, with initial values. |
+| `edit_resource` | Changes properties of a resource file (nested built-in sub-resources too) as one undo step; open scenes using it follow. |
+| `get_resource_preview` | The editor's thumbnail of a material, mesh, texture or other resource, as an image. Needs a windowed editor. |
+| `wait_for_import` | Waits until copied-in assets are imported and reports each one as imported, failed or pending. |
+
+In the `shader` toolset (see [docs/wiki/Shader.md](docs/wiki/Shader.md)):
+
+| Tool | What it does |
+|---|---|
+| `create_shader` | Writes a shader from text or one of 21 templates, and compiles it: errors with lines, uniforms. |
+| `read_shader` | Lines of a shader or include, its includes, compile errors and uniforms with types, hints and defaults. |
+| `edit_shader` | Changes a shader like `edit_script`; materials in open scenes show the new code at once. |
+| `assign_shader_material` | Gives a node a `ShaderMaterial` with a shader (type checked against the slot), optionally with values; one undo step. |
+| `set_shader_param` | Sets uniforms in the editor (undoable) or, with `game: true`, in the running game. |
+| `get_shader_params` | The uniforms of a material with their current values, in the editor or the game. |
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept.
 
@@ -218,7 +240,11 @@ The integration and e2e suites need Godot. They use `godot` from `PATH`, or the 
 GODOT_BIN=/path/to/Godot npm run test:integration
 ```
 
-Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The one exception is the windowed screenshot test, which runs only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and opens a normal editor window. Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
+Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel tests (`screenshots`, `runtime-pixels`, `shader-pixels`), which run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and open normal editor and game windows to check real pixels:
+
+```sh
+GODOT_MCP_MAX_WINDOWED_TESTS=1 npx vitest run --project integration test/integration/screenshots.test.ts test/integration/runtime-pixels.test.ts test/integration/shader-pixels.test.ts
+``` Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
 
 Games started by the scene and runtime tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too. The runtime picture tools are tested with a generated stand-in image (`GODOT_MCP_MAX_TEST_SCREENSHOT=generated`); their tests with a real game window run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1`.
 

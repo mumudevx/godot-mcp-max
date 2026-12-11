@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the seventy-two stable tools with input schemas", async () => {
+  it("lists the eighty-eight stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -126,6 +126,8 @@ describe("MCP server over the fake editor", () => {
       "set_auto_dismiss",
       "show_editor_dock",
       "get_editor_camera",
+      "set_editor_camera",
+      "get_editor_screenshot",
       "compare_screenshots",
       "get_game_scene_tree",
       "get_game_node_properties",
@@ -137,6 +139,20 @@ describe("MCP server over the fake editor", () => {
       "get_autoload",
       "get_performance_monitors",
       "get_editor_performance",
+      "get_game_screenshot",
+      "capture_frames",
+      "record_frames",
+      "read_resource",
+      "create_resource",
+      "edit_resource",
+      "get_resource_preview",
+      "wait_for_import",
+      "create_shader",
+      "read_shader",
+      "edit_shader",
+      "assign_shader_material",
+      "set_shader_param",
+      "get_shader_params",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);

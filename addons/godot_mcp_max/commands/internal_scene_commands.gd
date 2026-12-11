@@ -37,11 +37,16 @@ func register(router: CommandRouter) -> void:
 	router.register("internal.game_state", game_state)
 	router.register("internal.set_play_auto_save", set_play_auto_save)
 	router.register("internal.scene_dump", scene_dump)
+	router.register("internal.global_history", func(_params: Dictionary) -> Variant: return global_history())
 
 
 ## Undoes one step of a scene's history (default: the current scene).
 ## Returns {"done", "action", "history", "unsaved"}.
+## With history "global", undoes a step of the editor's global history
+## (edits of resource files) instead.
 func undo(params: Dictionary) -> Variant:
+	if params.get("history") == "global":
+		return _global_step(true)
 	var target: Variant = await SceneAccess.target(params, _log_buffer)
 	if target is Errors.McpError:
 		return target
@@ -55,6 +60,8 @@ func undo(params: Dictionary) -> Variant:
 ## Redoes one step of a scene's history. Returns {"done", "action",
 ## "history", "unsaved"}.
 func redo(params: Dictionary) -> Variant:
+	if params.get("history") == "global":
+		return _global_step(false)
 	var target: Variant = await SceneAccess.target(params, _log_buffer)
 	if target is Errors.McpError:
 		return target
@@ -63,6 +70,32 @@ func redo(params: Dictionary) -> Variant:
 	out["history"] = Undo.describe(root)
 	out["unsaved"] = SceneAccess.is_unsaved(root)
 	return out
+
+
+## Undoes or redoes one step of the global history. Returns {"done",
+## "action", "history": {"history_count", "current_action", "has_undo",
+## "has_redo"}}.
+static func _global_step(undo_step: bool) -> Dictionary:
+	var manager: EditorUndoRedoManager = EditorInterface.get_editor_undo_redo()
+	var history: UndoRedo = manager.get_history_undo_redo(EditorUndoRedoManager.GLOBAL_HISTORY)
+	var name: String = history.get_current_action_name()
+	var done: bool = history.undo() if undo_step else history.redo()
+	if not undo_step and done:
+		name = history.get_current_action_name()
+	return {"done": done, "action": name if done else "", "history": global_history()}
+
+
+## {"history_count", "current_action", "has_undo", "has_redo"} of the global
+## history.
+static func global_history() -> Dictionary:
+	var manager: EditorUndoRedoManager = EditorInterface.get_editor_undo_redo()
+	var history: UndoRedo = manager.get_history_undo_redo(EditorUndoRedoManager.GLOBAL_HISTORY)
+	return {
+		"history_count": history.get_history_count(),
+		"current_action": history.get_current_action_name(),
+		"has_undo": history.has_undo(),
+		"has_redo": history.has_redo(),
+	}
 
 
 ## The editor's scene state: {"current", "tabs": [{"path", "name",

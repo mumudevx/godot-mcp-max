@@ -184,7 +184,7 @@ static func plan_property(root: Node, node: Node, path_text: String, raw_value: 
 	if not file.is_empty():
 		return Errors.invalid_params(
 			"%s goes through a resource saved in its own file (%s); editing it here would change every scene that uses the file." % [path_text.strip_edges(), file],
-			"Give the node its own resource with add_resource, or edit the resource file itself.",
+			"Give the node its own resource with add_resource, or change the resource file with edit_resource.",
 			{"property": path_text.strip_edges(), "resource": file}
 		)
 	var target_info: Dictionary = found["info"]
@@ -266,8 +266,31 @@ func get_node_properties(params: Dictionary) -> Variant:
 	var changed_only: bool = changed_param
 	var category: String = category_param
 	var limit: int = limit_param
+	var read: Variant = describe_properties(node, names, changed_only, category, limit)
+	if read is Errors.McpError:
+		return read
+	var described: Dictionary = read
+	var result: Dictionary = {"path": SceneAccess.node_path(root, node), "type": node.get_class()}
+	result.merge(described)
+	var script: Variant = NodeRules.script_path(node)
+	if script != null:
+		result["script"] = script
+	var flags: Dictionary = info["flags"]
+	result.merge(flags)
+	return result
 
-	var listed: Array[Dictionary] = list_properties(node)
+
+## The properties part of get_node_properties for any object (a node or a
+## resource): {"properties": {name: {...}}, "total", "truncated"} or an
+## error. names picks properties (property paths allowed); otherwise every
+## listed property, changed ones only with changed_only, of one category
+## when category is not "". Properties named in skip are not listed (they
+## can still be read by name).
+static func describe_properties(node: Object, names: PackedStringArray, changed_only: bool, category: String, limit: int, skip: PackedStringArray = PackedStringArray()) -> Variant:
+	var listed: Array[Dictionary] = []
+	for entry: Dictionary in list_properties(node):
+		if not skip.has(str(entry["name"])):
+			listed.append(entry)
 	if not category.is_empty():
 		var categories: Array = []
 		for entry: Dictionary in listed:
@@ -313,25 +336,13 @@ func get_node_properties(params: Dictionary) -> Variant:
 	for entry: Dictionary in selected:
 		if category.is_empty() or names.is_empty() or entry["category"] == category:
 			total += 1
-	var result: Dictionary = {
-		"path": SceneAccess.node_path(root, node),
-		"type": node.get_class(),
-		"properties": properties,
-		"total": total,
-		"truncated": total > count,
-	}
-	var script: Variant = NodeRules.script_path(node)
-	if script != null:
-		result["script"] = script
-	var flags: Dictionary = info["flags"]
-	result.merge(flags)
-	return result
+	return {"properties": properties, "total": total, "truncated": total > count}
 
 
 ## The Inspector-visible properties of node in Inspector order: [{"name",
 ## "info", "category", "value", "default"?, "has_default", "changed"}].
 ## Script variables are in category "script".
-static func list_properties(node: Node) -> Array[Dictionary]:
+static func list_properties(node: Object) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var category: String = node.get_class()
 	var attached: Variant = node.get_script()
@@ -383,7 +394,7 @@ static func _category_name(category: String) -> String:
 
 ## [default] of a property, or [] when it has none: the script's default for
 ## script variables, the class default otherwise.
-static func _default_of(node: Node, name: String, is_script: bool, script_defaults: Dictionary) -> Array:
+static func _default_of(node: Object, name: String, is_script: bool, script_defaults: Dictionary) -> Array:
 	if is_script:
 		if script_defaults.has(name):
 			return [script_defaults[name]]
@@ -418,7 +429,7 @@ static func _type_of(info: Variant) -> int:
 
 
 ## An entry for a property path named in names (indexed or not listed).
-static func _entry_for_path(node: Node, name: String, found: Dictionary) -> Dictionary:
+static func _entry_for_path(node: Object, name: String, found: Dictionary) -> Dictionary:
 	var info: Dictionary = found["info"]
 	var entry: Dictionary = {
 		"name": name,

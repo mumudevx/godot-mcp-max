@@ -42,6 +42,9 @@ const DialogWatcher := preload("res://addons/godot_mcp_max/core/dialog_watcher.g
 const SceneDiskState := preload("res://addons/godot_mcp_max/core/scene_disk_state.gd")
 const RuntimeCommands := preload("res://addons/godot_mcp_max/commands/runtime_commands.gd")
 const InternalRuntimeCommands := preload("res://addons/godot_mcp_max/commands/internal_runtime_commands.gd")
+const ResourceCommands := preload("res://addons/godot_mcp_max/commands/resource_commands.gd")
+const ShaderCommands := preload("res://addons/godot_mcp_max/commands/shader_commands.gd")
+const ShaderMaterialCommands := preload("res://addons/godot_mcp_max/commands/shader_material_commands.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -148,6 +151,15 @@ func _enter_tree() -> void:
 	var runtime_commands: RuntimeCommands = RuntimeCommands.new(_game_session, _diagnostics)
 	runtime_commands.register(_router)
 	_command_sets.append(runtime_commands)
+	var resource_commands: ResourceCommands = ResourceCommands.new(_log_buffer)
+	resource_commands.register(_router)
+	_command_sets.append(resource_commands)
+	var shader_commands: ShaderCommands = ShaderCommands.new(_log_buffer)
+	shader_commands.register(_router)
+	_command_sets.append(shader_commands)
+	var shader_material_commands: ShaderMaterialCommands = ShaderMaterialCommands.new(_log_buffer, _game_session)
+	shader_material_commands.register(_router)
+	_command_sets.append(shader_material_commands)
 	_game_log_timer = Timer.new()
 	_game_log_timer.name = "GodotMcpMaxGameLog"
 	_game_log_timer.wait_time = GAME_LOG_POLL_SECONDS

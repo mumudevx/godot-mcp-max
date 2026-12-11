@@ -1,0 +1,6 @@
+[gd_resource type="BoxMesh" load_steps=2 format=3]
+
+[ext_resource type="Material" path="res://resource_fixture/red.tres" id="1_red"]
+
+[resource]
+material = ExtResource("1_red")

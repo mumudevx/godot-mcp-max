@@ -22,9 +22,7 @@ const ReservedNames := preload("res://addons/godot_mcp_max/core/reserved_names.g
 
 const MAX_LIST_LIMIT: int = 2000
 const MAX_READ_LINES: int = 5000
-const MAX_EDITS: int = 500
 const ADDONS_DIR: String = "res://addons"
-const MAX_LINE_NUMBER: int = 1 << 30
 
 var _diagnostics: GdDiagnostics = null
 
@@ -288,7 +286,7 @@ func edit_script(params: Dictionary) -> Variant:
 			"replacements swaps exact text, line_edits replaces line ranges, content replaces the whole file."
 		)
 	var mode: String = modes[0]
-	var checked: Variant = _check_edit_shape(mode, params.get(mode))
+	var checked: Variant = ScriptText.check_edit_shape(mode, params.get(mode))
 	if checked is Errors.McpError:
 		return checked
 	var path_checked: Variant = ScriptFiles.script_path(str(path_param), true)
@@ -300,54 +298,6 @@ func edit_script(params: Dictionary) -> Variant:
 	var result: Variant = await _edit_locked(path, mode, params.get(mode), str(expected), discard_flag)
 	ScriptFiles.unlock(path)
 	return result
-
-
-## Validates the shape of the edit parameter. Returns null or an error.
-static func _check_edit_shape(mode: String, value: Variant) -> Variant:
-	match mode:
-		"content":
-			if not value is String:
-				return Errors.invalid_params("content must be a string.")
-		"replacements":
-			if not value is Array:
-				return Errors.invalid_params("replacements must be a non-empty array of {old_text, new_text, replace_all?}.")
-			var entries: Array = value
-			if entries.is_empty():
-				return Errors.invalid_params("replacements must be a non-empty array of {old_text, new_text, replace_all?}.")
-			if entries.size() > MAX_EDITS:
-				return Errors.invalid_params("replacements may hold at most %d entries." % MAX_EDITS)
-			for i: int in entries.size():
-				var entry: Variant = entries[i]
-				if not entry is Dictionary:
-					return Errors.invalid_params("replacements[%d] must be an object {old_text, new_text, replace_all?}." % i)
-				var dict: Dictionary = entry
-				if not dict.get("old_text") is String or str(dict.get("old_text")).is_empty():
-					return Errors.invalid_params("replacements[%d].old_text must be a non-empty string." % i)
-				if not dict.get("new_text") is String:
-					return Errors.invalid_params("replacements[%d].new_text must be a string." % i)
-				if dict.get("replace_all") != null and not dict.get("replace_all") is bool:
-					return Errors.invalid_params("replacements[%d].replace_all must be true or false." % i)
-		"line_edits":
-			if not value is Array:
-				return Errors.invalid_params("line_edits must be a non-empty array of {start_line, end_line, text}.")
-			var edits: Array = value
-			if edits.is_empty():
-				return Errors.invalid_params("line_edits must be a non-empty array of {start_line, end_line, text}.")
-			if edits.size() > MAX_EDITS:
-				return Errors.invalid_params("line_edits may hold at most %d entries." % MAX_EDITS)
-			for i: int in edits.size():
-				var edit: Variant = edits[i]
-				if not edit is Dictionary:
-					return Errors.invalid_params("line_edits[%d] must be an object {start_line, end_line, text}." % i)
-				var dict: Dictionary = edit
-				for key: String in ["start_line", "end_line"]:
-					var number: Variant = Params.optional_int(dict, key, 0, -MAX_LINE_NUMBER, MAX_LINE_NUMBER)
-					if number is Errors.McpError or dict.get(key) == null:
-						return Errors.invalid_params("line_edits[%d].%s must be an integer." % [i, key])
-					dict[key] = number
-				if not dict.get("text") is String:
-					return Errors.invalid_params("line_edits[%d].text must be a string (\"\" deletes the lines)." % i)
-	return null
 
 
 func _edit_locked(path: String, mode: String, value: Variant, expected: String, discard: bool) -> Variant:
@@ -366,28 +316,12 @@ func _edit_locked(path: String, mode: String, value: Variant, expected: String, 
 	var busy: Errors.McpError = _check_buffer(path, discard)
 	if busy != null:
 		return busy
-	var new_text: String = text
-	var changes: int = 0
-	match mode:
-		"replacements":
-			var replacements: Array = value
-			var applied: Variant = ScriptText.apply_replacements(text, replacements)
-			if applied is Errors.McpError:
-				return applied
-			var replaced: Dictionary = applied
-			new_text = replaced["text"]
-			changes = replaced["changes"]
-		"line_edits":
-			var line_edits: Array = value
-			var bad: Errors.McpError = ScriptText.check_line_edits(line_edits, ScriptText.count_lines(text))
-			if bad != null:
-				return bad
-			var edited: Dictionary = ScriptText.apply_line_edits(text, line_edits)
-			new_text = edited["text"]
-			changes = edited["changes"]
-		"content":
-			new_text = ScriptText.apply_content(text, str(value))
-			changes = 1 if new_text != text else 0
+	var edit: Variant = ScriptText.apply_edit(text, mode, value)
+	if edit is Errors.McpError:
+		return edit
+	var edited: Dictionary = edit
+	var new_text: String = edited["text"]
+	var changes: int = edited["changes"]
 	var result: Dictionary = {
 		"path": path,
 		"changes": changes,

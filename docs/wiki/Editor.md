@@ -16,11 +16,11 @@ Tools for the editor itself: its output log, running GDScript in it, signals, un
 | [`set_auto_dismiss`](#set_auto_dismiss) | stable | Close blocking editor dialogs as they appear, and record them. |
 | [`show_editor_dock`](#show_editor_dock) | stable | Bring a main screen, dock or bottom panel to the front. |
 | [`get_editor_camera`](#get_editor_camera) | stable | Read the 3D or 2D editor view. |
-| [`set_editor_camera`](#set_editor_camera) | wip | Move the 3D or 2D editor view. |
-| [`get_editor_screenshot`](#get_editor_screenshot) | wip | Screenshot of the editor, the 3D or the 2D view, as an image. |
+| [`set_editor_camera`](#set_editor_camera) | stable | Move the 3D or 2D editor view. |
+| [`get_editor_screenshot`](#get_editor_screenshot) | stable | Screenshot of the editor, the 3D or the 2D view, as an image (windowed editor only). |
 | [`compare_screenshots`](#compare_screenshots) | stable | Pixel comparison of two images with regions and a diff image. |
 
-`wip` tools are registered only with `GODOT_MCP_MAX_INCLUDE_WIP=1`; their sections say why they are not stable yet.
+`get_editor_screenshot` needs a windowed editor: a headless editor draws nothing. `set_editor_camera` works in both, but only a windowed editor shows the result.
 
 All examples are real results from a headless Godot 4.7.2 editor on the test fixtures (the log examples on the script fixture, see [Script](Script.md)); long floats are shortened in places.
 
@@ -429,7 +429,7 @@ Reads the editor's view (not a `Camera3D` in the scene).
 
 ## `set_editor_camera`
 
-**Status: wip.** Tested in a headless editor only. The 3D view has no public API to set; the plugin moves it with the editor's own navigation, sending mouse drags and View menu items to the 3D viewport, so the view stays where it was put when the user orbits, pans or zooms afterwards (tested: an orbit after a set turns around the pivot that was set). In a windowed editor the editor may warp the real mouse pointer during those drags, and real mouse input during the call can disturb it; that has not been tested yet.
+The 3D view has no public API to set; the plugin moves it with the editor's own navigation, sending mouse drags and View menu items to the 3D viewport, so the view stays where it was put when the user orbits, pans or zooms afterwards (tested: an orbit after a set turns around the pivot that was set). Tested in a headless editor (the reported state) and in a windowed editor, where screenshots of a scene with two coloured boxes show them where the camera puts them: on the left and right from the front, swapped from behind, larger from closer; in 2D, `focus` centres the named node and `offset`/`zoom` move and scale the view. In a windowed editor real mouse input during the call can disturb the drags; leave the mouse alone for the 2 to 3 seconds a 3D call takes.
 
 3D parameters: `position` (eye point), `rotation_degrees` (pitch `x` within ±89.95, yaw `y`, roll `z` must be 0) or `look_at` (a point to face), `focus` (a node path to frame), `distance` (from the eye to the orbit pivot), `fov` (1 to 179), `projection` (`perspective` or `orthogonal`). Without `position`, `look_at` or `focus` the pivot stays where it is, so a projection, field of view or angle change keeps the view centred. Vectors are `[x, y, z]`, `{x, y, z}` or `"Vector3(x, y, z)"`.
 
@@ -447,7 +447,7 @@ Both switch to the matching main screen (`"main_screen"` in the result when they
 
 ## `get_editor_screenshot`
 
-**Status: wip.** The capture code has only been run through its test pipeline: a headless editor draws nothing, and the windowed test (`GODOT_MCP_MAX_WINDOWED_TESTS=1`) has not been run yet.
+Needs a windowed editor. Tested in one (`GODOT_MCP_MAX_WINDOWED_TESTS=1`): the 3D and 2D views of scenes with known colours show those colours where they should be. An idle editor redraws only when something changes, so the tool asks the editor to redraw and waits up to 5 seconds for a drawn frame (`timeout` otherwise).
 
 Captures the whole editor window (`target: "editor"`, the root viewport), the 3D viewport (`"3d"`, its `SubViewport`) or the 2D viewport (`"2d"`, the window cropped to the 2D view, so the editor's overlays are included) and returns it as an image block plus JSON, scaled so the longer side is at most `max_size`. The PNG is kept at `save_path` (a `res://` `.png`) or in `.godot/mcp_max/screenshots/`, where the newest 20 are kept; `compare_screenshots` reads both. Images over 5 MB are not inlined (`image_omitted` says so); the file is still written.
 

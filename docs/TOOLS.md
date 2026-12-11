@@ -55,8 +55,8 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 49 | `get_open_scripts` | Script | M2a | stable | [wiki](wiki/Script.md) |
 | 50 | `get_editor_errors` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
 | 51 | `get_output_log` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
-| 52 | `get_editor_screenshot` | Editor | M2b | wip | [wiki](wiki/Editor.md) |
-| 53 | `get_game_screenshot` | Editor | M3 | wip | [wiki](wiki/Runtime.md); headless games draw nothing; real pixels not verified in CI |
+| 52 | `get_editor_screenshot` | Editor | M2b | stable | [wiki](wiki/Editor.md); needs a windowed editor |
+| 53 | `get_game_screenshot` | Editor | M3 | stable | [wiki](wiki/Runtime.md); needs a windowed game |
 | 54 | `execute_editor_script` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 55 | `clear_output` | Editor | M2a | stable | [wiki](wiki/Editor.md) |
 | 56 | `get_signals` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
@@ -65,7 +65,7 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 59 | `compare_screenshots` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 60 | `set_auto_dismiss` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 61 | `get_editor_camera` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
-| 62 | `set_editor_camera` | Editor | M2b | wip | [wiki](wiki/Editor.md) |
+| 62 | `set_editor_camera` | Editor | M2b | stable | [wiki](wiki/Editor.md); pixels need a windowed editor |
 | 63 | `get_unsaved_state` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 64 | `save_all` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
 | 65 | `show_editor_dock` | Editor | M2b | stable | [wiki](wiki/Editor.md) |
@@ -80,8 +80,8 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 74 | `get_game_node_properties` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 75 | `set_game_node_property` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
 | 76 | `execute_game_script` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
-| 77 | `capture_frames` | Runtime | M3 | wip | [wiki](wiki/Runtime.md); headless games draw nothing; real pixels not verified in CI |
-| 78 | `record_frames` | Runtime | M3 | wip | [wiki](wiki/Runtime.md); headless games draw nothing; real pixels not verified in CI |
+| 77 | `capture_frames` | Runtime | M3 | stable | [wiki](wiki/Runtime.md); needs a windowed game |
+| 78 | `record_frames` | Runtime | M3 | stable | [wiki](wiki/Runtime.md); needs a windowed game |
 | 79 | `monitor_properties` | Runtime | M5 | planned |  |
 | 80 | `watch_signals` | Runtime | M5 | planned |  |
 | 81 | `start_recording` | Runtime | M5 | planned |  |
@@ -126,21 +126,21 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 120 | `find_node_references` | Batch & Refactoring | M7 | planned |  |
 | 121 | `get_scene_dependencies` | Batch & Refactoring | M7 | planned |  |
 | 122 | `cross_scene_set_property` | Batch & Refactoring | M7 | planned |  |
-| 123 | `create_shader` | Shader | M4 | planned |  |
-| 124 | `read_shader` | Shader | M4 | planned |  |
-| 125 | `edit_shader` | Shader | M4 | planned |  |
-| 126 | `assign_shader_material` | Shader | M4 | planned |  |
-| 127 | `set_shader_param` | Shader | M4 | planned |  |
-| 128 | `get_shader_params` | Shader | M4 | planned |  |
+| 123 | `create_shader` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
+| 124 | `read_shader` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
+| 125 | `edit_shader` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
+| 126 | `assign_shader_material` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
+| 127 | `set_shader_param` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
+| 128 | `get_shader_params` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
 | 129 | `list_export_presets` | Export | M8 | planned |  |
 | 130 | `export_project` | Export | M8 | planned |  |
 | 131 | `export_patch_pck` | Export | M8 | planned |  |
 | 132 | `get_export_info` | Export | M8 | planned |  |
-| 133 | `read_resource` | Resource | M4 | planned |  |
-| 134 | `edit_resource` | Resource | M4 | planned |  |
-| 135 | `create_resource` | Resource | M4 | planned |  |
-| 136 | `get_resource_preview` | Resource | M4 | planned |  |
-| 137 | `wait_for_import` | Resource | M4 | planned |  |
+| 133 | `read_resource` | Resource | M4a | stable | [wiki](wiki/Resource.md) |
+| 134 | `edit_resource` | Resource | M4a | stable | [wiki](wiki/Resource.md) |
+| 135 | `create_resource` | Resource | M4a | stable | [wiki](wiki/Resource.md) |
+| 136 | `get_resource_preview` | Resource | M4a | stable | [wiki](wiki/Resource.md); needs a windowed editor |
+| 137 | `wait_for_import` | Resource | M4a | stable | [wiki](wiki/Resource.md) |
 | 138 | `setup_collision` | Physics | M6 | planned |  |
 | 139 | `set_physics_layers` | Physics | M6 | planned |  |
 | 140 | `get_physics_layers` | Physics | M6 | planned |  |

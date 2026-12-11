@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the seventy-seven M0 to M3 tools, seventy-two of them stable", () => {
+  it("has unique names and exactly the eighty-eight M0 to M4a tools, all stable", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -124,8 +124,8 @@ describe("the shipped manifest", () => {
       ["set_auto_dismiss", "editor", "stable"],
       ["show_editor_dock", "editor", "stable"],
       ["get_editor_camera", "editor", "stable"],
-      ["set_editor_camera", "editor", "wip"],
-      ["get_editor_screenshot", "editor", "wip"],
+      ["set_editor_camera", "editor", "stable"],
+      ["get_editor_screenshot", "editor", "stable"],
       ["compare_screenshots", "editor", "stable"],
       ["get_game_scene_tree", "runtime", "stable"],
       ["get_game_node_properties", "runtime", "stable"],
@@ -137,9 +137,20 @@ describe("the shipped manifest", () => {
       ["get_autoload", "runtime", "stable"],
       ["get_performance_monitors", "runtime", "stable"],
       ["get_editor_performance", "runtime", "stable"],
-      ["get_game_screenshot", "runtime", "wip"],
-      ["capture_frames", "runtime", "wip"],
-      ["record_frames", "runtime", "wip"],
+      ["get_game_screenshot", "runtime", "stable"],
+      ["capture_frames", "runtime", "stable"],
+      ["record_frames", "runtime", "stable"],
+      ["read_resource", "resource", "stable"],
+      ["create_resource", "resource", "stable"],
+      ["edit_resource", "resource", "stable"],
+      ["get_resource_preview", "resource", "stable"],
+      ["wait_for_import", "resource", "stable"],
+      ["create_shader", "shader", "stable"],
+      ["read_shader", "shader", "stable"],
+      ["edit_shader", "shader", "stable"],
+      ["assign_shader_material", "shader", "stable"],
+      ["set_shader_param", "shader", "stable"],
+      ["get_shader_params", "shader", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

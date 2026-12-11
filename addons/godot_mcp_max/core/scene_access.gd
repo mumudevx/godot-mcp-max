@@ -19,6 +19,7 @@ extends RefCounted
 const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 const Paths := preload("res://addons/godot_mcp_max/core/paths.gd")
 const EditorUi := preload("res://addons/godot_mcp_max/core/editor_ui.gd")
+const EditorFiles := preload("res://addons/godot_mcp_max/core/editor_files.gd")
 const LogBuffer := preload("res://addons/godot_mcp_max/core/log_buffer.gd")
 
 const MAX_SUGGESTIONS: int = 5
@@ -200,6 +201,9 @@ static func log_errors_since(log_buffer: LogBuffer, since: int) -> Array:
 ## not open. Returns {"root", "already_open", "switched", "opened"} or an
 ## error. Never leaves an editor dialog open.
 static func open(path: String, log_buffer: LogBuffer) -> Variant:
+	var starting: Errors.McpError = await EditorFiles.wait_for_startup()
+	if starting != null:
+		return starting
 	var root: Node = edited_root()
 	if root != null and root.scene_file_path == path:
 		return {"root": root, "already_open": true, "switched": false, "opened": false}
@@ -252,6 +256,9 @@ static func dialog_error(message: String, dialogs: Array) -> Errors.McpError:
 ## Returns {"root": Node, "path": res path or null, "flags": {"scene_switched"
 ## or "scene_opened": true, or empty}} or an error.
 static func target(params: Dictionary, log_buffer: LogBuffer) -> Variant:
+	var starting: Errors.McpError = await EditorFiles.wait_for_startup()
+	if starting != null:
+		return starting
 	var raw: Variant = params.get("scene")
 	if raw == null:
 		var root: Node = edited_root()

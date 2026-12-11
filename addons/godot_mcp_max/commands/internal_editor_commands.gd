@@ -26,6 +26,7 @@ func register(router: CommandRouter) -> void:
 	router.register("internal.make_image", make_image)
 	router.register("internal.restart_arguments", restart_arguments)
 	router.register("internal.visible_dialogs", visible_dialogs)
+	router.register("internal.image_pixels", image_pixels)
 
 
 ## Runs the get_editor_screenshot pipeline (scale, write, prune) on a
@@ -164,6 +165,70 @@ static func _color(value: Variant) -> Color:
 			var alpha: int = Params.whole(parts[3]) if parts.size() >= 4 else 255
 			return Color8(Params.whole(parts[0]), Params.whole(parts[1]), Params.whole(parts[2]), alpha)
 	return Color.BLACK
+
+
+## Reads pixels of an image file (a res:// path, also inside .godot/), for
+## tests that check what a screenshot shows. points are [x, y] fractions of
+## the width and height; each gets its colour as [r, g, b] in 0 to 255.
+## find {"color": [r, g, b], "tolerance"} returns the bounding box of the
+## pixels within tolerance of that colour (per channel), in pixels and as
+## fractions, and how many there are. Returns {"width", "height", "pixels",
+## "found"?}.
+func image_pixels(params: Dictionary) -> Variant:
+	var path_param: Variant = Params.required_string(params, "path")
+	if path_param is Errors.McpError:
+		return path_param
+	var file: String = str(path_param)
+	if file.begins_with("res://"):
+		file = ProjectSettings.globalize_path(file)
+	var image: Image = Image.load_from_file(file)
+	if image == null or image.is_empty():
+		return Errors.not_found("Could not read an image from %s." % path_param)
+	image.convert(Image.FORMAT_RGBA8)
+	var width: int = image.get_width()
+	var height: int = image.get_height()
+	var pixels: Array = []
+	var points: Variant = params.get("points", [])
+	if points is Array:
+		var list: Array = points
+		for item: Variant in list:
+			if not item is Array:
+				continue
+			var pair: Array = item
+			if pair.size() == 2:
+				var x: int = clampi(int(Params.num(pair[0]) * width), 0, width - 1)
+				var y: int = clampi(int(Params.num(pair[1]) * height), 0, height - 1)
+				var c: Color = image.get_pixel(x, y)
+				pixels.append([c.r8, c.g8, c.b8])
+	var out: Dictionary = {"width": width, "height": height, "pixels": pixels}
+	var find: Variant = params.get("find")
+	if find is Dictionary:
+		var spec: Dictionary = find
+		var wanted: Color = _color(spec.get("color", [0, 0, 0]))
+		var tolerance: int = Params.whole(spec.get("tolerance", 40))
+		var min_x: int = width
+		var min_y: int = height
+		var max_x: int = -1
+		var max_y: int = -1
+		var count: int = 0
+		for y: int in height:
+			for x: int in width:
+				var c: Color = image.get_pixel(x, y)
+				if absi(c.r8 - wanted.r8) <= tolerance and absi(c.g8 - wanted.g8) <= tolerance and absi(c.b8 - wanted.b8) <= tolerance:
+					count += 1
+					min_x = mini(min_x, x)
+					min_y = mini(min_y, y)
+					max_x = maxi(max_x, x)
+					max_y = maxi(max_y, y)
+		var found: Dictionary = {"count": count}
+		if count > 0:
+			found["box"] = {"x": min_x, "y": min_y, "width": max_x - min_x + 1, "height": max_y - min_y + 1}
+			found["fraction"] = {
+				"x": float(min_x) / width, "y": float(min_y) / height,
+				"width": float(max_x - min_x + 1) / width, "height": float(max_y - min_y + 1) / height,
+			}
+		out["found"] = found
+	return out
 
 
 ## Runs EditorReloadCommands.restart_arguments() on given lists.

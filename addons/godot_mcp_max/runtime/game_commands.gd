@@ -14,6 +14,7 @@ const Params := preload("res://addons/godot_mcp_max/core/params.gd")
 const VariantCodec := preload("res://addons/godot_mcp_max/core/variant_codec.gd")
 const ValueParser := preload("res://addons/godot_mcp_max/core/value_parser.gd")
 const PropertyAccess := preload("res://addons/godot_mcp_max/core/property_access.gd")
+const ShaderParams := preload("res://addons/godot_mcp_max/core/shader_params.gd")
 const PerformanceMonitors := preload("res://addons/godot_mcp_max/runtime/performance_monitors.gd")
 const GameLogger := preload("res://addons/godot_mcp_max/runtime/game_logger.gd")
 const GameExec := preload("res://addons/godot_mcp_max/runtime/game_exec.gd")
@@ -62,6 +63,8 @@ func _init(bridge: Node) -> void:
 		"get_game_screenshot": _capture.screenshot,
 		"capture_frames": _capture.capture_frames,
 		"record_frames": _capture.record_frames,
+		"get_shader_params": get_shader_params,
+		"set_shader_param": set_shader_param,
 	}
 
 
@@ -618,6 +621,90 @@ func set_game_node_property(params: Dictionary) -> Variant:
 		"value": VariantCodec.encode(now),
 		"type": type_label(info, now),
 	}
+
+
+# --- shader parameters -------------------------------------------------------
+
+
+## The ShaderMaterial a call addresses in the game: path (a node) with an
+## optional target, or resource (a material file, as the game loaded it).
+## Returns {"material", "summary"} or an error.
+func _game_material(params: Dictionary) -> Variant:
+	var resource: Variant = Params.optional_string(params, "resource", "")
+	if resource is Errors.McpError:
+		return resource
+	var target: Variant = Params.optional_string(params, "target", "")
+	if target is Errors.McpError:
+		return target
+	if not str(resource).is_empty():
+		var file: String = str(resource)
+		if not ResourceLoader.exists(file):
+			return Errors.not_found("The game cannot load %s." % file, "resource must name a ShaderMaterial file of the project.", {"resource": file})
+		var loaded: Resource = ResourceLoader.load(file)
+		if not loaded is ShaderMaterial:
+			return Errors.invalid_params("%s is a %s, not a ShaderMaterial." % [file, loaded.get_class() if loaded != null else "file the game cannot load"])
+		var material: ShaderMaterial = loaded
+		return {"material": material, "summary": ShaderParams.summary(material)}
+	var path: Variant = Params.required_string(params, "path")
+	if path is Errors.McpError:
+		return path
+	var resolved: Variant = resolve_node(str(path))
+	if resolved is Errors.McpError:
+		return resolved
+	var node: Node = resolved
+	var label: String = str(node.get_path())
+	var found: Variant = ShaderParams.find_material(node, str(target), label)
+	if found is Errors.McpError:
+		return found
+	var info: Dictionary = found
+	var material_found: ShaderMaterial = info["material"]
+	var summary: Dictionary = ShaderParams.summary(material_found)
+	summary["node"] = label
+	summary["target"] = info["target"]
+	return {"material": material_found, "summary": summary}
+
+
+## Returns {"material", "shader", "params", "game": true}.
+func get_shader_params(params: Dictionary) -> Variant:
+	var addressed: Variant = _game_material(params)
+	if addressed is Errors.McpError:
+		return addressed
+	var info: Dictionary = addressed
+	var material: ShaderMaterial = info["material"]
+	var shader: Shader = material.shader
+	var result: Dictionary = {
+		"material": info["summary"],
+		"shader": null,
+		"params": ShaderParams.material_params(material),
+		"game": true,
+	}
+	if shader != null:
+		result["shader"] = shader.resource_path
+	return result
+
+
+## Returns {"material", "changes", "game": true}. Not undoable, not saved.
+func set_shader_param(params: Dictionary) -> Variant:
+	var requested: Variant = ShaderParams.requested_params(params)
+	if requested is Errors.McpError:
+		return requested
+	var addressed: Variant = _game_material(params)
+	if addressed is Errors.McpError:
+		return addressed
+	var info: Dictionary = addressed
+	var material: ShaderMaterial = info["material"]
+	var summary: Dictionary = info["summary"]
+	var values: Dictionary = requested
+	var planned: Variant = ShaderParams.plan_params(material, values, str(summary.get("node", summary.get("path", "the material"))))
+	if planned is Errors.McpError:
+		return planned
+	var plans: Array = planned
+	for plan: Dictionary in plans:
+		material.set_shader_parameter(str(plan["param"]), plan["new"])
+	var changes: Array = []
+	for plan: Dictionary in plans:
+		changes.append(ShaderParams.change_entry(material, plan))
+	return {"material": summary, "changes": changes, "game": true}
 
 
 # --- wait_for_node ---------------------------------------------------------

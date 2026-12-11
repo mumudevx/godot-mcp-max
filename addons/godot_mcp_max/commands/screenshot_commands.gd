@@ -35,6 +35,8 @@ const READABLE_DIRS: PackedStringArray = [
 	"res://.godot/mcp_max/screenshots", "res://.godot/mcp_max/captures", "res://.godot/mcp_max/recordings",
 ]
 const KEEP_SCREENSHOTS: int = 20
+## How long a capture waits for the editor to draw a frame.
+const DRAW_WAIT_MS: int = 5000
 const DEFAULT_MAX_SIZE: int = 1280
 const MAX_SIZE: int = 4096
 const TARGETS: PackedStringArray = ["editor", "3d", "2d"]
@@ -109,7 +111,8 @@ static func capture(target: String) -> Variant:
 		var tree: SceneTree = Engine.get_main_loop() as SceneTree
 		for i: int in 3:
 			await tree.process_frame
-	await RenderingServer.frame_post_draw
+	if not await wait_for_draw():
+		return Errors.timeout("The editor did not draw a frame within %d ms." % DRAW_WAIT_MS, "The editor window may be minimised or hidden; show it and retry.")
 	var image: Image = null
 	match target:
 		"3d":
@@ -128,6 +131,25 @@ static func capture(target: String) -> Variant:
 	if image == null or image.is_empty():
 		return Errors.internal("The editor returned no image for %s." % target, "The editor window may be minimised; show it and retry.")
 	return image
+
+
+## Makes the editor draw a frame and waits until it is drawn. An idle editor
+## in low-processor mode draws nothing until something changes, so waiting
+## for frame_post_draw alone could wait forever; every frame asks for a
+## redraw of the base control until a frame is drawn. Returns false after
+## DRAW_WAIT_MS.
+static func wait_for_draw() -> bool:
+	var drawn: Array[bool] = [false]
+	var mark: Callable = func() -> void: drawn[0] = true
+	RenderingServer.frame_post_draw.connect(mark, CONNECT_ONE_SHOT)
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var deadline: int = Time.get_ticks_msec() + DRAW_WAIT_MS
+	while not drawn[0] and Time.get_ticks_msec() < deadline:
+		EditorInterface.get_base_control().queue_redraw()
+		await tree.process_frame
+	if not drawn[0]:
+		RenderingServer.frame_post_draw.disconnect(mark)
+	return drawn[0]
 
 
 ## A test image: a colour gradient with a white square, deterministic.

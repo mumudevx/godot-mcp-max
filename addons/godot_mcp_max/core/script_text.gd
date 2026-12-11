@@ -10,6 +10,7 @@ extends RefCounted
 ## two lines, and an empty file has none.
 
 const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
+const Params := preload("res://addons/godot_mcp_max/core/params.gd")
 
 const BOM: PackedByteArray = [0xEF, 0xBB, 0xBF]
 const EOL_LF: String = "\n"
@@ -18,6 +19,9 @@ const EOL_CRLF: String = "\r\n"
 const MAX_INDENT_LINES: int = 10
 ## Characters of the matched line quoted in a "closest line" hint.
 const MAX_QUOTE: int = 120
+## Most entries of replacements or line_edits in one edit.
+const MAX_EDITS: int = 500
+const MAX_LINE_NUMBER: int = 1 << 30
 
 
 ## The decoded file: {"text", "bom": bool} or an invalid_params error when the
@@ -437,3 +441,71 @@ static func _gcd(a: int, b: int) -> int:
 		b = a % b
 		a = t
 	return a
+
+
+## Validates the shape of an edit parameter of edit_script and edit_shader
+## (mode "replacements", "line_edits" or "content"). Returns null or an
+## error; line numbers given as floats are made ints in place.
+static func check_edit_shape(mode: String, value: Variant) -> Variant:
+	match mode:
+		"content":
+			if not value is String:
+				return Errors.invalid_params("content must be a string.")
+		"replacements":
+			if not value is Array:
+				return Errors.invalid_params("replacements must be a non-empty array of {old_text, new_text, replace_all?}.")
+			var entries: Array = value
+			if entries.is_empty():
+				return Errors.invalid_params("replacements must be a non-empty array of {old_text, new_text, replace_all?}.")
+			if entries.size() > MAX_EDITS:
+				return Errors.invalid_params("replacements may hold at most %d entries." % MAX_EDITS)
+			for i: int in entries.size():
+				var entry: Variant = entries[i]
+				if not entry is Dictionary:
+					return Errors.invalid_params("replacements[%d] must be an object {old_text, new_text, replace_all?}." % i)
+				var dict: Dictionary = entry
+				if not dict.get("old_text") is String or str(dict.get("old_text")).is_empty():
+					return Errors.invalid_params("replacements[%d].old_text must be a non-empty string." % i)
+				if not dict.get("new_text") is String:
+					return Errors.invalid_params("replacements[%d].new_text must be a string." % i)
+				if dict.get("replace_all") != null and not dict.get("replace_all") is bool:
+					return Errors.invalid_params("replacements[%d].replace_all must be true or false." % i)
+		"line_edits":
+			if not value is Array:
+				return Errors.invalid_params("line_edits must be a non-empty array of {start_line, end_line, text}.")
+			var edits: Array = value
+			if edits.is_empty():
+				return Errors.invalid_params("line_edits must be a non-empty array of {start_line, end_line, text}.")
+			if edits.size() > MAX_EDITS:
+				return Errors.invalid_params("line_edits may hold at most %d entries." % MAX_EDITS)
+			for i: int in edits.size():
+				var edit: Variant = edits[i]
+				if not edit is Dictionary:
+					return Errors.invalid_params("line_edits[%d] must be an object {start_line, end_line, text}." % i)
+				var dict: Dictionary = edit
+				for key: String in ["start_line", "end_line"]:
+					var number: Variant = Params.optional_int(dict, key, 0, -MAX_LINE_NUMBER, MAX_LINE_NUMBER)
+					if number is Errors.McpError or dict.get(key) == null:
+						return Errors.invalid_params("line_edits[%d].%s must be an integer." % [i, key])
+					dict[key] = number
+				if not dict.get("text") is String:
+					return Errors.invalid_params("line_edits[%d].text must be a string (\"\" deletes the lines)." % i)
+	return null
+
+
+## Applies an edit whose shape check_edit_shape() accepted. Returns {"text",
+## "changes"} or an error (a replacement that does not match, line edits
+## outside the text or overlapping).
+static func apply_edit(text: String, mode: String, value: Variant) -> Variant:
+	match mode:
+		"replacements":
+			var replacements: Array = value
+			return apply_replacements(text, replacements)
+		"line_edits":
+			var line_edits: Array = value
+			var bad: Errors.McpError = check_line_edits(line_edits, count_lines(text))
+			if bad != null:
+				return bad
+			return apply_line_edits(text, line_edits)
+	var new_text: String = apply_content(text, str(value))
+	return {"text": new_text, "changes": 1 if new_text != text else 0}

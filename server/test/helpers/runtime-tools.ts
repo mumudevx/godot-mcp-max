@@ -64,14 +64,17 @@ export function addRuntimeFixture(dir: string, options: RuntimeFixtureOptions = 
 }
 
 export async function startRuntimeSession(
-  options: RuntimeFixtureOptions & { env?: NodeJS.ProcessEnv; mutate?: (dir: string) => void } = {},
+  options: RuntimeFixtureOptions & { env?: NodeJS.ProcessEnv; mutate?: (dir: string) => void; headlessEditor?: boolean } = {},
 ): Promise<ToolSession> {
   return ToolSession.start(
     (dir) => {
       addRuntimeFixture(dir, options);
       options.mutate?.(dir);
     },
-    options.env ? { env: options.env } : {},
+    {
+      ...(options.env ? { env: options.env } : {}),
+      ...(options.headlessEditor === false ? { headless: false } : {}),
+    },
   );
 }
 

@@ -371,7 +371,7 @@ export const getEditorCamera = defineTool({
 export const setEditorCamera = defineTool({
   name: "set_editor_camera",
   toolset: "editor",
-  status: "wip",
+  status: "stable",
   title: "Move the editor's view camera",
   description:
     "Moves the 3D or 2D editor view and switches to that main screen. 3D: position (eye point), " +
@@ -380,7 +380,9 @@ export const setEditorCamera = defineTool({
     "(perspective / orthogonal). Without position, look_at or focus the pivot stays put, so a projection, fov " +
     "or angle change keeps the view centred. The view is moved with the editor's own navigation, so it stays " +
     "where it was put when the user orbits, pans or zooms later. 2D: offset (top-left corner in canvas units), " +
-    "zoom (0.01 to 256) and focus (a CanvasItem to centre on). Returns the new state like get_editor_camera.",
+    "zoom (0.01 to 256) and focus (a CanvasItem to centre on). Returns the new state like get_editor_camera. " +
+    "A headless editor keeps and reports the camera state but draws nothing; to see the view, run a windowed " +
+    "editor and use get_editor_screenshot.",
   input: z.object({
     viewport: z.enum(["3d", "2d"]).default("3d").describe("Which editor view. Default 3d."),
     position: vector3.optional(),
@@ -410,13 +412,13 @@ async function withImage(result: Record<string, unknown>): Promise<RichResult> {
 export const getEditorScreenshot = defineTool({
   name: "get_editor_screenshot",
   toolset: "editor",
-  status: "wip",
+  status: "stable",
   title: "Screenshot the editor",
   description:
     "Captures the whole editor window (target editor), the 3D viewport (3d) or the 2D viewport (2d) and returns " +
     "it as an image, scaled so the longer side is at most max_size (default 1280). The PNG is kept at " +
     "save_path (a res:// .png) or in .godot/mcp_max/screenshots/ (newest 20 kept); compare_screenshots takes " +
-    "these paths. A headless editor draws nothing: the call fails with headless_editor. Result: image plus " +
+    "these paths. Needs a windowed editor: a headless one draws nothing, so the call fails with headless_editor. Result: image plus " +
     "{path, width, height, original_width, original_height, target}.",
   input: z.object({
     target: z.enum(["editor", "3d", "2d"]).default("editor").describe("What to capture. Default editor."),

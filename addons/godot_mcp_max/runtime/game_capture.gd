@@ -45,10 +45,13 @@ static func headless_error() -> Errors.McpError:
 
 
 ## Waits for the next drawn frame and returns its pixels (RGBA8), or an error.
-func grab() -> Variant:
+## Called during a frame's processing, the next drawn frame is that frame.
+## In generated mode a new frame is waited for unless next_frame is false.
+func grab(next_frame: bool = true) -> Variant:
 	var main_loop: SceneTree = Engine.get_main_loop() as SceneTree
 	if generated_mode():
-		await main_loop.process_frame
+		if next_frame:
+			await main_loop.process_frame
 		return generated_image(640, 360, Engine.get_process_frames())
 	if DisplayServer.get_name() == "headless":
 		return headless_error()
@@ -127,15 +130,23 @@ func capture_frames(params: Dictionary) -> Variant:
 	var main_loop: SceneTree = Engine.get_main_loop() as SceneTree
 	var frames: Array = []
 	var started: int = -1
+	var next_frame: int = -1
 	for i: int in Params.whole(count):
-		if i > 0:
-			for skip: int in Params.whole(interval) - 1:
+		# Frames are exactly interval apart: wait for the frame interval after
+		# the previous grab, then take the one drawn in that frame (grab()
+		# waits for that frame's frame_post_draw).
+		var grabbed: Variant = null
+		if i == 0:
+			grabbed = await grab()
+		else:
+			while Engine.get_process_frames() < next_frame:
 				await main_loop.process_frame
-		var grabbed: Variant = await grab()
+			grabbed = await grab(false)
 		if grabbed is Errors.McpError:
 			return grabbed
 		# Frame and time of the grab itself, before the PNG is written.
 		var frame_number: int = Engine.get_process_frames()
+		next_frame = frame_number + Params.whole(interval)
 		var now: int = Time.get_ticks_msec()
 		if started < 0:
 			started = now

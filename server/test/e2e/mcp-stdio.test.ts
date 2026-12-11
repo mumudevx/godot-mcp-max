@@ -9,6 +9,8 @@ import path from "node:path";
 import { assertNoEditorsLeft, createTestProject, removeTestProject, startEditor, trackGame, type GodotEditor } from "../helpers/godot.js";
 import { writeGeneratedFiles } from "../helpers/project-tools.js";
 import { addRuntimeFixture, RUNTIME_MAIN } from "../helpers/runtime-tools.js";
+import { addResourceFixture, FLAT, RED, SHADED, USER_A } from "../helpers/resource-tools.js";
+import { solidPng } from "../helpers/asset-files.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
 
@@ -120,6 +122,7 @@ const EDITOR_TOOL_NAMES = [
   "execute_editor_script",
   "get_editor_camera",
   "get_editor_errors",
+  "get_editor_screenshot",
   "get_output_log",
   "get_signals",
   "get_unsaved_state",
@@ -127,27 +130,29 @@ const EDITOR_TOOL_NAMES = [
   "reload_project",
   "save_all",
   "set_auto_dismiss",
+  "set_editor_camera",
   "show_editor_dock",
 ];
 
-/** Editor tools that are still wip, registered only with GODOT_MCP_MAX_INCLUDE_WIP=1. */
-const WIP_EDITOR_TOOL_NAMES = ["get_editor_screenshot", "set_editor_camera"];
-
 const RUNTIME_TOOL_NAMES = [
   "batch_get_properties",
+  "capture_frames",
   "execute_game_script",
   "find_nodes_by_script",
   "get_autoload",
   "get_editor_performance",
   "get_game_node_properties",
   "get_game_scene_tree",
+  "get_game_screenshot",
   "get_performance_monitors",
+  "record_frames",
   "set_game_node_property",
   "wait_for_node",
 ];
 
-/** Runtime tools that are still wip. */
-const WIP_RUNTIME_TOOL_NAMES = ["capture_frames", "get_game_screenshot", "record_frames"];
+const RESOURCE_TOOL_NAMES = ["create_resource", "edit_resource", "get_resource_preview", "read_resource", "wait_for_import"];
+
+const SHADER_TOOL_NAMES = ["assign_shader_material", "create_shader", "edit_shader", "get_shader_params", "read_shader", "set_shader_param"];
 
 function errorText(result: CallToolResult): string {
   expect(result.isError).toBe(true);
@@ -156,13 +161,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the seventy-two stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the eighty-eight stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES].sort(),
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(72);
+    expect(tools).toHaveLength(88);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -225,6 +230,10 @@ describe("MCP over stdio against a real editor", () => {
     expect((await editor.listTools()).tools.map((t) => t.name).sort()).toEqual(EDITOR_TOOL_NAMES);
     const runtime = await connectClient(["--toolsets", "runtime"]);
     expect((await runtime.listTools()).tools.map((t) => t.name).sort()).toEqual(RUNTIME_TOOL_NAMES);
+    const resource = await connectClient(["--toolsets", "resource"]);
+    expect((await resource.listTools()).tools.map((t) => t.name).sort()).toEqual(RESOURCE_TOOL_NAMES);
+    const shader = await connectClient(["--toolsets", "shader"]);
+    expect((await shader.listTools()).tools.map((t) => t.name).sort()).toEqual(SHADER_TOOL_NAMES);
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -541,9 +550,9 @@ describe("MCP over stdio against a real editor", () => {
     });
     const editor = await startEditor({ projectDir: own, removeProjectOnStop: true, env: { GODOT_MCP_MAX_TEST_SCREENSHOT: "generated" } });
     try {
-      const client = await connectClient([], own, { GODOT_MCP_MAX_INCLUDE_WIP: "1" });
+      const client = await connectClient([], own);
       const listed = (await client.listTools()).tools.map((t) => t.name);
-      expect(listed).toEqual(expect.arrayContaining([...EDITOR_TOOL_NAMES, ...WIP_EDITOR_TOOL_NAMES]));
+      expect(listed).toEqual(expect.arrayContaining(EDITOR_TOOL_NAMES));
       const callRaw = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
         const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
         expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
@@ -595,10 +604,10 @@ describe("MCP over stdio against a real editor", () => {
     const own = await createTestProject({ mutate: (dir) => addRuntimeFixture(dir) });
     const editor = await startEditor({ projectDir: own, removeProjectOnStop: true, env: { GODOT_MCP_MAX_TEST_SCREENSHOT: "generated" } });
     try {
-      const client = await connectClient([], own, { GODOT_MCP_MAX_INCLUDE_WIP: "1" });
+      const client = await connectClient([], own);
       const listed = (await client.listTools()).tools;
-      expect(listed.map((t) => t.name)).toEqual(expect.arrayContaining([...RUNTIME_TOOL_NAMES, ...WIP_RUNTIME_TOOL_NAMES]));
-      for (const name of [...RUNTIME_TOOL_NAMES, ...WIP_RUNTIME_TOOL_NAMES].filter((n) => n !== "get_editor_performance")) {
+      expect(listed.map((t) => t.name)).toEqual(expect.arrayContaining(RUNTIME_TOOL_NAMES));
+      for (const name of RUNTIME_TOOL_NAMES.filter((n) => n !== "get_editor_performance")) {
         expect(listed.find((t) => t.name === name)?.inputSchema.properties, name).toHaveProperty("instance", { type: "integer", minimum: 0, maximum: 63, description: expect.any(String) });
       }
       const callRaw = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
@@ -641,6 +650,37 @@ describe("MCP over stdio against a real editor", () => {
       await call("stop_scene", {});
       const stopped = (await client.callTool({ name: "get_autoload", arguments: {} })) as CallToolResult;
       expect(JSON.parse(errorText(stopped)).error).toMatchObject({ code: "game_not_running" });
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("each resource and shader tool works through the MCP client", async () => {
+    const own = await createTestProject({ mutate: (dir) => addResourceFixture(dir) });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
+    try {
+      const client = await connectClient([], own);
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      expect(await call("read_resource", { path: RED })).toMatchObject({ type: "StandardMaterial3D", used_by: expect.arrayContaining([USER_A]) });
+      expect(await call("create_resource", { path: "res://e2e/grad", type: "Gradient" })).toMatchObject({ path: "res://e2e/grad.tres", created: true });
+      expect(await call("edit_resource", { path: RED, property: "albedo_color", value: "blue" })).toMatchObject({ saved: true, changes: [{ value: "Color(0, 0, 1, 1)" }] });
+      const preview = (await client.callTool({ name: "get_resource_preview", arguments: { path: RED } })) as CallToolResult;
+      expect(JSON.parse(errorText(preview)).error).toMatchObject({ code: "headless_editor" });
+      fs.writeFileSync(path.join(own, "e2e_pixel.png"), solidPng(4, 4, [0, 255, 0]));
+      expect(await call("wait_for_import", { paths: ["res://e2e_pixel.png"] })).toMatchObject({ done: true, files: [{ state: "imported" }] });
+      expect(await call("create_shader", { path: "res://e2e/glow.gdshader", template: "unshaded" })).toMatchObject({ valid: true, shader_type: "spatial" });
+      expect(await call("read_shader", { path: FLAT })).toMatchObject({ valid: true, includes: [] });
+      expect(await call("edit_shader", { path: "res://e2e/glow.gdshader", replacements: [{ old_text: "ALBEDO = color.rgb;", new_text: "ALBEDO = color.rgb * 0.5;" }] })).toMatchObject({ changes: 1, valid: true });
+      await call("open_scene", { path: SHADED });
+      expect(await call("assign_shader_material", { path: "Box", shader: "res://e2e/glow.gdshader", params: { color: "red" } })).toMatchObject({ target: "material_override", params_set: [{ param: "color" }] });
+      expect(await call("set_shader_param", { path: "Box", param: "color", value: "#00ff00" })).toMatchObject({ changes: [{ value: "Color(0, 1, 0, 1)" }] });
+      expect(await call("get_shader_params", { path: "Box" })).toMatchObject({ params: [{ name: "color", value: "Color(0, 1, 0, 1)", changed: true }] });
     } finally {
       await editor.stop();
     }

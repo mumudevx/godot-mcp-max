@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Material" path="res://resource_fixture/red.tres" id="1_red"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_1"]
+
+[node name="UserA" type="Node3D"]
+
+[node name="Box" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_1")
+material_override = ExtResource("1_red")

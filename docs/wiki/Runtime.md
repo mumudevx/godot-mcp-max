@@ -14,11 +14,11 @@ Tools for the game the editor is running: its live scene tree, property values, 
 | [`get_autoload`](#get_autoload) | stable | The autoloads as the game has them, or one autoload's properties. |
 | [`get_performance_monitors`](#get_performance_monitors) | stable | The game's Performance monitors, once or over several frames. |
 | [`get_editor_performance`](#get_editor_performance) | stable | The editor's own Performance monitors. |
-| [`get_game_screenshot`](#get_game_screenshot) | wip | Screenshot of the running game, as an image. |
-| [`capture_frames`](#capture_frames) | wip | A few frames of the running game, as images. |
-| [`record_frames`](#record_frames) | wip | The running game recorded to numbered PNG files. |
+| [`get_game_screenshot`](#get_game_screenshot) | stable | Screenshot of the running game, as an image (windowed game only). |
+| [`capture_frames`](#capture_frames) | stable | A few frames of the running game, as images (windowed game only). |
+| [`record_frames`](#record_frames) | stable | The running game recorded to numbered PNG files (windowed game only). |
 
-`wip` tools are registered only with `GODOT_MCP_MAX_INCLUDE_WIP=1`; their sections say why they are not stable yet.
+The three picture tools need a game with a window; see [Pictures of the game](#pictures-of-the-game). `get_shader_params` and `set_shader_param` with `game: true` also talk to the running game; they are described on the [Shader](Shader.md) page.
 
 All examples are real results from a headless Godot 4.7.2 editor running the runtime test fixture (`test/fixtures/runtime/`) as a headless game; long floats are shortened in places.
 
@@ -418,13 +418,13 @@ The same monitors for the editor process itself; no game needed. The editor's no
 }
 ```
 
-Why they are `wip`: the test suite runs games headless only, so the image path (folders, file names, scaling, cleanup, images in the MCP result) is tested with a generated test image that stands in for the game's pixels, not with real ones. The tests with a real game window exist but run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1`, and have not been run yet.
+So they need a windowed game. The default test suite runs games headless and tests the image path (folders, file names, scaling, cleanup, images in the MCP result) with a generated image; the windowed tests (`GODOT_MCP_MAX_WINDOWED_TESTS=1`) play a scene with a green background and a red square that moves 4 pixels per frame, and check the colours, the square's position in each captured frame (frames exactly `interval_frames` apart), a property change made with `set_game_node_property` showing in the next screenshot, and a recording with the square in several places.
 
 Files: screenshots go to `.godot/mcp_max/screenshots/` (newest 20 kept, shared with `get_editor_screenshot`), frame captures to a new folder in `.godot/mcp_max/captures/` and recordings to a new folder in `.godot/mcp_max/recordings/` (newest 5 folders of each kept). `compare_screenshots` reads files in all three.
 
 ## `get_game_screenshot`
 
-**wip.** Captures the next frame the game draws and returns it as an image, scaled so the longer side is at most `max_size`.
+Captures the next frame the game draws and returns it as an image, scaled so the longer side is at most `max_size`.
 
 ### Parameters
 
@@ -440,7 +440,7 @@ An image block plus `{"path", "width", "height", "original_width", "original_hei
 
 ## `capture_frames`
 
-**wip.** Captures `count` frames, `interval_frames` apart, and returns them as images in order. Images are inlined up to 8 MB in total; frames past that are only on disk and listed in `not_inlined`.
+Captures `count` frames, `interval_frames` apart, and returns them as images in order. Images are inlined up to 8 MB in total; frames past that are only on disk and listed in `not_inlined`.
 
 ### Parameters
 
@@ -457,7 +457,7 @@ Image blocks plus `{"folder", "frames": [{"index", "frame", "time_ms", "path", "
 
 ## `record_frames`
 
-**wip.** Records the game for `duration_ms` at `fps` frames per second into numbered PNG files (`frame_00001.png`, ...). No images are returned; read the files from `folder`. A slot the game was too slow to fill is counted in `dropped_frames` (a frame is written at most once per slot).
+Records the game for `duration_ms` at `fps` frames per second into numbered PNG files (`frame_00001.png`, ...). No images are returned; read the files from `folder`. A slot the game was too slow to fill is counted in `dropped_frames` (a frame is written at most once per slot).
 
 ### Parameters
 

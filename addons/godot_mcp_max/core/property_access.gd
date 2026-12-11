@@ -50,14 +50,15 @@ static func property_infos(object: Object) -> Dictionary:
 	return out
 
 
-## Resolves a property path on node. Returns {"object": the Object that holds
+## Resolves a property path on node (a Node, or a Resource for the resource
+## tools). Returns {"object": the Object that holds
 ## the property (node or a resource), "property": its name on that object,
 ## "sub": the index into a built-in value ("" for none), "info": the property
 ## info of the final target (for an index, {"name", "type"} of the current
 ## value), "top_info": the property info of "property", "value": the current
 ## value of the whole path, "resource_path": the parts that led into a
 ## resource ("" when the property is on the node)} or an error.
-static func resolve(node: Node, path: String, key: String = "property") -> Variant:
+static func resolve(node: Object, path: String, key: String = "property") -> Variant:
 	var text: String = path.strip_edges()
 	if text.is_empty():
 		return Errors.invalid_params("%s must not be empty." % key)
@@ -131,7 +132,7 @@ static func _label(walked: PackedStringArray, name: String) -> String:
 
 
 ## not_found for a property name, with close names from names.
-static func unknown_property(object: Object, node: Node, name: String, walked: PackedStringArray, names: Array) -> Errors.McpError:
+static func unknown_property(object: Object, node: Object, name: String, walked: PackedStringArray, names: Array) -> Errors.McpError:
 	var suggestions: Array = suggest(name, names)
 	var owner_text: String = node.get_class() if object == node else "%s (the %s in %s)" % [object.get_class(), object.get_class(), ":".join(walked)]
 	var hint: String = "List the properties with get_node_properties."

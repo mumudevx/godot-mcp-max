@@ -11,6 +11,9 @@ const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 ## How long a request waits for a running scan before giving up.
 const SCAN_WAIT_SECONDS: float = 20.0
 
+## Set once the editor's first scan has ended (wait_for_startup).
+static var _started: bool = false
+
 
 static func filesystem() -> EditorFileSystem:
 	return EditorInterface.get_resource_filesystem()
@@ -34,6 +37,27 @@ static func wait_until_ready() -> Errors.McpError:
 				"Try again in a moment; large projects take a while to scan after the editor starts."
 			)
 		await tree.process_frame
+	return null
+
+
+## Waits until the editor has finished starting: its first file system scan
+## is done, and with it the restore of the scenes of the last session (the
+## editor opens them, or the main scene, in the frame the first scan ends,
+## and makes one of them current). A scene opened before that is pushed
+## aside by the restore (seen on Godot 4.7.2 when the first scan is slow), so
+## every tool that opens or targets a scene waits here first. Returns null,
+## or editor_busy after SCAN_WAIT_SECONDS.
+static func wait_for_startup() -> Errors.McpError:
+	if _started:
+		return null
+	var busy: Errors.McpError = await wait_until_ready()
+	if busy != null:
+		return busy
+	# The restore runs in the handler of the scan's last signal; one more
+	# frame lets deferred calls it made run too.
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	_started = true
 	return null
 
 

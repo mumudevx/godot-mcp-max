@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="FixtureLoot" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://resource_fixture/loot.gd" id="1_loot"]
+
+[resource]
+script = ExtResource("1_loot")
+title = "Gem"
+count = 3

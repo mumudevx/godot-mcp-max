@@ -47,7 +47,7 @@ static func script_path(input: String, writable: bool, key: String = "path") -> 
 		"gdshader", "gdshaderinc", "shader":
 			return Errors.invalid_params(
 				"%s is a shader, not a script." % path,
-				"Shaders get their own tools (create_shader, edit_shader) in a later release; the script tools handle .gd files only."
+				"Use read_shader, create_shader and edit_shader for shaders; the script tools handle .gd files only."
 			)
 		"tscn", "scn", "escn":
 			return Errors.invalid_params(
@@ -65,12 +65,13 @@ static func script_path(input: String, writable: bool, key: String = "path") -> 
 	)
 
 
-## Reads an existing script. Returns {"path", "bytes", "text", "bom",
+## Reads an existing script (or another text file the text tools handle;
+## what names it in a not_found error). Returns {"path", "bytes", "text", "bom",
 ## "revision"} or an error (not_found with suggestions, invalid_params for a
 ## file that is not UTF-8).
-static func read(path: String) -> Variant:
+static func read(path: String, what: String = "script") -> Variant:
 	if not Paths.file_exists(path):
-		return Paths.not_found(path, "script")
+		return Paths.not_found(path, what)
 	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
 	if bytes.is_empty() and FileAccess.get_open_error() != OK:
 		return Errors.internal("Could not read %s: %s." % [path, error_string(FileAccess.get_open_error())])

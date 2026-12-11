@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[node name="Rects" type="Node2D"]
+
+[node name="Yellow" type="ColorRect" parent="."]
+offset_right = 400.0
+offset_bottom = 400.0
+color = Color(1, 1, 0, 1)
+
+[node name="Magenta" type="ColorRect" parent="."]
+offset_left = 1000.0
+offset_right = 1400.0
+offset_bottom = 400.0
+color = Color(1, 0, 1, 1)

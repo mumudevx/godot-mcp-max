@@ -22,6 +22,8 @@ import { NODE_TOOLS } from "./tools/node.js";
 import { SCRIPT_TOOLS } from "./tools/script.js";
 import { EDITOR_TOOLS } from "./tools/editor.js";
 import { RUNTIME_TOOLS } from "./tools/runtime.js";
+import { RESOURCE_TOOLS } from "./tools/resource.js";
+import { SHADER_TOOLS } from "./tools/shader.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -41,6 +43,8 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   ...SCRIPT_TOOLS,
   ...EDITOR_TOOLS,
   ...RUNTIME_TOOLS,
+  ...RESOURCE_TOOLS,
+  ...SHADER_TOOLS,
 ];
 
 export interface CreateServerOptions {
