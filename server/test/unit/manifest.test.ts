@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the twenty-one M0 to M1c tools, all stable", () => {
+  it("has unique names and exactly the thirty-eight M0 to M1d tools, all stable", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -84,6 +84,23 @@ describe("the shipped manifest", () => {
       ["play_scene", "scene", "stable"],
       ["stop_scene", "scene", "stable"],
       ["get_scene_exports", "scene", "stable"],
+      ["add_node", "scene", "stable"],
+      ["delete_node", "scene", "stable"],
+      ["duplicate_node", "scene", "stable"],
+      ["move_node", "scene", "stable"],
+      ["rename_node", "scene", "stable"],
+      ["update_property", "scene", "stable"],
+      ["get_node_properties", "scene", "stable"],
+      ["add_resource", "scene", "stable"],
+      ["set_anchor_preset", "scene", "stable"],
+      ["connect_signal", "scene", "stable"],
+      ["disconnect_signal", "scene", "stable"],
+      ["get_node_groups", "scene", "stable"],
+      ["set_node_groups", "scene", "stable"],
+      ["find_nodes_in_group", "scene", "stable"],
+      ["get_editor_selection", "scene", "stable"],
+      ["select_nodes", "scene", "stable"],
+      ["clear_editor_selection", "scene", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

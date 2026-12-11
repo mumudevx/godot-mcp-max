@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TRAVERSAL_PATHS, type ToolSession } from "../helpers/project-tools.js";
+import { mountTrashVolume } from "../helpers/trash-volume.js";
 import { expectNoDialogs, SCENE_FIXTURE_ERRORS, sceneState, startSceneSession, type SceneTree } from "../helpers/scene-tools.js";
 
 const LEVEL = "res://scene_fixture/level.tscn";
@@ -354,27 +355,35 @@ describe("delete_scene", () => {
     }
   });
 
-  // The real trash is used once; the test removes its file from the trash
-  // again. Only macOS is supported for that cleanup.
+  // The real system trash, on a disk image mounted for the test: files on
+  // the startup volume would go to the developer's ~/.Trash even with HOME
+  // redirected, files on another volume go to that volume's .Trashes folder.
   it.runIf(process.platform === "darwin")("moves a scene to the system trash by default", async () => {
-    const name = `mcp_max_trash_test_${process.pid}_${Date.now()}.tscn`;
-    const trashed = path.join(os.homedir(), ".Trash", name);
-    await session.ok("create_scene", { path: `res://created/${name}`, root_type: "Node", open: false });
+    const volume = mountTrashVolume(session.projectDir);
     try {
-      expect(await session.ok("delete_scene", { path: `res://created/${name}` })).toEqual({
-        path: `res://created/${name}`,
+      const name = "trash_me.tscn";
+      const scene = `${volume.resDir}/${name}`;
+      const developerTrash = path.join(os.homedir(), ".Trash", name);
+      const alreadyInDeveloperTrash = fs.existsSync(developerTrash);
+      await session.ok("create_scene", { path: scene, root_type: "Node", open: false });
+      expect(fs.existsSync(file(scene))).toBe(true);
+      expect(await session.ok("delete_scene", { path: scene })).toEqual({
+        path: scene,
         deleted: true,
         trashed: true,
         was_open: false,
         dependents: [],
       });
-      expect(fs.existsSync(file(`res://created/${name}`))).toBe(false);
+      expect(fs.existsSync(file(scene))).toBe(false);
+      const trashed = path.join(volume.trashDir, name);
       expect(fs.existsSync(trashed)).toBe(true);
       expect(fs.readFileSync(trashed, "utf8")).toContain('type="Node"');
+      if (!alreadyInDeveloperTrash) expect(fs.existsSync(developerTrash)).toBe(false);
+      const listing = await session.ok<{ matches: unknown[] }>("search_files", { query: "trash_me" });
+      expect(listing.matches).toEqual([]);
     } finally {
-      fs.rmSync(trashed, { force: true });
+      volume.detach();
     }
-    expect(fs.existsSync(trashed)).toBe(false);
   });
 
   it("validates the path", async () => {

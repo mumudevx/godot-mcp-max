@@ -24,23 +24,23 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 18 | `stop_scene` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
 | 19 | `save_scene` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
 | 20 | `get_scene_exports` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
-| 21 | `add_node` | Node | M1 | planned |  |
-| 22 | `delete_node` | Node | M1 | planned |  |
-| 23 | `duplicate_node` | Node | M1 | planned |  |
-| 24 | `move_node` | Node | M1 | planned |  |
-| 25 | `update_property` | Node | M1 | planned |  |
-| 26 | `get_node_properties` | Node | M1 | planned |  |
-| 27 | `add_resource` | Node | M1 | planned |  |
-| 28 | `set_anchor_preset` | Node | M1 | planned |  |
-| 29 | `rename_node` | Node | M1 | planned |  |
-| 30 | `connect_signal` | Node | M1 | planned |  |
-| 31 | `disconnect_signal` | Node | M1 | planned |  |
-| 32 | `get_node_groups` | Node | M1 | planned |  |
-| 33 | `set_node_groups` | Node | M1 | planned |  |
-| 34 | `find_nodes_in_group` | Node | M1 | planned |  |
-| 35 | `get_editor_selection` | Node | M1 | planned |  |
-| 36 | `select_nodes` | Node | M1 | planned |  |
-| 37 | `clear_editor_selection` | Node | M1 | planned |  |
+| 21 | `add_node` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 22 | `delete_node` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 23 | `duplicate_node` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 24 | `move_node` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 25 | `update_property` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 26 | `get_node_properties` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 27 | `add_resource` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 28 | `set_anchor_preset` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 29 | `rename_node` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 30 | `connect_signal` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 31 | `disconnect_signal` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 32 | `get_node_groups` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 33 | `set_node_groups` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 34 | `find_nodes_in_group` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 35 | `get_editor_selection` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 36 | `select_nodes` | Node | M1 | stable | [wiki](wiki/Node.md) |
+| 37 | `clear_editor_selection` | Node | M1 | stable | [wiki](wiki/Node.md) |
 | 38 | `list_scripts` | Script | M2 | planned |  |
 | 39 | `read_script` | Script | M2 | planned |  |
 | 40 | `create_script` | Script | M2 | planned |  |

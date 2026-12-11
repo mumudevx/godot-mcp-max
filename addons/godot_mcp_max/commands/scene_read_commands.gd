@@ -64,6 +64,9 @@ const HINT_NAMES: Dictionary[int, String] = {
 	PROPERTY_HINT_PASSWORD: "password",
 	PROPERTY_HINT_TOOL_BUTTON: "tool_button",
 	PROPERTY_HINT_ONESHOT: "oneshot",
+	PROPERTY_HINT_GROUP_ENABLE: "group_enable",
+	PROPERTY_HINT_INPUT_NAME: "input_name",
+	PROPERTY_HINT_FILE_PATH: "file_path",
 }
 
 static var _format_re: RegEx = _compile("^\\[gd_scene\\b[^\\]]*\\bformat=(\\d+)")

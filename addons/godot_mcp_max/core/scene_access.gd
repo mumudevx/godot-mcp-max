@@ -322,9 +322,13 @@ static func resolve(root: Node, input: String, key: String = "path") -> Variant:
 			{"path": text, "suggestions": suggestions}
 		)
 	if node != root and not belongs_to_scene(root, node):
+		var instance: Node = closed_instance_of(root, node)
+		var instance_path: String = node_path(root, instance) if instance != null else ""
+		var instance_file: String = instance.scene_file_path if instance != null else ""
 		return Errors.invalid_params(
-			"%s is inside an instanced scene and is not part of this scene." % text,
-			"Address the instance itself, or enable editable children on it in the editor."
+			"%s is inside an instanced scene and is not part of this scene: %s is an instance of %s without editable children." % [text, instance_path, instance_file],
+			"Address the instance root %s itself, enable editable children on it in the editor (right-click > Editable Children), or open %s and edit it there." % [instance_path, instance_file],
+			{"path": text, "instance_root": instance_path, "instance": instance_file}
 		)
 	return node
 
@@ -350,6 +354,18 @@ static func belongs_to_scene(root: Node, node: Node) -> bool:
 			return false
 		owner = owner.owner
 	return owner == root
+
+
+## The instance (owner) without editable children that hides node from the
+## scene of root, or null when node is part of the scene.
+static func closed_instance_of(root: Node, node: Node) -> Node:
+	var owner: Node = node.owner
+	var found: Node = null
+	while owner != null and owner != root:
+		if not root.is_editable_instance(owner):
+			found = owner
+		owner = owner.owner
+	return found
 
 
 ## Children of node that are listed as part of the scene: all children

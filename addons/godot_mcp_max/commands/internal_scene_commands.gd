@@ -8,6 +8,7 @@ const CommandRouter := preload("res://addons/godot_mcp_max/core/command_router.g
 const Params := preload("res://addons/godot_mcp_max/core/params.gd")
 const SceneAccess := preload("res://addons/godot_mcp_max/core/scene_access.gd")
 const Undo := preload("res://addons/godot_mcp_max/core/undo.gd")
+const VariantCodec := preload("res://addons/godot_mcp_max/core/variant_codec.gd")
 const EditorUi := preload("res://addons/godot_mcp_max/core/editor_ui.gd")
 const GameSession := preload("res://addons/godot_mcp_max/core/game_session.gd")
 const GameProcess := preload("res://addons/godot_mcp_max/core/game_process.gd")
@@ -35,6 +36,7 @@ func register(router: CommandRouter) -> void:
 	router.register("internal.set_trash_failure", set_trash_failure)
 	router.register("internal.game_state", game_state)
 	router.register("internal.set_play_auto_save", set_play_auto_save)
+	router.register("internal.scene_dump", scene_dump)
 
 
 ## Undoes one step of a scene's history (default: the current scene).
@@ -183,3 +185,108 @@ func set_play_auto_save(params: Dictionary) -> Variant:
 	else:
 		return Errors.invalid_params("value must be true, false or null.")
 	return {"override": SceneRunCommands.auto_save_override}
+
+
+## A full dump of the edited scene (default: the current one) for exact
+## before/after comparisons: every node below the root in tree order (nodes
+## of instanced sub-scenes included) with its class, owner, index, instance
+## file, editable-children flag, script, groups, stored properties (built-in
+## resources expanded) and outgoing signal connections; plus the undo history
+## of the scene. Returns {"scene", "nodes": [...], "history"}.
+func scene_dump(params: Dictionary) -> Variant:
+	var target: Variant = await SceneAccess.target(params, _log_buffer)
+	if target is Errors.McpError:
+		return target
+	var info: Dictionary = target
+	var root: Node = info["root"]
+	var nodes: Array = []
+	_dump_node(root, root, nodes)
+	return {"scene": SceneAccess.path_or_null(root), "nodes": nodes, "history": Undo.describe(root), "unsaved": SceneAccess.is_unsaved(root)}
+
+
+static func _dump_node(root: Node, node: Node, out: Array) -> void:
+	var groups: Array = []
+	for group: StringName in node.get_groups():
+		if not str(group).begins_with("_"):
+			groups.append(str(group))
+	groups.sort()
+	var properties: Dictionary = {}
+	for prop: Dictionary in node.get_property_list():
+		var usage: int = prop["usage"]
+		if (usage & PROPERTY_USAGE_STORAGE) == 0:
+			continue
+		var name: String = str(prop["name"])
+		properties[name] = _dump_value(node.get(name), 0)
+	var connections: Array = []
+	for sig: Dictionary in node.get_signal_list():
+		for connection: Dictionary in node.get_signal_connection_list(str(sig["name"])):
+			var callable: Callable = connection["callable"]
+			var target_object: Object = callable.get_object()
+			if not target_object is Node:
+				continue
+			var target_node: Node = target_object
+			# Connections the editor itself makes to scene nodes (scene tree
+			# dock, inspector) are not part of the scene.
+			if target_node != root and not root.is_ancestor_of(target_node):
+				continue
+			connections.append({
+				"signal": str(sig["name"]),
+				"target": SceneAccess.node_path(root, target_node),
+				"method": str(callable.get_method()),
+				"flags": connection["flags"],
+				"binds": _dump_value(callable.get_bound_arguments(), 0),
+				"unbinds": callable.get_unbound_arguments_count(),
+			})
+	connections.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return JSON.stringify(a) < JSON.stringify(b))
+	out.append({
+		"path": SceneAccess.node_path(root, node),
+		"class": node.get_class(),
+		"owner": _owner_path(root, node),
+		"index": node.get_index(),
+		"instance": node.scene_file_path if node != root else "",
+		"editable": node != root and root.is_editable_instance(node),
+		"groups": groups,
+		"properties": properties,
+		"connections": connections,
+	})
+	for child: Node in node.get_children():
+		_dump_node(root, child, out)
+
+
+static func _owner_path(root: Node, node: Node) -> Variant:
+	if node.owner != null and (node.owner == root or root.is_ancestor_of(node.owner)):
+		return SceneAccess.node_path(root, node.owner)
+	return null
+
+
+## JSON form of a value for scene_dump: built-in resources are expanded into
+## {"$builtin": class, "properties": {...}}, files are {"$file": path}.
+static func _dump_value(value: Variant, depth: int) -> Variant:
+	if depth > 8:
+		return "<depth>"
+	if value is Resource:
+		var resource: Resource = value
+		var path: String = resource.resource_path
+		if not path.is_empty() and not path.contains("::"):
+			return {"$file": path}
+		var properties: Dictionary = {}
+		for prop: Dictionary in resource.get_property_list():
+			var usage: int = prop["usage"]
+			var name: String = str(prop["name"])
+			if (usage & PROPERTY_USAGE_STORAGE) == 0 or name == "resource_path":
+				continue
+			properties[name] = _dump_value(resource.get(name), depth + 1)
+		return {"$builtin": resource.get_class(), "properties": properties}
+	if value is Array:
+		var arr: Array = value
+		var out: Array = []
+		for item: Variant in arr:
+			out.append(_dump_value(item, depth + 1))
+		return out
+	if value is Dictionary:
+		var dict: Dictionary = value
+		var out_dict: Dictionary = {}
+		for key: Variant in dict:
+			out_dict[VariantCodec.key_string(key)] = _dump_value(dict[key], depth + 1)
+		return out_dict
+	return VariantCodec.encode(value)

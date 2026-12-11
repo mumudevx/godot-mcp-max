@@ -4,11 +4,11 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { EditorClient } from "../../src/bridge/editor-client.js";
 import { expectNoUnexpectedErrors } from "../helpers/editor-logs.js";
-import { assertNoEditorsLeft, createTestProject, GODOT_BIN, startEditor, type GodotEditor } from "../helpers/godot.js";
+import { assertNoEditorsLeft, createTestProject, GODOT_BIN, godotEnv, startEditor, type GodotEditor } from "../helpers/godot.js";
 
 /** Version of the Godot binary under test, from `godot --version` (e.g. 4.7.2.stable.official.ed1daf0bf). */
 function binaryVersion(): { string: string; major: number; minor: number; patch: number; status: string } {
-  const text = execFileSync(GODOT_BIN, ["--version"], { encoding: "utf8" }).trim().split("\n").pop() as string;
+  const text = execFileSync(GODOT_BIN, ["--version"], { encoding: "utf8", env: godotEnv() }).trim().split("\n").pop() as string;
   const [major, minor, third, fourth] = text.split(".");
   const hasPatch = /^\d+$/.test(third ?? "");
   const patch = hasPatch ? Number(third) : 0;

@@ -1,7 +1,10 @@
 import { defineConfig } from "vitest/config";
 
-// Integration and e2e files start real Godot editors, so they run one file
-// at a time. The global setup checks that no editor outlives the suite.
+// Integration and e2e files start real Godot editors. Integration files run
+// in parallel (four at a time): each file has its own temp project and the
+// editors pick free ports, so they do not share state. The e2e files run one
+// at a time. The global setup gives every Godot process an isolated home
+// folder and checks that no editor outlives the suite.
 export default defineConfig({
   test: {
     projects: [
@@ -16,7 +19,8 @@ export default defineConfig({
         test: {
           name: "integration",
           include: ["test/integration/**/*.test.ts"],
-          fileParallelism: false,
+          fileParallelism: true,
+          maxWorkers: 4,
           testTimeout: 90_000,
           hookTimeout: 180_000,
           globalSetup: ["test/helpers/global-setup.ts"],

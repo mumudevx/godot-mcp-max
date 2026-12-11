@@ -1,0 +1,94 @@
+[gd_scene format=3 uid="uid://cmcpnfnodes01"]
+
+[ext_resource type="Script" path="res://node_fixture/receiver.gd" id="1_recv"]
+[ext_resource type="PackedScene" uid="uid://cmcpnfwidget1" path="res://node_fixture/widget.tscn" id="2_widget"]
+
+[sub_resource type="Animation" id="Animation_spin"]
+resource_name = "spin"
+length = 1.0
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("World/Mover:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector3(1, 2, 3), Vector3(4, 5, 6)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_main"]
+_data = {
+&"spin": SubResource("Animation_spin")
+}
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_main"]
+size = Vector3(2, 2, 2)
+
+[node name="Nodes" type="Node3D"]
+
+[node name="World" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 0)
+
+[node name="Mover" type="Node3D" parent="World" groups=["movers"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, 3)
+script = ExtResource("1_recv")
+
+[node name="Child" type="Node3D" parent="World/Mover"]
+
+[node name="Other" type="Node3D" parent="."]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 5, 0)
+
+[node name="Follower" type="RemoteTransform3D" parent="."]
+remote_path = NodePath("../World/Mover")
+update_position = false
+update_rotation = false
+update_scale = false
+
+[node name="Receiver" type="Node" parent="."]
+script = ExtResource("1_recv")
+target_path = NodePath("../World/Mover/Child")
+targets = Array[NodePath]([NodePath("../World/Mover"), NodePath("../Other")])
+
+[node name="Timer" type="Timer" parent="."]
+
+[node name="Anim" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_main")
+}
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_main")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+
+[node name="Widget" parent="." instance=ExtResource("2_widget")]
+
+[node name="UI" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 400.0
+offset_bottom = 300.0
+
+[node name="Panel" type="Panel" parent="UI"]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Box" type="VBoxContainer" parent="UI"]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Item" type="Label" parent="UI/Box"]
+layout_mode = 2
+text = "item"
+
+[connection signal="timeout" from="Timer" to="Receiver" method="_on_timeout"]
+[connection signal="timeout" from="Timer" to="World/Mover" method="_on_timeout"]
+[connection signal="fired" from="World/Mover" to="Receiver" method="_on_fired"]
+[connection signal="visibility_changed" from="World/Mover/Child" to="World/Mover" method="_on_timeout"]
+
+[editable path="Widget"]

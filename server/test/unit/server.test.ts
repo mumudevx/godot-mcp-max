@@ -60,7 +60,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the twenty-one stable tools with input schemas", async () => {
+  it("lists the thirty-eight stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -85,6 +85,23 @@ describe("MCP server over the fake editor", () => {
       "play_scene",
       "stop_scene",
       "get_scene_exports",
+      "add_node",
+      "delete_node",
+      "duplicate_node",
+      "move_node",
+      "rename_node",
+      "update_property",
+      "get_node_properties",
+      "add_resource",
+      "set_anchor_preset",
+      "connect_signal",
+      "disconnect_signal",
+      "get_node_groups",
+      "set_node_groups",
+      "find_nodes_in_group",
+      "get_editor_selection",
+      "select_nodes",
+      "clear_editor_selection",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);
@@ -309,6 +326,76 @@ describe("MCP server over the fake editor", () => {
     expect(await call("play_scene", {})).toEqual({ mode: "main", restart: false, timeout_seconds: 30 });
     expect(await call("stop_scene", {})).toEqual({});
     expect(await call("get_scene_exports", { path: "a.tscn" })).toEqual({ path: "a.tscn" });
+    expect(fake.requests.map((r) => r.method)).toEqual(methods);
+  });
+
+  it("rejects invalid node tool arguments without contacting the editor", async () => {
+    const { client, fake } = await connect();
+    const bad: Array<[string, Record<string, unknown>]> = [
+      ["add_node", {}],
+      ["add_node", { type: "" }],
+      ["add_node", { type: "Node", index: -1 }],
+      ["add_node", { type: "Node", properties: [1] }],
+      ["delete_node", {}],
+      ["duplicate_node", { path: "A", index: 1.5 }],
+      ["move_node", { path: "A", keep_global_transform: "yes" }],
+      ["rename_node", { path: "A" }],
+      ["rename_node", { path: "A", name: "" }],
+      ["update_property", { path: "A", properties: [] }],
+      ["get_node_properties", { path: "A", limit: 0 }],
+      ["get_node_properties", { path: "A", limit: 1001 }],
+      ["add_resource", { path: "A" }],
+      ["set_anchor_preset", { path: "A", preset: "middle" }],
+      ["set_anchor_preset", { path: "A", preset: "center", resize_mode: "grow" }],
+      ["connect_signal", { source: "A", signal: "s", target: "B", method: "m", flags: ["sometimes"] }],
+      ["connect_signal", { source: "A", signal: "s", target: "B", method: "m", unbinds: 33 }],
+      ["disconnect_signal", { source: "A", signal: "s", target: "B" }],
+      ["get_node_groups", {}],
+      ["set_node_groups", { path: "A", add: "g" }],
+      ["find_nodes_in_group", { group: "" }],
+      ["find_nodes_in_group", { group: "g", limit: 2001 }],
+      ["select_nodes", { paths: [] }],
+      ["select_nodes", { paths: Array.from({ length: 201 }, (_, i) => `N${i}`) }],
+    ];
+    for (const [name, args] of bad) {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name} ${JSON.stringify(args)}`).toBe(true);
+    }
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("forwards valid node tool calls with the schema defaults filled in", async () => {
+    const { client, fake } = await connect();
+    const methods = [
+      "add_node", "delete_node", "duplicate_node", "move_node", "rename_node", "update_property", "get_node_properties",
+      "add_resource", "set_anchor_preset", "connect_signal", "disconnect_signal", "get_node_groups", "set_node_groups",
+      "find_nodes_in_group", "get_editor_selection", "select_nodes", "clear_editor_selection",
+    ];
+    for (const method of methods) fake.on(method, (params) => ({ result: { echoed: params } }));
+    const call = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, JSON.stringify(result)).toBeFalsy();
+      return (result.structuredContent as { echoed: unknown }).echoed;
+    };
+    expect(await call("add_node", { type: "Node2D" })).toEqual({ type: "Node2D", parent: "." });
+    expect(await call("delete_node", { path: "A" })).toEqual({ path: "A" });
+    expect(await call("duplicate_node", { path: "A" })).toEqual({ path: "A" });
+    expect(await call("move_node", { path: "A", index: 0 })).toEqual({ path: "A", index: 0, keep_global_transform: true });
+    expect(await call("rename_node", { path: "A", name: "B" })).toEqual({ path: "A", name: "B" });
+    expect(await call("update_property", { path: "A", property: "visible", value: false })).toEqual({ path: "A", property: "visible", value: false });
+    expect(await call("get_node_properties", { path: "A" })).toEqual({ path: "A", changed_only: true, limit: 200 });
+    expect(await call("add_resource", { path: "A", property: "shape", type: "BoxShape3D" })).toEqual({ path: "A", property: "shape", type: "BoxShape3D" });
+    expect(await call("set_anchor_preset", { path: "A", preset: "full_rect" })).toEqual({ path: "A", preset: "full_rect", resize_mode: "minsize", margin: 0 });
+    expect(await call("connect_signal", { source: "A", signal: "s", target: "B", method: "m" })).toEqual({
+      source: "A", signal: "s", target: "B", method: "m", unbinds: 0, allow_missing_method: false,
+    });
+    expect(await call("disconnect_signal", { source: "A", signal: "s", target: "B", method: "m" })).toEqual({ source: "A", signal: "s", target: "B", method: "m" });
+    expect(await call("get_node_groups", { path: "A" })).toEqual({ path: "A" });
+    expect(await call("set_node_groups", { path: "A", add: ["g"] })).toEqual({ path: "A", add: ["g"] });
+    expect(await call("find_nodes_in_group", { group: "g" })).toEqual({ group: "g", limit: 200 });
+    expect(await call("get_editor_selection", {})).toEqual({});
+    expect(await call("select_nodes", { paths: ["A"] })).toEqual({ paths: ["A"], inspect: true, add: false });
+    expect(await call("clear_editor_selection", {})).toEqual({});
     expect(fake.requests.map((r) => r.method)).toEqual(methods);
   });
 

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { endpointPath, type Endpoint } from "../../src/bridge/discovery.js";
-import { ADDON_DIR, FIXTURE_PROJECT, TEMP_PREFIX } from "./paths.js";
+import { ADDON_DIR, FIXTURE_PROJECT, HOME_PREFIX, TEMP_PREFIX } from "./paths.js";
 import { isAlive, recordExit, recordStart } from "./pid-registry.js";
 
 export const GODOT_BIN = process.env.GODOT_BIN || "godot";
@@ -17,6 +17,50 @@ const KILL_ESCALATION_MS = 5_000;
 const liveInThisWorker = new Set<number>();
 /** Game processes started by editors of this worker (not our children). */
 const gamesInThisWorker = new Set<number>();
+
+/**
+ * The home folder every Godot process of this test run gets, so editors,
+ * imports and probes never read or write the developer's editor settings,
+ * caches or app_userdata. The global setup creates one per run and removes it
+ * in teardown; a file run without the global setup gets one per process,
+ * removed when the process exits.
+ */
+export function testHome(): string {
+  const shared = process.env.GODOT_MCP_MAX_TEST_HOME;
+  if (shared) {
+    fs.mkdirSync(shared, { recursive: true });
+    return shared;
+  }
+  if (ownHome === null) {
+    ownHome = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), HOME_PREFIX)));
+    const created = ownHome;
+    process.once("exit", () => fs.rmSync(created, { recursive: true, force: true }));
+  }
+  return ownHome;
+}
+
+let ownHome: string | null = null;
+
+/**
+ * The environment for a Godot process: the caller's environment with the
+ * home folder (and the variables Godot prefers over it) moved into
+ * testHome(). macOS and Linux derive the editor's config, data and cache
+ * folders from HOME (Linux from XDG_* first); Windows uses APPDATA and
+ * LOCALAPPDATA, which are set here but not tested.
+ */
+export function godotEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  const home = testHome();
+  const env: NodeJS.ProcessEnv = { ...process.env, ...extra, HOME: home };
+  env.XDG_CONFIG_HOME = path.join(home, ".config");
+  env.XDG_DATA_HOME = path.join(home, ".local", "share");
+  env.XDG_CACHE_HOME = path.join(home, ".cache");
+  if (process.platform === "win32") {
+    env.USERPROFILE = home;
+    env.APPDATA = path.join(home, "AppData", "Roaming");
+    env.LOCALAPPDATA = path.join(home, "AppData", "Local");
+  }
+  return env;
+}
 
 export interface CreateProjectOptions {
   /** Edit the copied project before it is imported. */
@@ -57,7 +101,7 @@ export async function runGodot(
   options: { timeoutMs?: number; projectDir: string; env?: NodeJS.ProcessEnv; cwd?: string },
 ): Promise<RunResult> {
   const child = spawn(GODOT_BIN, args, {
-    env: { ...process.env, ...options.env },
+    env: godotEnv(options.env),
     stdio: ["ignore", "pipe", "pipe"],
     ...(options.cwd ? { cwd: options.cwd } : {}),
   });
@@ -266,7 +310,7 @@ export async function startEditor(options: StartEditorOptions = {}): Promise<God
   const ownsProject = options.projectDir === undefined || options.removeProjectOnStop === true;
   const projectDir = options.projectDir ?? (await createTestProject());
   const args = [...(options.headless === false ? [] : ["--headless"]), "--editor", "--path", projectDir];
-  const env: NodeJS.ProcessEnv = { ...process.env, ...options.env };
+  const env: NodeJS.ProcessEnv = godotEnv(options.env);
   if (options.testMode !== false) env.GODOT_MCP_MAX_TEST = "1";
   else delete env.GODOT_MCP_MAX_TEST;
   const child = spawn(GODOT_BIN, args, { env, stdio: ["ignore", "pipe", "pipe"] });

@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://cmcpnfwidget1"]
+
+[ext_resource type="Script" path="res://node_fixture/receiver.gd" id="1_recv"]
+
+[node name="Widget" type="Node" groups=["widgets"]]
+script = ExtResource("1_recv")
+
+[node name="Button" type="Button" parent="."]
+
+[connection signal="pressed" from="Button" to="." method="_on_pressed" binds=["inner"]]

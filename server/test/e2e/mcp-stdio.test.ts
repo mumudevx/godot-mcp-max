@@ -4,9 +4,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import os from "node:os";
+import path from "node:path";
 import { assertNoEditorsLeft, createTestProject, removeTestProject, startEditor, trackGame, type GodotEditor } from "../helpers/godot.js";
 import { writeGeneratedFiles } from "../helpers/project-tools.js";
-import { BUILT_SERVER } from "../helpers/paths.js";
+import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
+import { RawClient } from "../helpers/raw-client.js";
 
 let project: string;
 const editors: GodotEditor[] = [];
@@ -35,10 +38,10 @@ function serverEnv(): Record<string, string> {
   return env;
 }
 
-async function connectClient(extraArgs: string[] = []): Promise<Client> {
+async function connectClient(extraArgs: string[] = [], projectDir: string = project): Promise<Client> {
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [BUILT_SERVER, "--project", project, ...extraArgs],
+    args: [BUILT_SERVER, "--project", projectDir, ...extraArgs],
     env: serverEnv(),
     stderr: "pipe",
   });
@@ -73,7 +76,24 @@ const SCENE_TOOL_NAMES = [
   "play_scene",
   "save_scene",
   "stop_scene",
-];
+  "add_node",
+  "delete_node",
+  "duplicate_node",
+  "move_node",
+  "rename_node",
+  "update_property",
+  "get_node_properties",
+  "add_resource",
+  "set_anchor_preset",
+  "connect_signal",
+  "disconnect_signal",
+  "get_node_groups",
+  "set_node_groups",
+  "find_nodes_in_group",
+  "get_editor_selection",
+  "select_nodes",
+  "clear_editor_selection",
+].sort();
 
 function errorText(result: CallToolResult): string {
   expect(result.isError).toBe(true);
@@ -82,10 +102,11 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the twenty-one stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the thirty-eight stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...CORE_TOOLS, ...SCENE_TOOL_NAMES].sort());
+    expect(tools).toHaveLength(38);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -352,6 +373,127 @@ describe("MCP over stdio against a real editor", () => {
     }
   });
 
+  it("each node tool works through the MCP client", async () => {
+    const client = await connectClient();
+    const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name}: ${JSON.stringify(result.content)}`).toBeFalsy();
+      const first = result.content[0];
+      expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+      return result.structuredContent as Record<string, unknown>;
+    };
+    const scene = "res://e2e/nodes.tscn";
+    await call("create_scene", { path: scene, root_type: "Node2D" });
+    expect(await call("add_node", { type: "Sprite2D", name: "Hero", properties: { position: [4, 5] } })).toMatchObject({ path: "Hero", type: "Sprite2D", undo_action: "Add node Hero" });
+    expect(await call("update_property", { path: "Hero", property: "modulate", value: "red" })).toMatchObject({
+      changes: [{ property: "modulate", old_value: "Color(1, 1, 1, 1)", value: "Color(1, 0, 0, 1)", type: "Color" }],
+    });
+    expect(await call("get_node_properties", { path: "Hero" })).toMatchObject({
+      type: "Sprite2D",
+      properties: { position: { value: "Vector2(4, 5)" }, modulate: { value: "Color(1, 0, 0, 1)" } },
+    });
+    await call("add_node", { type: "Area2D", name: "Zone" });
+    await call("add_node", { type: "CollisionShape2D", parent: "Zone" });
+    expect(await call("add_resource", { path: "Zone/CollisionShape2D", property: "shape", type: "CircleShape2D", properties: { radius: 8 } })).toMatchObject({
+      resource: { class: "CircleShape2D" },
+      replaced: false,
+    });
+    await call("add_node", { type: "Control", name: "Hud" });
+    expect(await call("set_anchor_preset", { path: "Hud", preset: "full_rect" })).toMatchObject({ anchors: { left: 0, top: 0, right: 1, bottom: 1 } });
+    expect(await call("connect_signal", { source: "Zone", signal: "body_entered", target: "Hud", method: "hide", unbinds: 1 })).toMatchObject({ method_exists: true, unbinds: 1 });
+    expect(await call("disconnect_signal", { source: "Zone", signal: "body_entered", target: "Hud", method: "hide" })).toMatchObject({ unbinds: 1 });
+    expect(await call("set_node_groups", { path: "Hero", add: ["heroes"] })).toMatchObject({ added: ["heroes"] });
+    expect(await call("get_node_groups", { path: "Hero" })).toEqual({ path: "Hero", groups: [{ name: "heroes", source: "scene", global: false }] });
+    expect(await call("find_nodes_in_group", { group: "heroes" })).toMatchObject({ nodes: [{ path: "Hero", name: "Hero", type: "Sprite2D" }], total: 1 });
+    expect(await call("duplicate_node", { path: "Hero" })).toMatchObject({ path: "Hero2", source: "Hero" });
+    expect(await call("move_node", { path: "Hero2", parent: "Zone" })).toMatchObject({ path: "Zone/Hero2", old_path: "Hero2" });
+    expect(await call("rename_node", { path: "Zone/Hero2", name: "Sidekick" })).toMatchObject({ path: "Zone/Sidekick", old_name: "Hero2" });
+    expect(await call("select_nodes", { paths: ["Hero", "Zone/Sidekick"] })).toMatchObject({ selected: ["Hero", "Zone/Sidekick"], inspected: "Hero" });
+    expect(await call("get_editor_selection", {})).toMatchObject({ scene, nodes: [{ path: "Hero" }, { path: "Zone/Sidekick" }] });
+    expect(await call("clear_editor_selection", {})).toEqual({ cleared: 2 });
+    expect(await call("delete_node", { path: "Zone/Sidekick" })).toMatchObject({ path: "Zone/Sidekick", descendants: 0 });
+    await call("save_scene", {});
+    const text = fs.readFileSync(`${project}/e2e/nodes.tscn`, "utf8");
+    expect(text).toContain('[node name="Hero" type="Sprite2D" parent="."');
+    expect(text).toContain("CircleShape2D");
+    await call("delete_scene", { path: scene, permanent: true });
+  });
+
+  it("M1 acceptance: builds a 3D scene with stable tools, reloads it in a fresh editor, and undoes back to empty", async () => {
+    const client = await connectClient();
+    let steps = 0;
+    const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name}: ${JSON.stringify(result.content)}`).toBeFalsy();
+      const out = result.structuredContent as Record<string, unknown>;
+      if (typeof out.undo_action === "string") steps++;
+      return out;
+    };
+    const scene = "res://e2e/m1_world.tscn";
+    await call("create_scene", { path: scene, root_type: "Node3D" });
+    await call("add_node", { type: "Node3D", name: "World" });
+    await call("add_node", { parent: "World", type: "MeshInstance3D", name: "Ground" });
+    await call("add_resource", { path: "World/Ground", property: "mesh", type: "PlaneMesh", properties: { size: [20, 20] } });
+    await call("add_node", { parent: "World", type: "MeshInstance3D", name: "Crate", properties: { position: [0, 0.5, 0] } });
+    await call("add_resource", { path: "World/Crate", property: "mesh", type: "BoxMesh" });
+    await call("add_resource", { path: "World/Crate", property: "material_override", type: "StandardMaterial3D", properties: { albedo_color: "orange" } });
+    await call("add_node", { parent: "World", type: "MeshInstance3D", name: "Ball", properties: { position: [2, 1, 0] } });
+    await call("add_resource", { path: "World/Ball", property: "mesh", type: "SphereMesh", properties: { radius: 0.5, height: 1 } });
+    await call("add_node", { type: "DirectionalLight3D", name: "Sun", properties: { rotation_degrees: [-45, 30, 0], shadow_enabled: true } });
+    await call("add_node", { type: "Camera3D", name: "Camera", properties: { position: [0, 4, 8], current: true } });
+    await call("add_node", { parent: "World", type: "StaticBody3D", name: "Floor" });
+    await call("add_node", { parent: "World/Floor", type: "CollisionShape3D", name: "Shape" });
+    await call("add_resource", { path: "World/Floor/Shape", property: "shape", type: "BoxShape3D", properties: { size: [20, 0.2, 20] } });
+    await call("add_node", { parent: "World", type: "Area3D", name: "Trigger" });
+    await call("add_node", { parent: "World/Trigger", type: "CollisionShape3D", name: "Shape" });
+    await call("add_resource", { path: "World/Trigger/Shape", property: "shape", type: "SphereShape3D" });
+    await call("set_node_groups", { path: "World/Crate", add: ["props"] });
+    await call("set_node_groups", { path: "World/Ball", add: ["props"] });
+    await call("connect_signal", { source: "World/Trigger", signal: "body_entered", target: "Camera", method: "make_current", unbinds: 1 });
+    await call("move_node", { path: "World/Ball", index: 1 });
+    await call("rename_node", { path: "World/Ball", name: "Sphere" });
+    const built = await call("get_scene_tree", {});
+    expect(built.total_nodes).toBe(11);
+    expect(await call("find_nodes_in_group", { group: "props" })).toMatchObject({ total: 2 });
+    await call("save_scene", {});
+    const text = fs.readFileSync(`${project}/e2e/m1_world.tscn`, "utf8");
+    expect(text).toContain('[connection signal="body_entered" from="World/Trigger" to="Camera" method="make_current" unbinds=1]');
+
+    // A second editor on a copy of the project loads the saved scene with the same tree.
+    const copy = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX)));
+    fs.cpSync(project, copy, { recursive: true });
+    fs.rmSync(path.join(copy, ".godot", "mcp_max"), { recursive: true, force: true });
+    const fresh = await startEditor({ projectDir: copy, removeProjectOnStop: true });
+    try {
+      const other = await connectClient([], copy);
+      const opened = (await other.callTool({ name: "open_scene", arguments: { path: scene } })) as CallToolResult;
+      expect(opened.isError, JSON.stringify(opened.content)).toBeFalsy();
+      const reloaded = (await other.callTool({ name: "get_scene_tree", arguments: {} })) as CallToolResult;
+      expect((reloaded.structuredContent as Record<string, unknown>).root).toEqual(built.root);
+      const groups = (await other.callTool({ name: "find_nodes_in_group", arguments: { group: "props" } })) as CallToolResult;
+      expect(groups.structuredContent).toMatchObject({ total: 2 });
+    } finally {
+      await fresh.stop();
+    }
+
+    // Back in the first editor, undo every step of the session: the scene is empty again.
+    const editor = editors[editors.length - 1] as GodotEditor;
+    const endpoint = editor.endpoint as { port: number; token: string };
+    const raw = await RawClient.authenticated(endpoint.port, endpoint.token);
+    try {
+      for (let i = 0; i < steps; i++) {
+        const response = await raw.request(1000 + i, "internal.undo", {}, 30_000);
+        expect(response.ok, JSON.stringify(response)).toBe(true);
+        expect((response.result as { done: boolean }).done).toBe(true);
+      }
+    } finally {
+      raw.close();
+    }
+    const empty = await call("get_scene_tree", {});
+    expect(empty).toMatchObject({ total_nodes: 1, root: { name: "M1World", type: "Node3D", children: [] } });
+    await call("delete_scene", { path: scene, permanent: true });
+  });
+
   it("rejects schema violations in the server, before the editor sees them", async () => {
     const client = await connectClient();
     const bad: Array<[string, Record<string, unknown>]> = [
@@ -381,6 +523,11 @@ describe("MCP over stdio against a real editor", () => {
       ["play_scene", { mode: "editor" }],
       ["play_scene", { timeout_seconds: 121 }],
       ["delete_scene", { path: "res://x.tscn", permanent: "yes" }],
+      ["add_node", { type: "" }],
+      ["move_node", { path: "A", index: -1 }],
+      ["set_anchor_preset", { path: "A", preset: "middle" }],
+      ["select_nodes", { paths: [] }],
+      ["get_node_properties", { path: "A", limit: 1001 }],
     ];
     for (const [name, args] of bad) {
       const result = (await client.callTool({ name, arguments: args })) as CallToolResult;

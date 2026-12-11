@@ -15,7 +15,7 @@ Tools that read, create, change, save and run scenes. All are in the `scene` too
 | [`play_scene`](#play_scene) | Run the main, the current or a given scene from the editor. |
 | [`stop_scene`](#stop_scene) | Stop the game started from the editor. |
 
-Node tools (add, delete, move, properties, signals, groups) come in the next group of the `scene` toolset.
+The node tools of the same toolset (add, delete, move, rename, properties, resources, signals, groups, selection) are on the [Node](Node.md) page.
 
 All examples on this page are real results from the scene test fixture (`test/fixtures/scenes`, copied to `res://scene_fixture/` of the test project) in a headless Godot 4.7.2 editor. Values that are not plain JSON use the [value encoding](Values.md). Paths follow the [path rules](Project.md#path-rules); files are only created, saved or deleted at [write targets](Project.md#write-targets).
 
@@ -56,8 +56,13 @@ Only nodes that belong to the scene can be addressed. The children of an instanc
 {
   "error": {
     "code": "invalid_params",
-    "message": "World/Enemy/Body is inside an instanced scene and is not part of this scene.",
-    "hint": "Address the instance itself, or enable editable children on it in the editor."
+    "message": "World/Enemy/Body is inside an instanced scene and is not part of this scene: World/Enemy is an instance of res://scene_fixture/enemy.tscn without editable children.",
+    "hint": "Address the instance root World/Enemy itself, enable editable children on it in the editor (right-click > Editable Children), or open res://scene_fixture/enemy.tscn and edit it there.",
+    "data": {
+      "path": "World/Enemy/Body",
+      "instance_root": "World/Enemy",
+      "instance": "res://scene_fixture/enemy.tscn"
+    }
   }
 }
 ```
@@ -86,7 +91,7 @@ A path that does not resolve is `not_found`, with up to five close node paths:
 
 ## Scene targeting
 
-Tools that work on an open scene (`get_scene_tree`, `add_scene_instance`, `save_scene`) take an optional `scene`:
+Tools that work on an open scene (`get_scene_tree`, `add_scene_instance`, `save_scene` and the [node tools](Node.md)) take an optional `scene`:
 
 - Without `scene`, the tool works on the scene currently edited.
 - A `scene` that is open in another tab is switched to; the result has `"scene_switched": true`.
@@ -109,7 +114,7 @@ Tools that work on an open scene (`get_scene_tree`, `add_scene_instance`, `save_
 
 ## Results of changes
 
-Tools that change a scene in the editor without saving it (`add_scene_instance` for now; the node tools later) add the same three fields to their result:
+Tools that change a scene in the editor without saving it (`add_scene_instance` and the [node tools](Node.md)) add the same three fields to their result:
 
 | Field | Meaning |
 |---|---|

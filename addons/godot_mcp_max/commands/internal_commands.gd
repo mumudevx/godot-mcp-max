@@ -26,6 +26,26 @@ func register(router: CommandRouter) -> void:
 	router.register("internal.quit", quit_editor)
 	router.register("internal.codec_samples", codec_samples)
 	router.register("internal.rescan", rescan)
+	router.register("internal.editor_paths", editor_paths)
+
+
+## The folders the editor reads and writes outside the project:
+## {"config_dir", "data_dir", "cache_dir", "settings_file", "user_data_dir",
+## "os_config_dir", "os_data_dir", "os_cache_dir"}. Tests use it to check that
+## the editor runs with the isolated home folder.
+func editor_paths(_params: Dictionary) -> Variant:
+	var paths: EditorPaths = EditorInterface.get_editor_paths()
+	var settings: EditorSettings = EditorInterface.get_editor_settings()
+	return {
+		"config_dir": paths.get_config_dir(),
+		"data_dir": paths.get_data_dir(),
+		"cache_dir": paths.get_cache_dir(),
+		"settings_file": settings.resource_path,
+		"user_data_dir": OS.get_user_data_dir(),
+		"os_config_dir": OS.get_config_dir(),
+		"os_data_dir": OS.get_data_dir(),
+		"os_cache_dir": OS.get_cache_dir(),
+	}
 
 
 ## Returns {value} unchanged.
