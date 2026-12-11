@@ -3,8 +3,12 @@ import { defineConfig } from "vitest/config";
 // Integration and e2e files start real Godot editors. Integration files run
 // in parallel (four at a time): each file has its own temp project and the
 // editors pick free ports, so they do not share state. The e2e files run one
-// at a time. The global setup gives every Godot process an isolated home
-// folder and checks that no editor outlives the suite.
+// at a time. The windowed files (test/windowed) open game and editor windows
+// on the screen; they run one at a time so their windows never cover each
+// other (macOS stops drawing a covered window), and only in the windowed
+// project, which sets GODOT_MCP_MAX_WINDOWED_TESTS=1 itself (npm run
+// test:windowed). The global setup gives every Godot process an isolated
+// home folder and checks that no editor outlives the suite.
 export default defineConfig({
   test: {
     projects: [
@@ -22,6 +26,17 @@ export default defineConfig({
           fileParallelism: true,
           maxWorkers: 4,
           testTimeout: 90_000,
+          hookTimeout: 180_000,
+          globalSetup: ["test/helpers/global-setup.ts"],
+        },
+      },
+      {
+        test: {
+          name: "windowed",
+          include: ["test/windowed/**/*.test.ts"],
+          fileParallelism: false,
+          env: { GODOT_MCP_MAX_WINDOWED_TESTS: "1" },
+          testTimeout: 120_000,
           hookTimeout: 180_000,
           globalSetup: ["test/helpers/global-setup.ts"],
         },

@@ -1,0 +1,71 @@
+[gd_scene load_steps=8 format=3]
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_ground"]
+size = Vector2(200, 20)
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_ball"]
+size = Vector2(16, 16)
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_frame"]
+size = Vector2(24, 40)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_run"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("PlaceholderTexture2D_frame")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[sub_resource type="QuadMesh" id="QuadMesh_panel"]
+size = Vector2(30, 12)
+
+[node name="World2D" type="Node2D"]
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(0, 100)
+
+[node name="Sprite" type="Sprite2D" parent="Ground"]
+texture = SubResource("PlaceholderTexture2D_ground")
+
+[node name="Ball" type="RigidBody2D" parent="."]
+
+[node name="Sprite" type="Sprite2D" parent="Ball"]
+position = Vector2(4, 0)
+scale = Vector2(2, 1)
+texture = SubResource("PlaceholderTexture2D_ball")
+
+[node name="Runner" type="CharacterBody2D" parent="."]
+position = Vector2(-50, 0)
+
+[node name="Anim" type="AnimatedSprite2D" parent="Runner"]
+sprite_frames = SubResource("SpriteFrames_run")
+
+[node name="Zone" type="Area2D" parent="."]
+position = Vector2(60, 0)
+
+[node name="Poly" type="Polygon2D" parent="Zone"]
+polygon = PackedVector2Array(0, 0, 40, 0, 40, 30, 0, 30)
+
+[node name="Panel" type="StaticBody2D" parent="."]
+position = Vector2(0, -60)
+
+[node name="Quad" type="MeshInstance2D" parent="Panel"]
+mesh = SubResource("QuadMesh_panel")
+
+[node name="Block" type="StaticBody2D" parent="."]
+position = Vector2(0, -100)
+
+[node name="Rect" type="ColorRect" parent="Block"]
+offset_right = 30.0
+offset_bottom = 10.0
+
+[node name="Mover" type="Node2D" parent="."]
+
+[node name="Sprite" type="Sprite2D" parent="Mover"]
+texture = SubResource("PlaceholderTexture2D_ball")
+
+[node name="Ray" type="RayCast2D" parent="."]

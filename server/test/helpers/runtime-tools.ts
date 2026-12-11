@@ -6,6 +6,7 @@ import { gameProcessesOf, trackGame } from "./godot.js";
 import { isAlive } from "./pid-registry.js";
 import { REPO_ROOT } from "./paths.js";
 import { ToolSession } from "./project-tools.js";
+import { runArgsSection } from "./windowed.js";
 
 /** The runtime fixture game, copied to res://runtime_fixture/. */
 export const RUNTIME_FIXTURE = path.join(REPO_ROOT, "test", "fixtures", "runtime");
@@ -43,7 +44,7 @@ export function addRuntimeFixture(dir: string, options: RuntimeFixtureOptions = 
   const lines = ['RuntimeState="*res://runtime_fixture/runtime_state.gd"'];
   if (options.bridge !== false) lines.push(BRIDGE_LINE);
   text = text.replace("[autoload]\n\n", `[autoload]\n\n${lines.join("\n")}\n`);
-  if (options.headlessGame !== false) text += '\n[editor]\n\nrun/main_run_args="--headless"\n';
+  text += runArgsSection(options.headlessGame !== false);
   fs.writeFileSync(file, text);
   if (options.instances && options.instances > 1) {
     // Read by the editor at startup (verified on Godot 4.7.2); the Debug >

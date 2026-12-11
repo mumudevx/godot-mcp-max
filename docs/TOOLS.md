@@ -141,12 +141,12 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 135 | `create_resource` | Resource | M4a | stable | [wiki](wiki/Resource.md) |
 | 136 | `get_resource_preview` | Resource | M4a | stable | [wiki](wiki/Resource.md); needs a windowed editor |
 | 137 | `wait_for_import` | Resource | M4a | stable | [wiki](wiki/Resource.md) |
-| 138 | `setup_collision` | Physics | M6 | planned |  |
-| 139 | `set_physics_layers` | Physics | M6 | planned |  |
-| 140 | `get_physics_layers` | Physics | M6 | planned |  |
-| 141 | `add_raycast` | Physics | M6 | planned |  |
-| 142 | `setup_physics_body` | Physics | M6 | planned |  |
-| 143 | `get_collision_info` | Physics | M6 | planned |  |
+| 138 | `setup_collision` | Physics | M6b | stable | [wiki](wiki/Physics.md) |
+| 139 | `set_physics_layers` | Physics | M6b | stable | [wiki](wiki/Physics.md) |
+| 140 | `get_physics_layers` | Physics | M6b | stable | [wiki](wiki/Physics.md) |
+| 141 | `add_raycast` | Physics | M6b | stable | [wiki](wiki/Physics.md) |
+| 142 | `setup_physics_body` | Physics | M6b | stable | [wiki](wiki/Physics.md) |
+| 143 | `get_collision_info` | Physics | M6b | stable | [wiki](wiki/Physics.md) |
 | 144 | `add_mesh_instance` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
 | 145 | `setup_lighting` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
 | 146 | `set_material_3d` | 3D Scene | M4b | stable | [wiki](wiki/Visual.md) |
@@ -161,17 +161,17 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 155 | `set_particle_color_gradient` | Particle | M4b | stable | [wiki](wiki/Visual.md) |
 | 156 | `apply_particle_preset` | Particle | M4b | stable | [wiki](wiki/Visual.md) |
 | 157 | `get_particle_info` | Particle | M4b | stable | [wiki](wiki/Visual.md) |
-| 158 | `setup_navigation_region` | Navigation | M6 | planned |  |
-| 159 | `bake_navigation_mesh` | Navigation | M6 | planned |  |
-| 160 | `setup_navigation_agent` | Navigation | M6 | planned |  |
-| 161 | `set_navigation_layers` | Navigation | M6 | planned |  |
-| 162 | `get_navigation_info` | Navigation | M6 | planned |  |
-| 163 | `get_audio_bus_layout` | Audio | M6 | planned |  |
-| 164 | `add_audio_bus` | Audio | M6 | planned |  |
-| 165 | `set_audio_bus` | Audio | M6 | planned |  |
-| 166 | `add_audio_bus_effect` | Audio | M6 | planned |  |
-| 167 | `add_audio_player` | Audio | M6 | planned |  |
-| 168 | `get_audio_info` | Audio | M6 | planned |  |
+| 158 | `setup_navigation_region` | Navigation | M6b | stable | [wiki](wiki/Navigation.md) |
+| 159 | `bake_navigation_mesh` | Navigation | M6b | stable | [wiki](wiki/Navigation.md) |
+| 160 | `setup_navigation_agent` | Navigation | M6b | stable | [wiki](wiki/Navigation.md) |
+| 161 | `set_navigation_layers` | Navigation | M6b | stable | [wiki](wiki/Navigation.md) |
+| 162 | `get_navigation_info` | Navigation | M6b | stable | [wiki](wiki/Navigation.md) |
+| 163 | `get_audio_bus_layout` | Audio | M6b | stable | [wiki](wiki/Audio.md) |
+| 164 | `add_audio_bus` | Audio | M6b | stable | [wiki](wiki/Audio.md) |
+| 165 | `set_audio_bus` | Audio | M6b | stable | [wiki](wiki/Audio.md) |
+| 166 | `add_audio_bus_effect` | Audio | M6b | stable | [wiki](wiki/Audio.md) |
+| 167 | `add_audio_player` | Audio | M6b | stable | [wiki](wiki/Audio.md) |
+| 168 | `get_audio_info` | Audio | M6b | stable | [wiki](wiki/Audio.md) |
 | 169 | `create_animation_tree` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
 | 170 | `get_animation_tree_structure` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
 | 171 | `add_state_machine_state` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |

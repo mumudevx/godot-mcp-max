@@ -14,7 +14,7 @@ export const BOXES_3D = "res://pixels/boxes3d.tscn";
 export const RECTS_2D = "res://pixels/rects2d.tscn";
 export const PIXEL_GAME = "res://pixels/game.tscn";
 
-export const WINDOWED = process.env.GODOT_MCP_MAX_WINDOWED_TESTS === "1";
+export { WINDOWED } from "./windowed.js";
 
 export function addPixelFixture(dir: string): void {
   fs.cpSync(PIXEL_FIXTURE, path.join(dir, "pixels"), { recursive: true });

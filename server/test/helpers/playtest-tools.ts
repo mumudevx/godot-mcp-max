@@ -4,6 +4,7 @@ import { REPO_ROOT } from "./paths.js";
 import { ToolSession } from "./project-tools.js";
 import { BRIDGE_LINE } from "./runtime-tools.js";
 import { actionEntry, keyEvent } from "./input-tools.js";
+import { runArgsSection } from "./windowed.js";
 
 /** The playtest fixture game, copied to res://playtest_fixture/. */
 export const PLAYTEST_FIXTURE = path.join(REPO_ROOT, "test", "fixtures", "playtest");
@@ -41,8 +42,8 @@ export function addPlaytestFixture(dir: string, options: PlaytestOptions = {}): 
   text = text.replace("[autoload]\n\n", `[autoload]\n\n${BRIDGE_LINE}\n`);
   text = text.replace(/^run\/main_scene=.*$/m, `run/main_scene="${PLAYTEST_MENU}"`);
   text += `\n${PLAYTEST_INPUT_SECTION}`;
-  if (options.headlessGame !== false) text += '\n[editor]\n\nrun/main_run_args="--headless"\n';
-  else {
+  text += runArgsSection(options.headlessGame !== false);
+  if (options.headlessGame === false) {
     // A smaller window in the top left corner, so it does not fully cover
     // (and on macOS stop the drawing of) a windowed game of another test
     // file opened in the middle of the screen.

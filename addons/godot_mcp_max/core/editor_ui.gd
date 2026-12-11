@@ -111,6 +111,16 @@ extends RefCounted
 ##   tooltip, finding the row by its metadata (the node's path, as the dock
 ##   stores it). Without the dock (or the row) the warnings are unknown (null)
 ##   and the tools say so. Verified on Godot 4.7.2, headless too.
+##
+## The physics, navigation and audio tools (M6b) use:
+## - The same configuration warnings for many nodes at once
+##   (nodes_configuration_warnings(), one wait for the dock).
+## - The Audio panel. AudioServer.set_bus_layout() with fewer buses makes
+##   the internal EditorAudioBuses rebuild its EditorAudioBus widgets, but
+##   the old widgets still process once and read peaks of buses that are
+##   gone ("Index p_bus = 1 is out of bounds"). quiet_audio_buses() stops
+##   their processing before the layout is applied; the panel builds new
+##   widgets from the new layout (verified on Godot 4.7.2).
 
 const PROJECT_SETTINGS_EDITOR: String = "ProjectSettingsEditor"
 const SECTIONED_INSPECTOR: String = "SectionedInspector"
@@ -130,6 +140,8 @@ const SURFACE_INPUT_METHOD: String = "_sinput"
 const SCENE_TREE_EDITOR: String = "SceneTreeEditor"
 const SCENE_TREE_DOCK: String = "SceneTreeDock"
 const WARNING_BULLET: String = "•"
+const EDITOR_AUDIO_BUSES: String = "EditorAudioBuses"
+const EDITOR_AUDIO_BUS: String = "EditorAudioBus"
 
 static var _cache: Dictionary[String, int] = {}
 
@@ -711,3 +723,66 @@ static func node_configuration_warnings(node: Node) -> Variant:
 			return out
 		stack.append_array(item.get_children())
 	return null
+
+
+## node_configuration_warnings() for many nodes at once: {node: Array or
+## null}, waiting for the dock only once.
+static func nodes_configuration_warnings(nodes: Array[Node]) -> Dictionary:
+	var out: Dictionary = {}
+	if nodes.is_empty():
+		return out
+	for node: Node in nodes:
+		node.update_configuration_warnings()
+	var tree_loop: SceneTree = Engine.get_main_loop() as SceneTree
+	for i: int in 3:
+		await tree_loop.process_frame
+	var rows: Dictionary = {}
+	var dock: Node = find_node(SCENE_TREE_DOCK)
+	var editor: Node = find_node(SCENE_TREE_EDITOR, dock) if dock != null else null
+	var tree: Tree = null
+	if editor != null:
+		for child: Node in editor.get_children(true):
+			if child is Tree:
+				tree = child
+				break
+	if tree != null and tree.get_root() != null:
+		var stack: Array[TreeItem] = [tree.get_root()]
+		while not stack.is_empty():
+			var item: TreeItem = stack.pop_back()
+			var meta: Variant = item.get_metadata(0)
+			if meta is NodePath:
+				rows[str(meta)] = item
+			stack.append_array(item.get_children())
+	for node: Node in nodes:
+		var key: String = str(node.get_path())
+		if not rows.has(key):
+			out[node] = null
+			continue
+		var row: TreeItem = rows[key]
+		var warnings: Array = []
+		for b: int in row.get_button_count(0):
+			var tooltip: String = row.get_button_tooltip_text(0, b)
+			if not tooltip.contains(WARNING_BULLET):
+				continue
+			for line: String in tooltip.split("\n"):
+				var text: String = line.strip_edges()
+				if text.begins_with(WARNING_BULLET):
+					warnings.append(text.trim_prefix(WARNING_BULLET).strip_edges())
+		out[node] = warnings
+	return out
+
+
+## Stops the processing of the Audio panel's bus widgets, before a bus
+## layout with fewer buses is applied (see the header).
+static func quiet_audio_buses() -> void:
+	var panel: Node = find_node(EDITOR_AUDIO_BUSES)
+	if panel == null:
+		return
+	var stack: Array[Node] = [panel]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node.get_class() == EDITOR_AUDIO_BUS:
+			node.set_process(false)
+			node.set_physics_process(false)
+			continue
+		stack.append_array(node.get_children(true))

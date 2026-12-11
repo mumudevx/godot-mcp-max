@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_coin"]
+size = Vector2(16, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
+size = Vector2(400, 20)
+
+[node name="Wrap2D" type="Node2D"]
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(0, 100)
+
+[node name="Shape" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("RectangleShape2D_ground")
+
+[node name="Coin" type="Sprite2D" parent="." groups=["coins"]]
+position = Vector2(10, -20)
+rotation = 0.5235988
+scale = Vector2(3, 2)
+texture = SubResource("PlaceholderTexture2D_coin")

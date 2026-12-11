@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[node name="Other" type="Node"]
+
+[node name="Beep" type="AudioStreamPlayer" parent="."]
+bus = &"Old"

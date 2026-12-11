@@ -766,7 +766,7 @@ Each step is one undo step. Running steps 3 and 4 again changes nothing (`undo_a
 
 ## Tested with pixels
 
-With `GODOT_MCP_MAX_WINDOWED_TESTS=1` the suite runs these tools in a windowed editor and game and checks the pixels (`visual-pixels.test.ts`, `m4-acceptance.test.ts`):
+With `npm run test:windowed` the suite runs these tools in a windowed editor and game and checks the pixels (`windowed/visual-pixels.test.ts`, `windowed/m4-acceptance.test.ts`):
 
 - a green box from `add_mesh_instance` is green in the centre of the 3D view and turns magenta after `set_material_3d`;
 - `focus_node` on a sphere far from the view puts it in the centre;

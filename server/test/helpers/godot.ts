@@ -7,6 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { endpointPath, type Endpoint } from "../../src/bridge/discovery.js";
 import { ADDON_DIR, FIXTURE_PROJECT, HOME_PREFIX, TEMP_PREFIX } from "./paths.js";
 import { isAlive, recordExit, recordStart } from "./pid-registry.js";
+import { WINDOWED_EDITOR_ARGS } from "./windowed.js";
 
 export const GODOT_BIN = process.env.GODOT_BIN || "godot";
 
@@ -380,7 +381,7 @@ export class GodotEditor {
 export async function startEditor(options: StartEditorOptions = {}): Promise<GodotEditor> {
   const ownsProject = options.projectDir === undefined || options.removeProjectOnStop === true;
   const projectDir = options.projectDir ?? (await createTestProject());
-  const args = [...(options.headless === false ? [] : ["--headless"]), "--editor", "--path", projectDir];
+  const args = [...(options.headless === false ? WINDOWED_EDITOR_ARGS : ["--headless"]), "--editor", "--path", projectDir];
   if (options.lspPort !== false) args.push("--lsp-port", String(options.lspPort ?? (await freePort())));
   const env: NodeJS.ProcessEnv = godotEnv(options.env);
   if (options.testMode !== false) env.GODOT_MCP_MAX_TEST = "1";

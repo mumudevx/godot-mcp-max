@@ -26,6 +26,7 @@ const GameUi := preload("res://addons/godot_mcp_max/runtime/game_ui.gd")
 const GameWorld := preload("res://addons/godot_mcp_max/runtime/game_world.gd")
 const GameTesting := preload("res://addons/godot_mcp_max/runtime/game_testing.gd")
 const GameAnimation := preload("res://addons/godot_mcp_max/runtime/game_animation.gd")
+const GameSystems := preload("res://addons/godot_mcp_max/runtime/game_systems.gd")
 
 const TREE_DEFAULT_DEPTH: int = 6
 const TREE_MAX_DEPTH: int = 64
@@ -54,6 +55,7 @@ var _ui: GameUi = null
 var _world: GameWorld = null
 var _testing: GameTesting = null
 var _animation: GameAnimation = null
+var _systems: GameSystems = null
 var _handlers: Dictionary[String, Callable] = {}
 ## Id of the call being dispatched; set by the bridge right before
 ## dispatch(), read by long commands before their first await.
@@ -73,6 +75,7 @@ func _init(bridge: Node) -> void:
 	_world = GameWorld.new(self, _input)
 	_testing = GameTesting.new(self, _input, _capture, _logger, _ui, _world)
 	_animation = GameAnimation.new(resolve_node)
+	_systems = GameSystems.new(resolve_node)
 	_handlers = {
 		"ping": ping,
 		"get_game_scene_tree": get_game_scene_tree,
@@ -114,6 +117,9 @@ func _init(bridge: Node) -> void:
 		"run_stress_test": _run_stress_test,
 		"get_animation_tree_state": _animation.get_animation_tree_state,
 		"set_animation_tree_parameter": _animation.set_animation_tree_parameter,
+		"get_collision_state": _systems.get_collision_state,
+		"get_navigation_state": _systems.get_navigation_state,
+		"get_audio_state": _systems.get_audio_state,
 	}
 
 

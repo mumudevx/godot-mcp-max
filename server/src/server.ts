@@ -30,6 +30,9 @@ import { VISUAL_TOOLS } from "./tools/visual.js";
 import { INPUT_TOOLS } from "./tools/input.js";
 import { TESTING_TOOLS } from "./tools/testing.js";
 import { ANIMATION_TOOLS } from "./tools/animation.js";
+import { PHYSICS_TOOLS } from "./tools/physics.js";
+import { NAVIGATION_TOOLS } from "./tools/navigation.js";
+import { AUDIO_TOOLS } from "./tools/audio.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -57,6 +60,9 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   ...INPUT_TOOLS,
   ...TESTING_TOOLS,
   ...ANIMATION_TOOLS,
+  ...PHYSICS_TOOLS,
+  ...NAVIGATION_TOOLS,
+  ...AUDIO_TOOLS,
 ];
 
 export interface CreateServerOptions {

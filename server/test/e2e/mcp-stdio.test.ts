@@ -15,6 +15,7 @@ import { addVisualFixture, TILES } from "../helpers/visual-tools.js";
 import { addInputFixture, INPUT_MAIN } from "../helpers/input-tools.js";
 import { addPlaytestFixture, PLAYTEST_LEVEL, PLAYTEST_UI } from "../helpers/playtest-tools.js";
 import { addAnimationFixture, CHARACTER, STAGE } from "../helpers/animation-tools.js";
+import { addAudioFixture, addNavigationFixture, addPhysicsFixture, WORLD_2D, WORLD_3D } from "../helpers/systems-tools.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
 
@@ -195,6 +196,12 @@ const ANIMATION_TOOL_NAMES = [
   "setup_ik_modifier",
 ];
 
+const PHYSICS_TOOL_NAMES = ["add_raycast", "get_collision_info", "get_physics_layers", "set_physics_layers", "setup_collision", "setup_physics_body"];
+
+const NAVIGATION_TOOL_NAMES = ["bake_navigation_mesh", "get_navigation_info", "set_navigation_layers", "setup_navigation_agent", "setup_navigation_region"];
+
+const AUDIO_TOOL_NAMES = ["add_audio_bus", "add_audio_bus_effect", "add_audio_player", "get_audio_bus_layout", "get_audio_info", "set_audio_bus"];
+
 const RESOURCE_TOOL_NAMES = ["create_resource", "edit_resource", "get_resource_preview", "read_resource", "wait_for_import"];
 
 const SHADER_TOOL_NAMES = ["assign_shader_material", "create_shader", "edit_shader", "get_shader_params", "read_shader", "set_shader_param"];
@@ -222,13 +229,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the one hundred and thirty-nine stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the one hundred and fifty-six stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES].sort(),
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES, ...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(139);
+    expect(tools).toHaveLength(156);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -305,6 +312,8 @@ describe("MCP over stdio against a real editor", () => {
     expect((await testing.listTools()).tools.map((t) => t.name).sort()).toEqual(TESTING_TOOL_NAMES);
     const animation = await connectClient(["--toolsets", "animation"]);
     expect((await animation.listTools()).tools.map((t) => t.name).sort()).toEqual(ANIMATION_TOOL_NAMES);
+    const systems = await connectClient(["--toolsets", "physics,navigation,audio"]);
+    expect((await systems.listTools()).tools.map((t) => t.name).sort()).toEqual([...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES].sort());
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -904,6 +913,54 @@ describe("MCP over stdio against a real editor", () => {
       expect(await call("set_tree_parameter", { path: "Tree", parameter: "conditions/moving", value: true })).toMatchObject({ changes: [{ value: true }] });
       const remove = (await client.callTool({ name: "remove_animation", arguments: { player: "Player", library: "", confirm: false } })) as CallToolResult;
       expect(JSON.parse(errorText(remove)).error).toMatchObject({ code: "invalid_params" });
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("each physics, navigation and audio tool works through the MCP client", async () => {
+    const own = await createTestProject({
+      mutate: (dir) => {
+        addPhysicsFixture(dir);
+        addNavigationFixture(dir);
+        addAudioFixture(dir);
+      },
+    });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
+    try {
+      const client = await connectClient(["--toolsets", "physics,navigation,audio,scene"], own);
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      await call("open_scene", { path: WORLD_3D });
+      expect(await call("setup_collision", { path: "Floor" })).toMatchObject({ shape: { class: "BoxShape3D" } });
+      expect(await call("set_physics_layers", { names: { "3d_physics": { "2": "player" } } })).toMatchObject({ names_changed: { "3d_physics": [{ layer: 2, name: "player" }] } });
+      expect(await call("get_physics_layers", { dimension: "3d" })).toMatchObject({ "3d": expect.arrayContaining([expect.objectContaining({ layer: 2, name: "player" })]) });
+      expect(await call("add_raycast", { parent: "Box", target: [0, -2, 0] })).toMatchObject({ class: "RayCast3D" });
+      expect(await call("setup_physics_body", { path: "Orb", type: "rigid", mass: 2 })).toMatchObject({ class: "RigidBody3D" });
+      expect(await call("get_collision_info", { path: "Box" })).toMatchObject({ nodes: expect.arrayContaining([expect.objectContaining({ path: "Box", class: "StaticBody3D" })]) });
+      await call("open_scene", { path: WORLD_2D });
+      expect(await call("setup_collision", { path: "Ground" })).toMatchObject({ shape: { class: "RectangleShape2D" } });
+      await call("open_scene", { path: "res://navigation/nav3d.tscn" });
+      expect(await call("setup_navigation_region", { source: { mode: "group_with_children", group: "navmesh" }, bake: false })).toMatchObject({ class: "NavigationRegion3D" });
+      const baked = (await call("bake_navigation_mesh", {})) as { regions: Array<{ polygons: number }> };
+      expect(baked.regions[0]?.polygons).toBeGreaterThan(0);
+      expect(await call("setup_navigation_agent", { parent: "Enemy" })).toMatchObject({ class: "NavigationAgent3D" });
+      expect(await call("set_navigation_layers", { path: "Enemy/NavigationAgent3D", layers: [1, 2] })).toMatchObject({ nodes: [{ layers: [1, 2], changed: true }] });
+      expect(await call("get_navigation_info", {})).toMatchObject({ regions: [expect.objectContaining({ class: "NavigationRegion3D", baked: true })], problems: [] });
+      await call("open_scene", { path: "res://audio/stage.tscn" });
+      expect(await call("get_audio_bus_layout", {})).toMatchObject({ buses: [{ name: "Master" }] });
+      expect(await call("add_audio_bus", { name: "SFX" })).toMatchObject({ created: true });
+      expect(await call("set_audio_bus", { bus: "SFX", volume_db: -6 })).toMatchObject({ bus: { volume_db: -6 } });
+      expect(await call("add_audio_bus_effect", { bus: "SFX", effect: "reverb" })).toMatchObject({ effect: { class: "AudioEffectReverb" } });
+      expect(await call("add_audio_player", { parent: ".", stream: "res://audio/step.wav", bus: "SFX" })).toMatchObject({ class: "AudioStreamPlayer", bus: "SFX" });
+      expect(await call("get_audio_info", {})).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ bus: "SFX" })]) });
+      const refused = (await client.callTool({ name: "set_audio_bus", arguments: { bus: "Master", name: "Main" } })) as CallToolResult;
+      expect(JSON.parse(errorText(refused)).error).toMatchObject({ code: "invalid_params" });
     } finally {
       await editor.stop();
     }

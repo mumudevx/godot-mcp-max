@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the one hundred and thirty-nine M0 to M6a tools with their statuses", () => {
+  it("has unique names and exactly the one hundred and fifty-six M0 to M6b tools with their statuses", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -202,6 +202,23 @@ describe("the shipped manifest", () => {
       ["set_blend_tree_node", "animation", "stable"],
       ["set_tree_parameter", "animation", "stable"],
       ["setup_ik_modifier", "animation", "stable"],
+      ["setup_collision", "physics", "stable"],
+      ["set_physics_layers", "physics", "stable"],
+      ["get_physics_layers", "physics", "stable"],
+      ["add_raycast", "physics", "stable"],
+      ["setup_physics_body", "physics", "stable"],
+      ["get_collision_info", "physics", "stable"],
+      ["setup_navigation_region", "navigation", "stable"],
+      ["bake_navigation_mesh", "navigation", "stable"],
+      ["setup_navigation_agent", "navigation", "stable"],
+      ["set_navigation_layers", "navigation", "stable"],
+      ["get_navigation_info", "navigation", "stable"],
+      ["get_audio_bus_layout", "audio", "stable"],
+      ["add_audio_bus", "audio", "stable"],
+      ["set_audio_bus", "audio", "stable"],
+      ["add_audio_bus_effect", "audio", "stable"],
+      ["add_audio_player", "audio", "stable"],
+      ["get_audio_info", "audio", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

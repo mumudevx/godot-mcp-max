@@ -4,6 +4,7 @@ import { expect } from "vitest";
 import { REPO_ROOT } from "./paths.js";
 import { ToolSession } from "./project-tools.js";
 import { BRIDGE_LINE } from "./runtime-tools.js";
+import { runArgsSection } from "./windowed.js";
 
 /** The input fixture game, copied to res://input_fixture/. */
 export const INPUT_FIXTURE = path.join(REPO_ROOT, "test", "fixtures", "input");
@@ -61,7 +62,7 @@ export function addInputFixture(dir: string, options: InputFixtureOptions = {}):
   const lines = ['InputProbe="*res://input_fixture/probe.gd"', BRIDGE_LINE];
   text = text.replace("[autoload]\n\n", `[autoload]\n\n${lines.join("\n")}\n`);
   text += `\n${INPUT_SECTION}`;
-  if (options.headlessGame !== false) text += '\n[editor]\n\nrun/main_run_args="--headless"\n';
+  text += runArgsSection(options.headlessGame !== false);
   if (options.extraProjectText) text += `\n${options.extraProjectText}\n`;
   fs.writeFileSync(file, text);
 }

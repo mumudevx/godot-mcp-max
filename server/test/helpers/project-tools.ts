@@ -6,6 +6,7 @@ import { expectNoUnexpectedErrors } from "./editor-logs.js";
 import { assertNoEditorsLeft, createTestProject, startEditor, type GodotEditor } from "./godot.js";
 import { ADDON_DIR } from "./paths.js";
 import { RawClient } from "./raw-client.js";
+import { isNotDrawing, logRetry, WINDOWED } from "./windowed.js";
 
 /** search_in_files skips files larger than this many bytes. */
 export const MAX_SEARCH_FILE_BYTES = 2 * 1024 * 1024;
@@ -77,7 +78,14 @@ export class ToolSession {
 
   /** Calls a method that must succeed and returns its result. */
   async ok<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}): Promise<T> {
-    const response = await this.raw(method, params);
+    let response = await this.raw(method, params);
+    // A windowed run retries a capture once when the window was not drawing
+    // (see helpers/windowed.ts); each retry is logged.
+    if (WINDOWED && response.ok !== true && isNotDrawing(response.error)) {
+      logRetry(method);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      response = await this.raw(method, params);
+    }
     expect(response.ok, `${method} ${JSON.stringify(params)} -> ${JSON.stringify(response).slice(0, 800)}`).toBe(true);
     return response.result as T;
   }

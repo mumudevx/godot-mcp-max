@@ -86,6 +86,14 @@ func assign(object: Object, property: String, value: Object, label: String) -> v
 	})
 
 
+## Records the stored values of a live object that the caller is about to
+## change directly (an engine call such as a navigation bake, or a list
+## such as polygon outlines that the value parser does not take). commit()
+## records every stored property that changed; discard() puts them back.
+func watch(object: Object) -> void:
+	_snapshot(object)
+
+
 ## Plans a property of a resource saved in the batch's file (file mode).
 func set_in_file(resource: Resource, path: String, raw: Variant, label: String, value_label: String = "") -> Errors.McpError:
 	var planned: Variant = ResourceCommands._plan(resource, file, path, raw, value_label if not value_label.is_empty() else label)
@@ -193,7 +201,7 @@ func has_changes() -> bool:
 	for plan: Dictionary in plans:
 		if plan["live"] and not plan["unchanged"]:
 			return true
-	return false
+	return not _differences().is_empty()
 
 
 ## The changes entries: [{"property", "old_value", "value", "unchanged"?}] in

@@ -18,6 +18,7 @@
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:e2e": "npm run build && vitest run --project e2e",
+    "test:windowed": "vitest run --project windowed --silent=false",
     "test:all": "npm run build && vitest run --project unit && vitest run --project integration && vitest run --project e2e"
   },
   "dependencies": {

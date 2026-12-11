@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="AudioStream" path="res://audio/hum.wav" id="1_hum"]
+
+[node name="Stage" type="Node"]
+
+[node name="Ambience" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("1_hum")
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+bus = &"Music"
+
+[node name="World" type="Node3D" parent="."]
+
+[node name="Listener" type="AudioListener3D" parent="World"]
+
+[node name="Canvas" type="Node2D" parent="."]

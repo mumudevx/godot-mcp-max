@@ -352,4 +352,4 @@ As `set_shader_param`, without the value errors.
 
 ## Tested with pixels
 
-With `GODOT_MCP_MAX_WINDOWED_TESTS=1` the suite also runs these tools in a windowed editor and game and checks the pixels: a box with the flat shader is blue in the editor's 3D view, turns green after `set_shader_param` and darker after `strength` 0.5; in a running game it is blue and turns yellow after `set_shader_param` with `game: true`; `get_resource_preview` of the blue material is a blue sphere. A material file whose parameters are all saved as `null` draws a box in the shader's default red (`visual-pixels.test.ts`).
+With `npm run test:windowed` the suite also runs these tools in a windowed editor and game and checks the pixels: a box with the flat shader is blue in the editor's 3D view, turns green after `set_shader_param` and darker after `strength` 0.5; in a running game it is blue and turns yellow after `set_shader_param` with `game: true`; `get_resource_preview` of the blue material is a blue sphere. A material file whose parameters are all saved as `null` draws a box in the shader's default red (`windowed/visual-pixels.test.ts`).

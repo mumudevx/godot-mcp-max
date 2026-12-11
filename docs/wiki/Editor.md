@@ -447,7 +447,7 @@ Both switch to the matching main screen (`"main_screen"` in the result when they
 
 ## `get_editor_screenshot`
 
-Needs a windowed editor. Tested in one (`GODOT_MCP_MAX_WINDOWED_TESTS=1`): the 3D and 2D views of scenes with known colours show those colours where they should be. An idle editor redraws only when something changes, so the tool asks the editor to redraw and waits up to 5 seconds for a drawn frame (`timeout` otherwise).
+Needs a windowed editor. Tested in one (`npm run test:windowed`, `windowed/editor-screenshots.test.ts`): the 3D and 2D views of scenes with known colours show those colours where they should be. An idle editor redraws only when something changes, so the tool asks the editor to redraw and waits up to 5 seconds for a drawn frame (`timeout` otherwise).
 
 Captures the whole editor window (`target: "editor"`, the root viewport), the 3D viewport (`"3d"`, its `SubViewport`) or the 2D viewport (`"2d"`, the window cropped to the 2D view, so the editor's overlays are included) and returns it as an image block plus JSON, scaled so the longer side is at most `max_size`. The PNG is kept at `save_path` (a `res://` `.png`) or in `.godot/mcp_max/screenshots/`, where the newest 20 are kept; `compare_screenshots` reads both. Images over 5 MB are not inlined (`image_omitted` says so); the file is still written.
 

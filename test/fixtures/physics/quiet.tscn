@@ -1,0 +1,71 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_ball"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_ball"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_walker"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_walker"]
+
+[node name="Quiet" type="Node"]
+
+[node name="Three" type="Node3D" parent="."]
+
+[node name="Rigid3" type="RigidBody3D" parent="Three"]
+gravity_scale = 0.0
+
+[node name="Shape" type="CollisionShape3D" parent="Three/Rigid3"]
+shape = SubResource("SphereShape3D_ball")
+
+[node name="Area3" type="Area3D" parent="Three"]
+monitoring = false
+
+[node name="Shape" type="CollisionShape3D" parent="Three/Area3"]
+shape = SubResource("SphereShape3D_ball")
+
+[node name="Ray3" type="RayCast3D" parent="Three"]
+enabled = false
+
+[node name="Cast3" type="ShapeCast3D" parent="Three"]
+enabled = false
+
+[node name="Walker3" type="CharacterBody3D" parent="Three"]
+
+[node name="Shape" type="CollisionShape3D" parent="Three/Walker3"]
+shape = SubResource("CapsuleShape3D_walker")
+
+[node name="Agent" type="NavigationAgent3D" parent="Three/Walker3"]
+
+[node name="Sound3" type="AudioStreamPlayer3D" parent="Three"]
+
+[node name="Two" type="Node2D" parent="."]
+
+[node name="Rigid2" type="RigidBody2D" parent="Two"]
+gravity_scale = 0.0
+
+[node name="Shape" type="CollisionShape2D" parent="Two/Rigid2"]
+shape = SubResource("CircleShape2D_ball")
+
+[node name="Area2" type="Area2D" parent="Two"]
+monitoring = false
+
+[node name="Shape" type="CollisionShape2D" parent="Two/Area2"]
+shape = SubResource("CircleShape2D_ball")
+
+[node name="Ray2" type="RayCast2D" parent="Two"]
+enabled = false
+
+[node name="Cast2" type="ShapeCast2D" parent="Two"]
+enabled = false
+
+[node name="Walker2" type="CharacterBody2D" parent="Two"]
+
+[node name="Shape" type="CollisionShape2D" parent="Two/Walker2"]
+shape = SubResource("CircleShape2D_walker")
+
+[node name="Agent" type="NavigationAgent2D" parent="Two/Walker2"]
+
+[node name="Sound2" type="AudioStreamPlayer2D" parent="Two"]
+
+[node name="Sound" type="AudioStreamPlayer" parent="."]

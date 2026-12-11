@@ -55,6 +55,9 @@ const OneShotGuard := preload("res://addons/godot_mcp_max/core/one_shot_guard.gd
 const AnimationCommands := preload("res://addons/godot_mcp_max/commands/animation_commands.gd")
 const AnimationTreeCommands := preload("res://addons/godot_mcp_max/commands/animation_tree_commands.gd")
 const IkCommands := preload("res://addons/godot_mcp_max/commands/ik_commands.gd")
+const PhysicsCommands := preload("res://addons/godot_mcp_max/commands/physics_commands.gd")
+const NavigationCommands := preload("res://addons/godot_mcp_max/commands/navigation_commands.gd")
+const AudioCommands := preload("res://addons/godot_mcp_max/commands/audio_commands.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -198,6 +201,15 @@ func _enter_tree() -> void:
 	var ik_commands: IkCommands = IkCommands.new(_log_buffer)
 	ik_commands.register(_router)
 	_command_sets.append(ik_commands)
+	var physics_commands: PhysicsCommands = PhysicsCommands.new(_log_buffer, _game_session)
+	physics_commands.register(_router)
+	_command_sets.append(physics_commands)
+	var navigation_commands: NavigationCommands = NavigationCommands.new(_log_buffer, _game_session)
+	navigation_commands.register(_router)
+	_command_sets.append(navigation_commands)
+	var audio_commands: AudioCommands = AudioCommands.new(_log_buffer, _game_session)
+	audio_commands.register(_router)
+	_command_sets.append(audio_commands)
 	_one_shot_guard = OneShotGuard.new()
 	_one_shot_guard.start()
 	_game_log_timer = Timer.new()

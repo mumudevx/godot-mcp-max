@@ -428,7 +428,7 @@ The same monitors for the editor process itself; no game needed. The editor's no
 }
 ```
 
-So they need a windowed game. The default test suite runs games headless and tests the image path (folders, file names, scaling, cleanup, images in the MCP result) with a generated image; the windowed tests (`GODOT_MCP_MAX_WINDOWED_TESTS=1`) play a scene with a green background and a red square that moves 4 pixels per frame, and check the colours, the square's position in each captured frame (frames exactly `interval_frames` apart), a property change made with `set_game_node_property` showing in the next screenshot, and a recording with the square in several places.
+So they need a windowed game. The default test suite runs games headless and tests the image path (folders, file names, scaling, cleanup, images in the MCP result) with a generated image; the windowed tests (`npm run test:windowed`, `windowed/runtime-pixels.test.ts`) play a scene with a green background and a red square that moves 4 pixels per frame, and check the colours, the square's position in each captured frame (frames exactly `interval_frames` apart), a property change made with `set_game_node_property` showing in the next screenshot, and a recording with the square in several places.
 
 ### A window that stopped drawing: `game_not_drawing`
 

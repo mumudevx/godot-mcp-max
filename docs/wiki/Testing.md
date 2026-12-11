@@ -131,7 +131,7 @@ and with `{"format": "junit"}`:
 </testsuites>
 ```
 
-The same playtest in a windowed game can end with `{"screenshot": "at the coin"}`; the screenshot comes back as an image in the tool result, and a failed step saves one too (`screenshot_on_failure`, on by default in a windowed game). This is the M5 acceptance test (`m5-acceptance.test.ts`, headless, and windowed with `GODOT_MCP_MAX_WINDOWED_TESTS=1`).
+The same playtest in a windowed game can end with `{"screenshot": "at the coin"}`; the screenshot comes back as an image in the tool result, and a failed step saves one too (`screenshot_on_failure`, on by default in a windowed game). This is the M5 acceptance test (`m5-acceptance.test.ts`, headless, and `windowed/m5-acceptance.test.ts` in `npm run test:windowed`).
 
 Tips for writing playtests:
 
@@ -342,4 +342,4 @@ Reports the runs of `run_test_scenario` and `run_stress_test` in this editor ses
 
 ## Tests
 
-`playtest-testing` (playtest fixture, headless) checks every assertion operator, missing nodes, `wait_ms`, malformed checks, a passing scenario in a running game with every step kind, a failing assertion with `stop_on_failure` on and off, a script error that stops the game in the debugger (the run continues it and reports the error), a scenario that starts the main scene itself and one with `scene`, a game stopped during a scenario, a stress test with spawned instances, seeded input and budgets, and the three report formats (the JUnit output parsed as XML), files and `clear`. `m5-acceptance` runs the worked playtest above headless, and windowed with screenshots when `GODOT_MCP_MAX_WINDOWED_TESTS=1`.
+`playtest-testing` (playtest fixture, headless) checks every assertion operator, missing nodes, `wait_ms`, malformed checks, a passing scenario in a running game with every step kind, a failing assertion with `stop_on_failure` on and off, a script error that stops the game in the debugger (the run continues it and reports the error), a scenario that starts the main scene itself and one with `scene`, a game stopped during a scenario, a stress test with spawned instances, seeded input and budgets, and the three report formats (the JUnit output parsed as XML), files and `clear`. `m5-acceptance` runs the worked playtest above headless, and windowed with screenshots in `npm run test:windowed`.

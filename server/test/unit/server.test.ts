@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the one hundred and thirty-nine stable tools with input schemas", async () => {
+  it("lists the one hundred and fifty-six stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -204,6 +204,23 @@ describe("MCP server over the fake editor", () => {
       "set_blend_tree_node",
       "set_tree_parameter",
       "setup_ik_modifier",
+      "setup_collision",
+      "set_physics_layers",
+      "get_physics_layers",
+      "add_raycast",
+      "setup_physics_body",
+      "get_collision_info",
+      "setup_navigation_region",
+      "bake_navigation_mesh",
+      "setup_navigation_agent",
+      "set_navigation_layers",
+      "get_navigation_info",
+      "get_audio_bus_layout",
+      "add_audio_bus",
+      "set_audio_bus",
+      "add_audio_bus_effect",
+      "add_audio_player",
+      "get_audio_info",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);

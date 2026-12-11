@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://navigation/chaser2d.gd" id="1_chaser"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wall"]
+size = Vector2(20, 300)
+
+[node name="Nav2D" type="Node2D"]
+
+[node name="Wall" type="StaticBody2D" parent="." groups=["navigation_geometry"]]
+
+[node name="Shape" type="CollisionShape2D" parent="Wall"]
+shape = SubResource("RectangleShape2D_wall")
+
+[node name="Enemy" type="CharacterBody2D" parent="."]
+position = Vector2(-200, 0)
+script = ExtResource("1_chaser")
+
+[node name="Mover" type="Node2D" parent="."]

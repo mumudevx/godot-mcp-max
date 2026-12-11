@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) and M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) and M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK). One hundred and thirty-nine tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK) and M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players). One hundred and fifty-six tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -205,6 +205,38 @@ In the `animation` toolset (see [docs/wiki/Animation.md](docs/wiki/Animation.md)
 | `set_tree_parameter` | Sets tree parameters in the editor (undoable) or the running game, with state machine travel. |
 | `setup_ik_modifier` | Adds an IK or look-at modifier under a Skeleton3D with its bones, target and pole. |
 
+In the `physics` toolset (see [docs/wiki/Physics.md](docs/wiki/Physics.md)):
+
+| Tool | What it does |
+|---|---|
+| `setup_collision` | Adds or replaces a collision shape fitted to what the body shows (meshes, CSG, sprites, polygons, controls), with its scale. |
+| `set_physics_layers` | Sets the layer and mask of nodes by number or name, and names layers in the project settings. |
+| `get_physics_layers` | The named layers, which nodes are on each and which scan it, and layers nothing scans. |
+| `add_raycast` | Adds a RayCast or ShapeCast, 2D or 3D, with its target, mask and exceptions. |
+| `setup_physics_body` | Turns a node into a static, rigid, character, animatable body or area, keeping children, script, groups, connections and shared properties; sets body settings. |
+| `get_collision_info` | Layers, masks, shapes and the Scene dock's warnings of the bodies of a scene, or the running game's contacts, overlaps and ray hits. |
+
+In the `navigation` toolset (see [docs/wiki/Navigation.md](docs/wiki/Navigation.md)):
+
+| Tool | What it does |
+|---|---|
+| `setup_navigation_region` | Adds or updates a 2D or 3D navigation region with what it bakes from and its agent settings. |
+| `bake_navigation_mesh` | Bakes one or every region with a timeout; one undo step; reports polygons, bounds and why a bake made nothing. |
+| `setup_navigation_agent` | Adds a navigation agent to a body with its radius, speed and distances, and says how the parent's script moves it. |
+| `set_navigation_layers` | Sets the navigation layers of regions, agents and links by number or name. |
+| `get_navigation_info` | Regions, agents, links and problems in the editor, or maps, agents and a path between two points in the running game. |
+
+In the `audio` toolset (see [docs/wiki/Audio.md](docs/wiki/Audio.md)):
+
+| Tool | What it does |
+|---|---|
+| `get_audio_bus_layout` | The buses with their volume, sends and effects, which players use each, and players on buses that do not exist. |
+| `add_audio_bus` | Adds a bus with volume, send and effects; the layout file is saved and the change is undoable. |
+| `set_audio_bus` | Renames (moving players of open scenes with it), moves, removes or changes a bus and its effects. |
+| `add_audio_bus_effect` | Adds an effect by short name or class, with presets for reverb, delay, compressor and limiter. |
+| `add_audio_player` | Adds a 2D, 3D or plain audio player with a stream, a randomizer or a playlist, on a bus. |
+| `get_audio_info` | The players and listeners of a scene with their problems, or what plays in the running game with bus levels. |
+
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept; `{"$new": "Class", "properties": {...}}` creates a new resource wherever a resource is accepted.
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md); the per-tool tracker is [docs/TOOLS.md](docs/TOOLS.md). Tool documentation lives in [docs/wiki](docs/wiki/Home.md).
@@ -304,6 +336,7 @@ All commands run in `server/`.
 npm test                   # unit tests, no Godot needed
 npm run test:integration   # starts real headless Godot editors
 npm run test:e2e           # builds the server, then runs MCP over stdio against a real editor
+npm run test:windowed      # pixel and window tests, opens editor and game windows
 npm run typecheck          # TypeScript, sources and tests
 ```
 
@@ -313,13 +346,15 @@ The integration and e2e suites need Godot. They use `godot` from `PATH`, or the 
 GODOT_BIN=/path/to/Godot npm run test:integration
 ```
 
-Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel and window tests (`screenshots`, `runtime-pixels`, `shader-pixels`, `visual-pixels`, `m4-acceptance`, `input-windowed`, the windowed part of `m5-acceptance`), which run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1` and open normal editor and game windows to check real pixels:
+Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel and window tests in `test/windowed/` (`editor-screenshots`, `runtime-pixels`, `shader-pixels`, `visual-pixels`, `input-windowed` and the windowed parts of the M4, M5 and M6a acceptance tests). They are their own vitest project, which `npm run test:integration` leaves out; they open normal editor and game windows to check real pixels and run one file at a time:
 
 ```sh
-GODOT_MCP_MAX_WINDOWED_TESTS=1 npx vitest run --project integration test/integration/screenshots.test.ts test/integration/runtime-pixels.test.ts test/integration/shader-pixels.test.ts test/integration/visual-pixels.test.ts test/integration/m4-acceptance.test.ts test/integration/input-windowed.test.ts test/integration/m5-acceptance.test.ts
-``` Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
+npm run test:windowed
+```
 
-Games started by the scene and runtime tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too. The runtime picture tools are tested with a generated stand-in image (`GODOT_MCP_MAX_TEST_SCREENSHOT=generated`); their tests with a real game window run only with `GODOT_MCP_MAX_WINDOWED_TESTS=1`.
+Test windows are opened always on top, with the dummy audio driver; another window in front of a game window can still stop it drawing, so a call that fails with `game_not_drawing` is retried once and the retry is logged (`[windowed retry n]`). Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
+
+Games started by the scene and runtime tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too. The runtime picture tools are tested with a generated stand-in image (`GODOT_MCP_MAX_TEST_SCREENSHOT=generated`); their tests with a real game window run only in `npm run test:windowed`.
 
 Tests run with an isolated home folder: every Godot process the tests start (import, editors, the analyzer, probes) gets `HOME` (and the XDG folders; `USERPROFILE`, `APPDATA` and `LOCALAPPDATA` on Windows) pointing at a temp folder made for the run and removed afterwards. Editor settings, `app_userdata` and caches therefore go there, never into your own Godot configuration; a test checks this. The `delete_scene` test that uses the real system trash runs only on macOS: macOS moves files on the boot volume to your own Trash whatever `HOME` says, so that test creates a small disk image, mounts it inside the test project, and deletes a file on it, which lands in the image's own trash folder; the image is detached and removed afterwards.
 

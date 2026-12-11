@@ -76,6 +76,8 @@ describe("GDScript analyzer", () => {
       "core/animation_data.gd", "core/animation_edit.gd", "core/animation_tree_data.gd",
       "commands/animation_commands.gd", "commands/animation_tree_commands.gd", "commands/ik_commands.gd",
       "runtime/game_animation.gd",
+      "core/layer_names.gd", "core/physics_data.gd", "runtime/game_systems.gd",
+      "commands/physics_commands.gd", "commands/navigation_commands.gd", "commands/audio_commands.gd",
     ]) {
       expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
     }

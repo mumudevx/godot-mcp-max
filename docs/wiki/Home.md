@@ -2,7 +2,7 @@
 
 godot-mcp-max connects MCP clients to a live Godot 4 editor: an editor plugin (`addons/godot_mcp_max`) and an MCP server (`server/`) that talk over a local, token-protected WebSocket.
 
-Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b and M6a. One hundred and thirty-nine tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing` and `animation` toolsets. The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
+Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b, M6a and M6b. One hundred and fifty-six tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing`, `animation`, `physics`, `navigation` and `audio` toolsets. The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
 
 ## Pages
 
@@ -19,6 +19,9 @@ Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b
 - [Shader](Shader.md): the compile check (errors with lines, uniforms with types, hints, groups and defaults), which shader type each material slot takes, the templates, then the shader tools `create_shader`, `read_shader`, `edit_shader`, `assign_shader_material`, `set_shader_param` and `get_shader_params`.
 - [Visual](Visual.md): the shared rules (one undo step per setup, renderer warnings, the editor's preview light), the lighting, environment and particle presets, then the 3D tools `add_mesh_instance`, `set_material_3d`, `setup_lighting`, `setup_environment`, `setup_camera_3d`, `add_gridmap`, `get_gridmap_info` and `focus_node`, the particle tools `create_particles`, `set_particle_material`, `set_particle_color_gradient`, `apply_particle_preset` and `get_particle_info`, and a worked example.
 - [Animation](Animation.md): animation names and libraries, read-only imported animations, track paths and renamed nodes, key formats per track type, what the editor does when a player or tree poses the scene, then the AnimationPlayer tools `list_animations`, `create_animation`, `add_animation_track`, `set_animation_keyframe`, `get_animation_info` and `remove_animation`, the AnimationTree tools `create_animation_tree`, `get_animation_tree_structure`, `add_state_machine_state`, `remove_state_machine_state`, `add_state_machine_transition`, `remove_state_machine_transition`, `set_blend_tree_node` and `set_tree_parameter` (with tree addressing), `setup_ik_modifier`, and a worked state machine driven by input.
+- [Physics](Physics.md): shapes fitted to what a body shows, layer names (project settings, saved at once), layer and mask values by number or name, converting a node to another body type with what is kept, then the tools `setup_collision`, `set_physics_layers`, `get_physics_layers`, `add_raycast`, `setup_physics_body` and `get_collision_info` (with the running game's contacts and hits), and a worked example.
+- [Navigation](Navigation.md): what a bake parses, how long it takes and what happens on timeout, how an agent moves its parent, then the tools `setup_navigation_region`, `bake_navigation_mesh`, `setup_navigation_agent`, `set_navigation_layers` and `get_navigation_info` (with paths in the running game), and a worked chasing enemy.
+- [Audio](Audio.md): the bus layout file and its undo in the global history, players saved on buses that do not exist, renamed buses, effect presets, streams and looping, then the tools `get_audio_bus_layout`, `add_audio_bus`, `set_audio_bus`, `add_audio_bus_effect`, `add_audio_player` and `get_audio_info` (with what plays in the running game), and a worked example.
 - [Values](Values.md): how Godot values (vectors, colors, resources, nodes, ...) appear in results, and how tools read the values you send, including new resources with `$new`.
 
 ## Toolsets
@@ -38,8 +41,10 @@ Tools are grouped into toolsets so a client sees only the groups it needs. Pick 
 | `input` | `simulate_key`, `simulate_mouse_click`, `simulate_mouse_move`, `simulate_action`, `simulate_sequence`, `start_recording`, `stop_recording`, `replay_recording` | Simulated keys, mouse and actions in the running game (M5a); recording and replaying input (M5b) |
 | `testing` | `assert_node_state`, `assert_screen_text`, `run_test_scenario`, `run_stress_test`, `get_test_report` | Assertions, scripted playtests, stress tests and reports (M5b) |
 | `animation` | `list_animations`, `create_animation`, `add_animation_track`, `set_animation_keyframe`, `get_animation_info`, `remove_animation`, `create_animation_tree`, `get_animation_tree_structure`, `add_state_machine_state`, `remove_state_machine_state`, `add_state_machine_transition`, `remove_state_machine_transition`, `set_blend_tree_node`, `set_tree_parameter`, `setup_ik_modifier` | AnimationPlayer animations, AnimationTree graphs and parameters, skeleton IK (M6a) |
+| `physics` | `setup_collision`, `set_physics_layers`, `get_physics_layers`, `add_raycast`, `setup_physics_body`, `get_collision_info` | Collision shapes, layers, ray casts and body types (M6b) |
+| `navigation` | `setup_navigation_region`, `bake_navigation_mesh`, `setup_navigation_agent`, `set_navigation_layers`, `get_navigation_info` | Navigation regions, baking, agents and paths (M6b) |
+| `audio` | `get_audio_bus_layout`, `add_audio_bus`, `set_audio_bus`, `add_audio_bus_effect`, `add_audio_player`, `get_audio_info` | The audio bus layout, effects and players (M6b) |
 | `2d` | none yet | TileMap, theme and UI (M7) |
-| `audio` | none yet | Audio (M6) |
 | `export` | none yet | Export and headless runs (M8) |
 
 Only tools whose status is `stable` are listed by the server. See [docs/TOOLS.md](../TOOLS.md) for the full tracker.
