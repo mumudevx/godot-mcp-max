@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cmcpsfheadl01"]
+
+[ext_resource type="Script" path="res://scene_fixture/headless_probe.gd" id="1_script"]
+
+[node name="HeadlessProbe" type="Node"]
+script = ExtResource("1_script")

@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the eleven M0, M1a and M1b tools, all stable in core", () => {
+  it("has unique names and exactly the twenty-one M0 to M1c tools, all stable", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -74,6 +74,16 @@ describe("the shipped manifest", () => {
       ["set_project_setting", "core", "stable"],
       ["add_autoload", "core", "stable"],
       ["remove_autoload", "core", "stable"],
+      ["get_scene_tree", "scene", "stable"],
+      ["get_scene_file_content", "scene", "stable"],
+      ["create_scene", "scene", "stable"],
+      ["open_scene", "scene", "stable"],
+      ["delete_scene", "scene", "stable"],
+      ["add_scene_instance", "scene", "stable"],
+      ["save_scene", "scene", "stable"],
+      ["play_scene", "scene", "stable"],
+      ["stop_scene", "scene", "stable"],
+      ["get_scene_exports", "scene", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

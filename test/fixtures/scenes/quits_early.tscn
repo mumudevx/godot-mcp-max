@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cmcpsfquits01"]
+
+[ext_resource type="Script" path="res://scene_fixture/quits_early.gd" id="1_script"]
+
+[node name="QuitsEarly" type="Node"]
+script = ExtResource("1_script")

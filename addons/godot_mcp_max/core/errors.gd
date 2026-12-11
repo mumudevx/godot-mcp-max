@@ -14,6 +14,8 @@ const UNSUPPORTED_VERSION: String = "unsupported_version"
 const EDITOR_BUSY: String = "editor_busy"
 const GAME_NOT_RUNNING: String = "game_not_running"
 const ALREADY_EXISTS: String = "already_exists"
+const NO_SCENE_OPEN: String = "no_scene_open"
+const ALREADY_PLAYING: String = "already_playing"
 
 
 class McpError:
@@ -62,3 +64,19 @@ static func already_exists(p_message: String, p_hint: String = "", p_data: Varia
 
 static func internal(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:
 	return McpError.new(INTERNAL, p_message, p_hint, p_data)
+
+
+static func editor_busy(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:
+	return McpError.new(EDITOR_BUSY, p_message, p_hint, p_data)
+
+
+static func no_scene_open(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:
+	return McpError.new(NO_SCENE_OPEN, p_message, p_hint, p_data)
+
+
+static func already_playing(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:
+	return McpError.new(ALREADY_PLAYING, p_message, p_hint, p_data)
+
+
+static func timeout(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:
+	return McpError.new(TIMEOUT, p_message, p_hint, p_data)

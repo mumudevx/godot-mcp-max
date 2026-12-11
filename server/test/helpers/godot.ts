@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -15,6 +15,8 @@ const KILL_ESCALATION_MS = 5_000;
 
 /** Pids started by this worker that have not been seen to exit. */
 const liveInThisWorker = new Set<number>();
+/** Game processes started by editors of this worker (not our children). */
+const gamesInThisWorker = new Set<number>();
 
 export interface CreateProjectOptions {
   /** Edit the copied project before it is imported. */
@@ -83,6 +85,56 @@ function track(child: ChildProcess, projectDir: string): number {
     recordExit(pid);
   });
   return pid;
+}
+
+/**
+ * Pids of game processes an editor started: the editor passes
+ * "--editor-pid <pid>" on the game's command line. Matched by that pid, never
+ * by process name.
+ */
+export function gameProcessesOf(editorPid: number): number[] {
+  let listing = "";
+  try {
+    listing = execFileSync("ps", ["-axo", "pid=,command="], { encoding: "utf8" });
+  } catch {
+    return [];
+  }
+  const marker = `--editor-pid ${editorPid}`;
+  const out: number[] = [];
+  for (const line of listing.split("\n")) {
+    const match = /^\s*(\d+)\s+(.*)$/.exec(line);
+    if (!match) continue;
+    const command = match[2] as string;
+    if (command.includes(marker) && (command.endsWith(marker) || command.includes(`${marker} `))) out.push(Number(match[1]));
+  }
+  return out;
+}
+
+/** Records a game process so the suite checks that it ends. */
+export function trackGame(pid: number, projectDir: string): void {
+  if (gamesInThisWorker.has(pid)) return;
+  gamesInThisWorker.add(pid);
+  recordStart(pid, projectDir);
+}
+
+/** Ends tracked game processes that are still alive (SIGKILL by pid) and waits for them. */
+async function endGames(pids: number[]): Promise<void> {
+  for (const pid of pids) {
+    if (isAlive(pid)) {
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // Already gone.
+      }
+    }
+  }
+  const deadline = Date.now() + KILL_ESCALATION_MS;
+  while (pids.some(isAlive) && Date.now() < deadline) await sleep(50);
+  for (const pid of pids) {
+    if (!isAlive(pid)) {
+      if (gamesInThisWorker.delete(pid)) recordExit(pid);
+    }
+  }
 }
 
 /** SIGTERM by pid, then SIGKILL after KILL_ESCALATION_MS. Never by name. */
@@ -199,8 +251,12 @@ export class GodotEditor {
    * and removes the project if the helper created it.
    */
   async stop(options: { keepProject?: boolean } = {}): Promise<void> {
+    const games = gameProcessesOf(this.pid);
+    for (const pid of games) trackGame(pid, this.projectDir);
     await endByPid(this.pid, this.exited);
     await this.exited;
+    // A game outlives its editor; end the ones this editor started.
+    await endGames([...new Set([...games, ...gameProcessesOf(this.pid)])]);
     if (this.ownsProject && !options.keepProject) removeTestProject(this.projectDir);
   }
 }
@@ -229,7 +285,7 @@ export async function startEditor(options: StartEditorOptions = {}): Promise<God
 
 /** Throws if any Godot process started by this worker is still running. */
 export function assertNoEditorsLeft(): void {
-  const alive = [...liveInThisWorker].filter(isAlive);
+  const alive = [...liveInThisWorker, ...gamesInThisWorker].filter(isAlive);
   if (alive.length > 0) {
     throw new Error(`Godot processes still running after the test file: ${alive.join(", ")}`);
   }

@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { assertNoEditorsLeft, createTestProject, removeTestProject, startEditor, type GodotEditor } from "../helpers/godot.js";
+import { assertNoEditorsLeft, createTestProject, removeTestProject, startEditor, trackGame, type GodotEditor } from "../helpers/godot.js";
 import { writeGeneratedFiles } from "../helpers/project-tools.js";
 import { BUILT_SERVER } from "../helpers/paths.js";
 
@@ -48,6 +48,33 @@ async function connectClient(extraArgs: string[] = []): Promise<Client> {
   return client;
 }
 
+const CORE_TOOLS = [
+  "add_autoload",
+  "get_filesystem_tree",
+  "get_project_info",
+  "get_project_settings",
+  "project_path_to_uid",
+  "remove_autoload",
+  "search_files",
+  "search_in_files",
+  "set_project_setting",
+  "uid_to_project_path",
+  "wait_for_editor",
+];
+
+const SCENE_TOOL_NAMES = [
+  "add_scene_instance",
+  "create_scene",
+  "delete_scene",
+  "get_scene_exports",
+  "get_scene_file_content",
+  "get_scene_tree",
+  "open_scene",
+  "play_scene",
+  "save_scene",
+  "stop_scene",
+];
+
 function errorText(result: CallToolResult): string {
   expect(result.isError).toBe(true);
   const first = result.content[0];
@@ -55,22 +82,10 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the eleven stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the twenty-one stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([
-      "add_autoload",
-      "get_filesystem_tree",
-      "get_project_info",
-      "get_project_settings",
-      "project_path_to_uid",
-      "remove_autoload",
-      "search_files",
-      "search_in_files",
-      "set_project_setting",
-      "uid_to_project_path",
-      "wait_for_editor",
-    ]);
+    expect(tools.map((t) => t.name).sort()).toEqual([...CORE_TOOLS, ...SCENE_TOOL_NAMES].sort());
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -118,8 +133,15 @@ describe("MCP over stdio against a real editor", () => {
   });
 
   it("--toolsets with an unknown toolset registers nothing", async () => {
-    const client = await connectClient(["--toolsets", "scene"]);
+    const client = await connectClient(["--toolsets", "no_such_toolset"]);
     expect((await client.listTools()).tools).toEqual([]);
+  });
+
+  it("--toolsets core hides the scene tools, and --toolsets scene lists only them", async () => {
+    const core = await connectClient(["--toolsets", "core"]);
+    expect((await core.listTools()).tools.map((t) => t.name).sort()).toEqual(CORE_TOOLS);
+    const scene = await connectClient(["--toolsets", "scene"]);
+    expect((await scene.listTools()).tools.map((t) => t.name).sort()).toEqual(SCENE_TOOL_NAMES);
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -263,6 +285,73 @@ describe("MCP over stdio against a real editor", () => {
     expect(JSON.parse(errorText(bad)).error).toMatchObject({ code: "invalid_params", hint: expect.stringContaining("value: expected int") as string });
   });
 
+  it("each scene tool works through the MCP client", async () => {
+    const client = await connectClient();
+    const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name}: ${JSON.stringify(result.content)}`).toBeFalsy();
+      const first = result.content[0];
+      expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+      return result.structuredContent as Record<string, unknown>;
+    };
+    // Games started from this editor run headless.
+    await call("set_project_setting", { name: "editor/run/main_run_args", value: "--headless" });
+    try {
+      expect(await call("create_scene", { path: "res://e2e/arena.tscn", root_type: "Node2D" })).toMatchObject({
+        path: "res://e2e/arena.tscn",
+        root: { name: "Arena", type: "Node2D" },
+        opened: true,
+        overwritten: false,
+      });
+      expect(await call("add_scene_instance", { instance: "res://scenes/level_one.tscn" })).toEqual({
+        path: "LevelOne",
+        name: "LevelOne",
+        type: "Node2D",
+        instance: "res://scenes/level_one.tscn",
+        parent: ".",
+        index: 0,
+        scene: "res://e2e/arena.tscn",
+        unsaved: true,
+        undo_action: "Add instance of level_one.tscn",
+      });
+      expect(await call("get_scene_tree", {})).toEqual({
+        scene: "res://e2e/arena.tscn",
+        unsaved: true,
+        root: {
+          name: "Arena",
+          type: "Node2D",
+          path: ".",
+          children: [{ name: "LevelOne", type: "Node2D", path: "LevelOne", instance: "res://scenes/level_one.tscn", instance_children: 1, children: [] }],
+        },
+        total_nodes: 2,
+        returned_nodes: 2,
+        truncated: false,
+      });
+      expect(await call("save_scene", {})).toEqual({ path: "res://e2e/arena.tscn", saved: true, was_unsaved: true });
+      const content = await call("get_scene_file_content", { path: "res://e2e/arena.tscn" });
+      expect(content.content).toBe(fs.readFileSync(`${project}/e2e/arena.tscn`, "utf8"));
+      expect(content.content).toMatch(/\[node name="LevelOne" parent="\."[^\]]*instance=ExtResource\(/);
+      expect(await call("get_scene_exports", { path: "res://scenes/level_one.tscn" })).toEqual({ path: "res://scenes/level_one.tscn", nodes: [] });
+      expect(await call("open_scene", { path: "res://main.tscn" })).toMatchObject({ path: "res://main.tscn", already_open: true, node_count: 1 });
+      const played = await call("play_scene", { mode: "custom", path: "res://e2e/arena.tscn" });
+      expect(played).toMatchObject({ playing: true, mode: "custom", scene: "res://e2e/arena.tscn", restarted: false, saved_before_play: [] });
+      if (typeof played.pid === "number") trackGame(played.pid, project);
+      expect(await call("stop_scene", {})).toEqual({ was_playing: true, stopped: true });
+      expect(await call("delete_scene", { path: "res://e2e/arena.tscn", permanent: true })).toEqual({
+        path: "res://e2e/arena.tscn",
+        deleted: true,
+        trashed: false,
+        was_open: true,
+        dependents: [],
+      });
+      expect(fs.existsSync(`${project}/e2e/arena.tscn`)).toBe(false);
+      const noScene = (await client.callTool({ name: "get_scene_tree", arguments: { scene: "res://e2e/arena.tscn" } })) as CallToolResult;
+      expect(JSON.parse(errorText(noScene)).error).toMatchObject({ code: "not_found" });
+    } finally {
+      await call("set_project_setting", { name: "editor/run/main_run_args", reset: true });
+    }
+  });
+
   it("rejects schema violations in the server, before the editor sees them", async () => {
     const client = await connectClient();
     const bad: Array<[string, Record<string, unknown>]> = [
@@ -285,6 +374,13 @@ describe("MCP over stdio against a real editor", () => {
       ["add_autoload", { name: "X" }],
       ["add_autoload", { name: "X", path: "res://game.gd", singleton: "yes" }],
       ["remove_autoload", {}],
+      ["get_scene_tree", { max_depth: 0 }],
+      ["get_scene_file_content", { path: "res://main.tscn", max_bytes: 10 }],
+      ["create_scene", { path: "res://x.tscn", root_type: "" }],
+      ["add_scene_instance", { instance: "res://x.tscn", index: -1 }],
+      ["play_scene", { mode: "editor" }],
+      ["play_scene", { timeout_seconds: 121 }],
+      ["delete_scene", { path: "res://x.tscn", permanent: "yes" }],
     ];
     for (const [name, args] of bad) {
       const result = (await client.callTool({ name, arguments: args })) as CallToolResult;

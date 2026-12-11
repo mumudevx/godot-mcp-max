@@ -1,0 +1,29 @@
+[gd_scene format=3 uid="uid://cmcpsflevel01"]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
+[ext_resource type="PackedScene" uid="uid://cmcpsfenemy01" path="res://scene_fixture/enemy.tscn" id="2_enemy"]
+
+[node name="Level" type="Node2D"]
+
+[node name="World" type="Node2D" parent="."]
+
+[node name="Player" type="Node2D" parent="World" groups=["players"]]
+position = Vector2(10, 20)
+script = ExtResource("1_player")
+
+[node name="Sprite" type="Sprite2D" parent="World/Player"]
+
+[node name="Camera" type="Camera2D" parent="World/Player"]
+
+[node name="Enemy" parent="World" groups=["enemies"] instance=ExtResource("2_enemy")]
+position = Vector2(100, 0)
+
+[node name="EditableEnemy" parent="World" instance=ExtResource("2_enemy")]
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="ScoreLabel" type="Label" parent="UI"]
+unique_name_in_owner = true
+text = "0"
+
+[editable path="World/EditableEnemy"]

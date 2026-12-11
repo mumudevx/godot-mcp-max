@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cmcpsfmissin1"]
+
+[ext_resource type="Texture2D" path="res://scene_fixture/does_not_exist.png" id="1_missing"]
+
+[node name="MissingDep" type="Sprite2D"]
+texture = ExtResource("1_missing")

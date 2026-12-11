@@ -15,6 +15,11 @@ const FilesystemCommands := preload("res://addons/godot_mcp_max/commands/filesys
 const ProjectWriteCommands := preload("res://addons/godot_mcp_max/commands/project_write_commands.gd")
 const InternalCommands := preload("res://addons/godot_mcp_max/commands/internal_commands.gd")
 const InternalProjectCommands := preload("res://addons/godot_mcp_max/commands/internal_project_commands.gd")
+const SceneReadCommands := preload("res://addons/godot_mcp_max/commands/scene_read_commands.gd")
+const SceneCommands := preload("res://addons/godot_mcp_max/commands/scene_commands.gd")
+const SceneRunCommands := preload("res://addons/godot_mcp_max/commands/scene_run_commands.gd")
+const InternalSceneCommands := preload("res://addons/godot_mcp_max/commands/internal_scene_commands.gd")
+const GameSession := preload("res://addons/godot_mcp_max/core/game_session.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -25,6 +30,7 @@ var _log_buffer: LogBuffer = null
 var _router: CommandRouter = null
 var _server: WsServer = null
 var _endpoint: EndpointFile = null
+var _game_session: GameSession = null
 ## Command objects stay referenced for as long as their Callables are routed.
 var _command_sets: Array[RefCounted] = []
 var _active: bool = false
@@ -46,6 +52,17 @@ func _enter_tree() -> void:
 	var filesystem_commands: FilesystemCommands = FilesystemCommands.new()
 	filesystem_commands.register(_router)
 	_command_sets.append(filesystem_commands)
+	_game_session = GameSession.new()
+	add_debugger_plugin(_game_session)
+	var scene_read_commands: SceneReadCommands = SceneReadCommands.new(_log_buffer)
+	scene_read_commands.register(_router)
+	_command_sets.append(scene_read_commands)
+	var scene_commands: SceneCommands = SceneCommands.new(_log_buffer)
+	scene_commands.register(_router)
+	_command_sets.append(scene_commands)
+	var scene_run_commands: SceneRunCommands = SceneRunCommands.new(_log_buffer, _game_session)
+	scene_run_commands.register(_router)
+	_command_sets.append(scene_run_commands)
 	if OS.get_environment(TEST_ENV) == "1":
 		var internal_commands: InternalCommands = InternalCommands.new(_log_buffer)
 		internal_commands.register(_router)
@@ -53,6 +70,9 @@ func _enter_tree() -> void:
 		var internal_project_commands: InternalProjectCommands = InternalProjectCommands.new()
 		internal_project_commands.register(_router)
 		_command_sets.append(internal_project_commands)
+		var internal_scene_commands: InternalSceneCommands = InternalSceneCommands.new(_log_buffer, _game_session)
+		internal_scene_commands.register(_router)
+		_command_sets.append(internal_scene_commands)
 
 	var token: String = Crypto.new().generate_random_bytes(32).hex_encode()
 	var project_path: String = ProjectCommands.project_path()
@@ -113,6 +133,9 @@ func _teardown() -> void:
 		_server = null
 	_command_sets.clear()
 	_router = null
+	if _game_session != null:
+		remove_debugger_plugin(_game_session)
+		_game_session = null
 	if _log_buffer != null:
 		OS.remove_logger(_log_buffer)
 		_log_buffer = null

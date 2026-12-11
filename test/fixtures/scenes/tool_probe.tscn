@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://cmcpsftoolp01"]
+
+[ext_resource type="Script" path="res://scene_fixture/tool_probe.gd" id="1_script"]
+
+[node name="ToolProbe" type="Node"]
+script = ExtResource("1_script")
+power = 7

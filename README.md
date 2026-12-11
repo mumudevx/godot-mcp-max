@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1a (project read tools) and M1b (project write tools). Eleven tools are available, all in the `core` toolset:
+Milestones M0 (foundation), M1a (project read tools), M1b (project write tools) and M1c (scene tools). Twenty-one tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -24,6 +24,21 @@ Milestones M0 (foundation), M1a (project read tools) and M1b (project write tool
 | `set_project_setting` | Changes or resets one project setting; saved to `project.godot` and shown in the editor without a restart. |
 | `add_autoload` | Registers a script or scene as an autoload; the editor and scripts see it without a restart. |
 | `remove_autoload` | Removes an autoload. |
+
+In the `scene` toolset:
+
+| Tool | What it does |
+|---|---|
+| `get_scene_tree` | Returns the node tree of an open scene, including unsaved changes. |
+| `get_scene_file_content` | Returns the text of a `.tscn` file as it is on disk. |
+| `get_scene_exports` | Lists the `@export` variables of every scripted node in a scene file, with values and defaults. |
+| `create_scene` | Creates and saves a new scene or inherited scene, and opens it. |
+| `open_scene` | Opens a scene in the editor, or switches to its tab. |
+| `save_scene` | Saves an open scene, or saves it under a new path. |
+| `add_scene_instance` | Adds an instance of a scene file to the edited scene, as one undo step. |
+| `delete_scene` | Deletes a scene file, by default to the system trash; refuses the main scene and scenes others depend on unless forced. |
+| `play_scene` | Runs the main, the current or a given scene from the editor and reports how the game started. |
+| `stop_scene` | Stops the game started from the editor. |
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept.
 
@@ -97,6 +112,7 @@ server/test/unit/          unit tests against an in-process fake editor
 server/test/integration/   tests against a real headless Godot editor
 server/test/e2e/           an MCP client over stdio against the built server and a real editor
 test/fixtures/project/     the Godot project the tests use
+test/fixtures/scenes/      scenes and scripts the scene tests add to it
 docs/                      analysis, plan, tool tracker, wiki
 ```
 
@@ -118,5 +134,7 @@ GODOT_BIN=/path/to/Godot npm run test:integration
 ```
 
 Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. Editors are stopped by process id; a Godot process or temp project left behind after a run fails the suite.
+
+Games started by the scene tests run with `--headless` (the test project sets `editor/run/main_run_args`), so no game window opens either; they are stopped by process id too. The `delete_scene` test that uses the real system trash runs only on macOS and removes its file from `~/.Trash` afterwards.
 
 The integration suite also runs the GDScript analyzer over the addon with every warning, including the static-typing ones, treated as an error.

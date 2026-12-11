@@ -39,18 +39,23 @@ export class ToolSession {
     public client: RawClient,
   ) {}
 
-  static async start(mutate?: (dir: string) => void): Promise<ToolSession> {
+  static async start(mutate?: (dir: string) => void, options: { env?: NodeJS.ProcessEnv } = {}): Promise<ToolSession> {
     const projectDir = await createTestProject({
       mutate: (dir) => {
         writeGeneratedFiles(dir);
         mutate?.(dir);
       },
     });
-    const editor = await startEditor({ projectDir, removeProjectOnStop: true });
+    const editor = await startEditor({ projectDir, removeProjectOnStop: true, ...(options.env ? { env: options.env } : {}) });
     const endpoint = editor.endpoint as Endpoint;
     const client = await RawClient.authenticated(endpoint.port, endpoint.token);
-    return new ToolSession(editor, client);
+    const session = new ToolSession(editor, client);
+    session.env = options.env;
+    return session;
   }
+
+  /** Extra environment of the editor, also used by restart(). */
+  env: NodeJS.ProcessEnv | undefined;
 
   get projectDir(): string {
     return this.editor.projectDir;
@@ -87,7 +92,7 @@ export class ToolSession {
       await this.editor.stop({ keepProject: true });
     }
     const projectDir = this.editor.projectDir;
-    this.editor = await startEditor({ projectDir, removeProjectOnStop: true });
+    this.editor = await startEditor({ projectDir, removeProjectOnStop: true, ...(this.env ? { env: this.env } : {}) });
     const endpoint = this.editor.endpoint as Endpoint;
     this.client = await RawClient.authenticated(endpoint.port, endpoint.token);
   }

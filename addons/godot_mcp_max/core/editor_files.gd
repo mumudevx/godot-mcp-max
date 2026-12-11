@@ -54,3 +54,40 @@ static func type_matches(type: String, wanted: String) -> bool:
 	if type == wanted:
 		return true
 	return ClassDB.class_exists(type) and ClassDB.class_exists(wanted) and ClassDB.is_parent_class(type, wanted)
+
+
+## Tells the editor about a file a tool wrote or deleted: updates the
+## EditorFileSystem entry and keeps ResourceUID in step. For a new file
+## EditorFileSystem.update_file() alone does not register the UID written in
+## the file (verified on Godot 4.7.2), so uid:// lookups (uid_to_project_path,
+## autoloads stored as UIDs) would fail until the next full scan. A coroutine:
+## a file in a new folder waits for a scan.
+static func file_written(res_path: String) -> void:
+	var efs: EditorFileSystem = filesystem()
+	if efs != null:
+		if efs.get_filesystem_path(res_path.get_base_dir()) == null:
+			# update_file() ignores files in folders the index does not know
+			# yet; a scan adds the new folders.
+			efs.scan()
+			await wait_until_ready()
+		efs.update_file(res_path)
+	var uid: int = ResourceLoader.get_resource_uid(res_path)
+	if uid == ResourceUID.INVALID_ID:
+		return
+	if ResourceUID.has_id(uid):
+		ResourceUID.set_id(uid, res_path)
+	else:
+		ResourceUID.add_id(uid, res_path)
+
+
+## The UID of a file before it is deleted, to pass to file_deleted().
+static func uid_of(res_path: String) -> int:
+	return ResourceLoader.get_resource_uid(res_path)
+
+
+static func file_deleted(res_path: String, uid: int) -> void:
+	var efs: EditorFileSystem = filesystem()
+	if efs != null:
+		efs.update_file(res_path)
+	if uid != ResourceUID.INVALID_ID and ResourceUID.has_id(uid) and ResourceUID.get_id_path(uid) == res_path:
+		ResourceUID.remove_id(uid)

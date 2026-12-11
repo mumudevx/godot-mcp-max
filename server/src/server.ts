@@ -16,6 +16,7 @@ import {
   setProjectSetting,
   uidToProjectPath,
 } from "./tools/project.js";
+import { SCENE_TOOLS } from "./tools/scene.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -30,6 +31,7 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   setProjectSetting,
   addAutoload,
   removeAutoload,
+  ...SCENE_TOOLS,
 ];
 
 export interface CreateServerOptions {

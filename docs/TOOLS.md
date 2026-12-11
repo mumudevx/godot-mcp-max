@@ -14,16 +14,16 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 8 | `project_path_to_uid` | Project | M1 | stable | [wiki](wiki/Project.md) |
 | 9 | `add_autoload` | Project | M1 | stable | [wiki](wiki/Project.md) |
 | 10 | `remove_autoload` | Project | M1 | stable | [wiki](wiki/Project.md) |
-| 11 | `get_scene_tree` | Scene | M1 | planned |  |
-| 12 | `get_scene_file_content` | Scene | M1 | planned |  |
-| 13 | `create_scene` | Scene | M1 | planned |  |
-| 14 | `open_scene` | Scene | M1 | planned |  |
-| 15 | `delete_scene` | Scene | M1 | planned |  |
-| 16 | `add_scene_instance` | Scene | M1 | planned |  |
-| 17 | `play_scene` | Scene | M1 | planned |  |
-| 18 | `stop_scene` | Scene | M1 | planned |  |
-| 19 | `save_scene` | Scene | M1 | planned |  |
-| 20 | `get_scene_exports` | Scene | M1 | planned |  |
+| 11 | `get_scene_tree` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
+| 12 | `get_scene_file_content` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
+| 13 | `create_scene` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
+| 14 | `open_scene` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
+| 15 | `delete_scene` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
+| 16 | `add_scene_instance` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
+| 17 | `play_scene` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
+| 18 | `stop_scene` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
+| 19 | `save_scene` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
+| 20 | `get_scene_exports` | Scene | M1 | stable | [wiki](wiki/Scene.md) |
 | 21 | `add_node` | Node | M1 | planned |  |
 | 22 | `delete_node` | Node | M1 | planned |  |
 | 23 | `duplicate_node` | Node | M1 | planned |  |

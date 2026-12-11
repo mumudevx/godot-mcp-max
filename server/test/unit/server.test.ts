@@ -22,11 +22,21 @@ function config(argv: string[] = [], env: NodeJS.ProcessEnv = {}): ServerConfig 
 }
 
 async function connect(
-  options: { fake?: FakeEditorOptions; argv?: string[]; env?: NodeJS.ProcessEnv; tools?: ToolDefinition[]; noFake?: boolean } = {},
+  options: {
+    fake?: FakeEditorOptions;
+    argv?: string[];
+    env?: NodeJS.ProcessEnv;
+    tools?: ToolDefinition[];
+    noFake?: boolean;
+    requestTimeoutMs?: number;
+  } = {},
 ): Promise<{ client: Client; fake: FakeEditor; editor: EditorClient; logs: string[] }> {
   const fake = await FakeEditor.start(options.fake ?? {});
   cleanups.push(() => fake.dispose());
-  const editor = new EditorClient({ locateProject: () => fake.projectDir });
+  const editor = new EditorClient({
+    locateProject: () => fake.projectDir,
+    ...(options.requestTimeoutMs ? { requestTimeoutMs: options.requestTimeoutMs } : {}),
+  });
   cleanups.push(() => editor.close());
   const logs: string[] = [];
   const created = createServer(config(options.argv, options.env), {
@@ -50,7 +60,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the eleven stable tools with input schemas", async () => {
+  it("lists the twenty-one stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -65,6 +75,16 @@ describe("MCP server over the fake editor", () => {
       "set_project_setting",
       "add_autoload",
       "remove_autoload",
+      "get_scene_tree",
+      "get_scene_file_content",
+      "create_scene",
+      "open_scene",
+      "delete_scene",
+      "add_scene_instance",
+      "save_scene",
+      "play_scene",
+      "stop_scene",
+      "get_scene_exports",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);
@@ -222,6 +242,88 @@ describe("MCP server over the fake editor", () => {
     expect(fake.requests.map((r) => r.method)).toEqual([
       "get_filesystem_tree", "get_filesystem_tree", "search_files", "search_in_files", "get_project_settings", "uid_to_project_path", "project_path_to_uid",
     ]);
+  });
+
+  it("rejects schema violations of the scene tools before they reach the editor", async () => {
+    const { client, fake } = await connect();
+    const bad: Array<[string, Record<string, unknown>]> = [
+      ["get_scene_tree", { max_depth: 0 }],
+      ["get_scene_tree", { max_depth: 65 }],
+      ["get_scene_tree", { max_nodes: 0 }],
+      ["get_scene_tree", { max_nodes: 5001 }],
+      ["get_scene_tree", { include_properties: "position" }],
+      ["get_scene_tree", { scene: "" }],
+      ["get_scene_file_content", {}],
+      ["get_scene_file_content", { path: "res://a.tscn", max_bytes: 1023 }],
+      ["get_scene_file_content", { path: "res://a.tscn", max_bytes: 2 * 1024 * 1024 + 1 }],
+      ["create_scene", {}],
+      ["create_scene", { path: "res://a.tscn", open: "yes" }],
+      ["create_scene", { path: "res://a.tscn", root_type: "" }],
+      ["open_scene", {}],
+      ["open_scene", { path: 1 }],
+      ["delete_scene", {}],
+      ["delete_scene", { path: "res://a.tscn", force: "true" }],
+      ["add_scene_instance", {}],
+      ["add_scene_instance", { instance: "res://a.tscn", index: -1 }],
+      ["add_scene_instance", { instance: "res://a.tscn", index: 1.5 }],
+      ["add_scene_instance", { instance: "res://a.tscn", properties: [1] }],
+      ["save_scene", { overwrite: "no" }],
+      ["save_scene", { save_as: "" }],
+      ["play_scene", { mode: "editor" }],
+      ["play_scene", { timeout_seconds: 0 }],
+      ["play_scene", { timeout_seconds: 121 }],
+      ["play_scene", { restart: 1 }],
+      ["get_scene_exports", {}],
+    ];
+    for (const [name, args] of bad) {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name} ${JSON.stringify(args)}`).toBe(true);
+    }
+    expect(fake.helloCount).toBe(0);
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("forwards valid scene calls with the schema defaults filled in", async () => {
+    const { client, fake } = await connect();
+    const methods = [
+      "get_scene_tree", "get_scene_file_content", "create_scene", "open_scene", "delete_scene",
+      "add_scene_instance", "save_scene", "play_scene", "stop_scene", "get_scene_exports",
+    ];
+    for (const method of methods) fake.on(method, (params) => ({ result: { echoed: params } }));
+    const call = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, JSON.stringify(result)).toBeFalsy();
+      return (result.structuredContent as { echoed: unknown }).echoed;
+    };
+    expect(await call("get_scene_tree", {})).toEqual({ root: ".", max_depth: 8, max_nodes: 500 });
+    expect(await call("get_scene_file_content", { path: "a.tscn" })).toEqual({ path: "a.tscn", max_bytes: 262144 });
+    expect(await call("create_scene", { path: "a.tscn", root_type: "Node2D" })).toEqual({
+      path: "a.tscn", root_type: "Node2D", open: true, overwrite: false,
+    });
+    expect(await call("open_scene", { path: "a.tscn" })).toEqual({ path: "a.tscn" });
+    expect(await call("delete_scene", { path: "a.tscn" })).toEqual({ path: "a.tscn", force: false, permanent: false });
+    expect(await call("add_scene_instance", { instance: "e.tscn", properties: { position: [1, 2] } })).toEqual({
+      instance: "e.tscn", parent: ".", properties: { position: [1, 2] },
+    });
+    expect(await call("save_scene", {})).toEqual({ overwrite: false });
+    expect(await call("play_scene", {})).toEqual({ mode: "main", restart: false, timeout_seconds: 30 });
+    expect(await call("stop_scene", {})).toEqual({});
+    expect(await call("get_scene_exports", { path: "a.tscn" })).toEqual({ path: "a.tscn" });
+    expect(fake.requests.map((r) => r.method)).toEqual(methods);
+  });
+
+  it("gives play_scene a request timeout longer than its own timeout_seconds", async () => {
+    const { client, fake } = await connect({ requestTimeoutMs: 300 });
+    const slow = async (): Promise<{ result: Record<string, unknown> }> => {
+      await new Promise((r) => setTimeout(r, 700));
+      return { result: { playing: true } };
+    };
+    fake.on("play_scene", slow);
+    fake.on("stop_scene", slow);
+    const played = (await client.callTool({ name: "play_scene", arguments: { timeout_seconds: 1 } })) as CallToolResult;
+    expect(played.isError, JSON.stringify(played)).toBeFalsy();
+    const stopped = (await client.callTool({ name: "stop_scene", arguments: {} })) as CallToolResult;
+    expect(errorOf(stopped).code).toBe("timeout");
   });
 
   it("wait_for_editor returns hello fields plus waited_seconds", async () => {

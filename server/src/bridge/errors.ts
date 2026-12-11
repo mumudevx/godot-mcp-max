@@ -12,7 +12,9 @@ export type EditorErrorCode =
   | "unsupported_version"
   | "editor_busy"
   | "game_not_running"
-  | "already_exists";
+  | "already_exists"
+  | "no_scene_open"
+  | "already_playing";
 
 export type BridgeErrorCode =
   | "project_not_found"

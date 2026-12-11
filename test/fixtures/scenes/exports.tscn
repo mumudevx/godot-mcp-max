@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://cmcpsfexport1"]
+
+[ext_resource type="PackedScene" uid="uid://cmcpsfenemy01" path="res://scene_fixture/enemy.tscn" id="1_enemy"]
+[ext_resource type="Script" path="res://scene_fixture/holder.gd" id="2_holder"]
+[ext_resource type="Script" path="res://scene_fixture/plain.gd" id="3_plain"]
+[ext_resource type="Material" path="res://resources/materials/red.tres" id="4_red"]
+
+[node name="Exports" type="Node"]
+
+[node name="Grunt" parent="." instance=ExtResource("1_enemy")]
+health = 25
+look_tint = Color(1, 0, 0, 1)
+
+[node name="Holder" type="Node" parent="."]
+script = ExtResource("2_holder")
+material = ExtResource("4_red")
+
+[node name="Plain" type="Node" parent="."]
+script = ExtResource("3_plain")

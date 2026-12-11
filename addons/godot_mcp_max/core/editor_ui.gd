@@ -19,10 +19,26 @@ extends RefCounted
 ## name in the editor tree and their bound methods are called by name. When
 ## a class or method is missing (another Godot version), the refresh is
 ## skipped and the change still takes effect after an editor restart.
+##
+## Scene tools use two more pieces of the editor UI:
+## - Dialogs. Opening a scene with missing dependencies or a broken file,
+##   playing a never-saved scene and saving all scenes can pop up modal
+##   dialogs (DependencyErrorDialog, AcceptDialog, EditorFileDialog). The
+##   tools avoid those code paths, and as a safety net look for dialogs that
+##   became visible during a call, close them and report their text. Only
+##   public Window / AcceptDialog properties are used for this.
+## - The debugger's Errors tab. Errors and warnings a running game reports
+##   reach the editor through the debugger protocol and are shown only in
+##   that tab (not in the Output log, and EditorDebuggerPlugin cannot capture
+##   them). play_scene reads them from the tab's Tree inside the internal
+##   ScriptEditorDebugger node.
 
 const PROJECT_SETTINGS_EDITOR: String = "ProjectSettingsEditor"
 const SECTIONED_INSPECTOR: String = "SectionedInspector"
 const AUTOLOAD_SETTINGS: String = "EditorAutoloadSettings"
+const SCRIPT_EDITOR_DEBUGGER: String = "ScriptEditorDebugger"
+## The Errors tab of a debugger session is named "Errors" or "Errors (n)".
+const ERRORS_TAB_PREFIX: String = "Errors"
 
 static var _cache: Dictionary[String, int] = {}
 
@@ -97,3 +113,97 @@ static func refresh_autoloads() -> bool:
 	if tab.has_signal("autoload_changed"):
 		tab.emit_signal("autoload_changed")
 	return true
+
+
+# --- dialogs ---------------------------------------------------------------
+
+
+## Editor dialogs (AcceptDialog and its subclasses, which include
+## ConfirmationDialog and EditorFileDialog) that are visible now. Nodes of the
+## edited scene are not looked at.
+static func visible_dialogs() -> Array[Window]:
+	var out: Array[Window] = []
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return out
+	_collect_dialogs(tree.root, EditorInterface.get_edited_scene_root(), out)
+	return out
+
+
+static func _collect_dialogs(node: Node, skip: Node, out: Array[Window]) -> void:
+	if node == skip:
+		return
+	if node is AcceptDialog:
+		var dialog: AcceptDialog = node
+		if dialog.visible:
+			out.append(dialog)
+	for child: Node in node.get_children(true):
+		_collect_dialogs(child, skip, out)
+
+
+## {"class", "title", "text"} of a dialog.
+static func dialog_info(window: Window) -> Dictionary:
+	var text: String = ""
+	if window is AcceptDialog:
+		var dialog: AcceptDialog = window
+		text = dialog.dialog_text
+	return {"class": window.get_class(), "title": window.title, "text": text.strip_edges()}
+
+
+## Hides every dialog that is visible now and was not in before, and returns
+## their dialog_info() entries.
+static func close_new_dialogs(before: Array[Window]) -> Array:
+	var out: Array = []
+	for window: Window in visible_dialogs():
+		if before.has(window):
+			continue
+		out.append(dialog_info(window))
+		window.hide()
+	return out
+
+
+# --- debugger errors -------------------------------------------------------
+
+
+## The Tree of the Errors tab of the first debugger session, or null.
+static func debugger_errors_tree() -> Tree:
+	var debugger: Node = find_node(SCRIPT_EDITOR_DEBUGGER)
+	if debugger == null:
+		return null
+	return _find_errors_tree(debugger)
+
+
+static func _find_errors_tree(node: Node) -> Tree:
+	if node is Tree and str(node.get_parent().name).begins_with(ERRORS_TAB_PREFIX):
+		var tree: Tree = node
+		return tree
+	for child: Node in node.get_children(true):
+		var found: Tree = _find_errors_tree(child)
+		if found != null:
+			return found
+	return null
+
+
+## The entries of the debugger's Errors tab, oldest first: {"kind": "error" or
+## "warning", "message", "file"?, "line"?}. Empty when the tab cannot be
+## found.
+static func debugger_errors() -> Array:
+	var out: Array = []
+	var tree: Tree = debugger_errors_tree()
+	if tree == null or tree.get_root() == null:
+		return out
+	var item: TreeItem = tree.get_root().get_first_child()
+	while item != null:
+		var entry: Dictionary = {
+			"kind": "warning" if item.get_tooltip_text(1).begins_with("Warning") else "error",
+			"message": item.get_text(1) if tree.columns > 1 else item.get_text(0),
+		}
+		var meta: Variant = item.get_metadata(0)
+		if meta is Array:
+			var location: Array = meta
+			if location.size() >= 2:
+				entry["file"] = str(location[0])
+				entry["line"] = location[1]
+		out.append(entry)
+		item = item.get_next()
+	return out
