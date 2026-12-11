@@ -52,6 +52,9 @@ const ParticleCommands := preload("res://addons/godot_mcp_max/commands/particle_
 const InputCommands := preload("res://addons/godot_mcp_max/commands/input_commands.gd")
 const TestingCommands := preload("res://addons/godot_mcp_max/commands/testing_commands.gd")
 const OneShotGuard := preload("res://addons/godot_mcp_max/core/one_shot_guard.gd")
+const AnimationCommands := preload("res://addons/godot_mcp_max/commands/animation_commands.gd")
+const AnimationTreeCommands := preload("res://addons/godot_mcp_max/commands/animation_tree_commands.gd")
+const IkCommands := preload("res://addons/godot_mcp_max/commands/ik_commands.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -186,6 +189,15 @@ func _enter_tree() -> void:
 	var testing_commands: TestingCommands = TestingCommands.new(_game_session, scene_run_commands)
 	testing_commands.register(_router)
 	_command_sets.append(testing_commands)
+	var animation_commands: AnimationCommands = AnimationCommands.new(_log_buffer)
+	animation_commands.register(_router)
+	_command_sets.append(animation_commands)
+	var animation_tree_commands: AnimationTreeCommands = AnimationTreeCommands.new(_log_buffer, _game_session)
+	animation_tree_commands.register(_router)
+	_command_sets.append(animation_tree_commands)
+	var ik_commands: IkCommands = IkCommands.new(_log_buffer)
+	ik_commands.register(_router)
+	_command_sets.append(ik_commands)
 	_one_shot_guard = OneShotGuard.new()
 	_one_shot_guard.start()
 	_game_log_timer = Timer.new()

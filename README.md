@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) and M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports). One hundred and twenty-four tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) and M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) and M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK). One hundred and thirty-nine tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -184,6 +184,26 @@ In the `visual` toolset (see [docs/wiki/Visual.md](docs/wiki/Visual.md)):
 | `set_particle_color_gradient` | Sets the colour ramp over lifetime or the initial colour ramp, with alpha fades. |
 | `apply_particle_preset` | Turns a particle system into a preset (fire, smoke, sparks, explosion, rain, snow, ...), scaled and tinted. |
 | `get_particle_info` | Settings, ramps, draw setup, bounds and the Scene dock's configuration warnings of a particle system. |
+
+In the `animation` toolset (see [docs/wiki/Animation.md](docs/wiki/Animation.md)):
+
+| Tool | What it does |
+|---|---|
+| `list_animations` | The AnimationPlayers of a scene with their libraries and animations; imported ones marked read-only. |
+| `create_animation` | A new animation with all its tracks and keys in one undo step; overwrite, copy, autoplay, or create the player too. |
+| `add_animation_track` | A value, 3D, blend shape, method, bezier, audio or animation track, checked against its node and property. |
+| `set_animation_keyframe` | Inserts, replaces or removes keys by time, clears a track, changes length, loop and step. |
+| `get_animation_info` | Settings, tracks, keys, interpolated values at a time and problems (missing nodes, keys after the end). |
+| `remove_animation` | Removes an animation, a track or a library, and reports the trees and tracks that still use it. |
+| `create_animation_tree` | An AnimationTree for a player, with a whole state machine (states, transitions, conditions) in one call. |
+| `get_animation_tree_structure` | A tree's graph, parameters and problems, or the running game's current states. |
+| `add_state_machine_state` | Adds an animation, nested machine, blend tree or blend space state. |
+| `remove_state_machine_state` | Removes a state with its transitions. |
+| `add_state_machine_transition` | Adds or updates a transition with switch mode, conditions, expression and crossfade. |
+| `remove_state_machine_transition` | Removes a transition, both ways if wanted. |
+| `set_blend_tree_node` | Adds, changes, replaces or removes a blend tree node and its connections, refusing cycles. |
+| `set_tree_parameter` | Sets tree parameters in the editor (undoable) or the running game, with state machine travel. |
+| `setup_ik_modifier` | Adds an IK or look-at modifier under a Skeleton3D with its bones, target and pole. |
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept; `{"$new": "Class", "properties": {...}}` creates a new resource wherever a resource is accepted.
 

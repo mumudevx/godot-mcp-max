@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://animation/robot_arm.gltf" id="1_arm"]
+
+[node name="Robot" type="Node3D"]
+
+[node name="Arm" parent="." instance=ExtResource("1_arm")]
+
+[editable path="Arm"]

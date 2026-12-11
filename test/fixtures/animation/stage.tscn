@@ -1,0 +1,137 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://animation/face_mesh.tres" id="1_yw2li"]
+[ext_resource type="Script" path="res://animation/receiver.gd" id="2_t4vip"]
+[ext_resource type="Animation" path="res://animation/flash.tres" id="3_rac8v"]
+[ext_resource type="AnimationLibrary" path="res://animation/shared_lib.tres" id="4_sw5v5"]
+
+[sub_resource type="Curve3D" id="Curve3D_rail"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 2, 1, 0),
+"tilts": PackedFloat32Array(0, 0, 0)
+}
+point_count = 3
+
+[sub_resource type="BoxMesh" id="BoxMesh_ybkpy"]
+
+[sub_resource type="Animation" id="Animation_upm2s"]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Box:rotation:y")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 3.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_w14he"]
+_data = {
+&"spin": SubResource("Animation_upm2s")
+}
+
+[sub_resource type="Animation" id="Animation_2q4cj"]
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Dot:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5, 1),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(0, -4), Vector2(0, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_ytlkx"]
+length = 2.0
+tracks/0/type = "position_3d"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Box")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0, 0, 2, 1, 4, 0, 0)
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Tint:color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(0, 0, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_1510s"]
+_data = {
+&"flash": ExtResource("3_rac8v"),
+&"idle": SubResource("Animation_2q4cj"),
+&"move": SubResource("Animation_ytlkx")
+}
+
+[node name="Stage" type="Node3D" unique_id=1122944772]
+
+[node name="Box" type="MeshInstance3D" parent="." unique_id=592766141]
+mesh = SubResource("BoxMesh_ybkpy")
+
+[node name="Dot" type="Node2D" parent="." unique_id=1604690777]
+
+[node name="Tint" type="ColorRect" parent="." unique_id=382358841]
+offset_right = 10.0
+offset_bottom = 10.0
+
+[node name="Face" type="MeshInstance3D" parent="." unique_id=209000231]
+mesh = ExtResource("1_yw2li")
+blend_shapes/Smile = 0.0
+
+[node name="Sfx" type="AudioStreamPlayer" parent="." unique_id=2129440033]
+
+[node name="Receiver" type="Node" parent="." unique_id=168742536]
+script = ExtResource("2_t4vip")
+
+[node name="Skeleton" type="Skeleton3D" parent="." unique_id=1109290507]
+bones/0/name = "Root"
+bones/0/parent = -1
+bones/0/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+bones/0/enabled = true
+bones/0/position = Vector3(0, 0, 0)
+bones/0/rotation = Quaternion(0, 0, 0, 1)
+bones/0/scale = Vector3(1, 1, 1)
+bones/1/name = "Mid"
+bones/1/parent = 0
+bones/1/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+bones/1/enabled = true
+bones/1/position = Vector3(0, 1, 0)
+bones/1/rotation = Quaternion(0, 0, 0, 1)
+bones/1/scale = Vector3(1, 1, 1)
+bones/2/name = "Tip"
+bones/2/parent = 1
+bones/2/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+bones/2/enabled = true
+bones/2/position = Vector3(0, 1, 0)
+bones/2/rotation = Quaternion(0, 0, 0, 1)
+bones/2/scale = Vector3(1, 1, 1)
+
+[node name="Other" type="AnimationPlayer" parent="." unique_id=1731497185]
+libraries/ = SubResource("AnimationLibrary_w14he")
+
+[node name="Player" type="AnimationPlayer" parent="." unique_id=954878226]
+libraries/ = SubResource("AnimationLibrary_1510s")
+libraries/shared = ExtResource("4_sw5v5")
+
+[node name="Goal" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.5, 0)
+
+[node name="Rail" type="Path3D" parent="."]
+curve = SubResource("Curve3D_rail")
+
+[node name="Pole" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1)

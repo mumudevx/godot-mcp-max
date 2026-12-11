@@ -262,6 +262,11 @@ static func _dump_node(root: Node, node: Node, out: Array) -> void:
 			# dock, inspector) are not part of the scene.
 			if target_node != root and not root.is_ancestor_of(target_node):
 				continue
+			# Nor are connections to nodes without an owner, such as the
+			# internal PhysicalBoneSimulator3D a Skeleton3D makes for itself
+			# (its generated name differs in every editor).
+			if target_node != root and target_node.owner == null:
+				continue
 			connections.append({
 				"signal": str(sig["name"]),
 				"target": SceneAccess.node_path(root, target_node),

@@ -96,12 +96,12 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 90 | `navigate_to` | Runtime | M5b | stable | [wiki](wiki/Runtime.md) |
 | 91 | `move_to` | Runtime | M5b | stable | [wiki](wiki/Runtime.md) |
 | 92 | `batch_get_properties` | Runtime | M3 | stable | [wiki](wiki/Runtime.md) |
-| 93 | `list_animations` | Animation | M6 | planned |  |
-| 94 | `create_animation` | Animation | M6 | planned |  |
-| 95 | `add_animation_track` | Animation | M6 | planned |  |
-| 96 | `set_animation_keyframe` | Animation | M6 | planned |  |
-| 97 | `get_animation_info` | Animation | M6 | planned |  |
-| 98 | `remove_animation` | Animation | M6 | planned |  |
+| 93 | `list_animations` | Animation | M6a | stable | [wiki](wiki/Animation.md) |
+| 94 | `create_animation` | Animation | M6a | stable | [wiki](wiki/Animation.md) |
+| 95 | `add_animation_track` | Animation | M6a | stable | [wiki](wiki/Animation.md) |
+| 96 | `set_animation_keyframe` | Animation | M6a | stable | [wiki](wiki/Animation.md) |
+| 97 | `get_animation_info` | Animation | M6a | stable | [wiki](wiki/Animation.md) |
+| 98 | `remove_animation` | Animation | M6a | stable | [wiki](wiki/Animation.md) |
 | 99 | `tilemap_set_cell` | TileMap | M7 | planned |  |
 | 100 | `tilemap_fill_rect` | TileMap | M7 | planned |  |
 | 101 | `tilemap_get_cell` | TileMap | M7 | planned |  |
@@ -172,15 +172,15 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 166 | `add_audio_bus_effect` | Audio | M6 | planned |  |
 | 167 | `add_audio_player` | Audio | M6 | planned |  |
 | 168 | `get_audio_info` | Audio | M6 | planned |  |
-| 169 | `create_animation_tree` | AnimationTree | M6 | planned |  |
-| 170 | `get_animation_tree_structure` | AnimationTree | M6 | planned |  |
-| 171 | `add_state_machine_state` | AnimationTree | M6 | planned |  |
-| 172 | `remove_state_machine_state` | AnimationTree | M6 | planned |  |
-| 173 | `add_state_machine_transition` | AnimationTree | M6 | planned |  |
-| 174 | `remove_state_machine_transition` | AnimationTree | M6 | planned |  |
-| 175 | `set_blend_tree_node` | AnimationTree | M6 | planned |  |
-| 176 | `set_tree_parameter` | AnimationTree | M6 | planned |  |
-| 177 | `setup_ik_modifier` | AnimationTree | M6 | planned |  |
+| 169 | `create_animation_tree` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
+| 170 | `get_animation_tree_structure` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
+| 171 | `add_state_machine_state` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
+| 172 | `remove_state_machine_state` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
+| 173 | `add_state_machine_transition` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
+| 174 | `remove_state_machine_transition` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
+| 175 | `set_blend_tree_node` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
+| 176 | `set_tree_parameter` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
+| 177 | `setup_ik_modifier` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
 | 178 | `find_unused_resources` | Analysis & Search | M7 | planned |  |
 | 179 | `analyze_signal_flow` | Analysis & Search | M7 | planned |  |
 | 180 | `analyze_scene_complexity` | Analysis & Search | M7 | planned |  |

@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://animation/hero_driver.gd" id="1_driver"]
+
+[node name="Hero" type="Node2D"]
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Rect" type="ColorRect" parent="Body"]
+offset_right = 10.0
+offset_bottom = 10.0
+
+[node name="Driver" type="Node" parent="."]
+script = ExtResource("1_driver")

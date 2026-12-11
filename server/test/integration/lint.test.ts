@@ -73,6 +73,9 @@ describe("GDScript analyzer", () => {
       "commands/runtime_commands.gd", "commands/internal_runtime_commands.gd",
       "runtime/game_recorder.gd", "runtime/game_ui.gd", "runtime/game_world.gd", "runtime/game_testing.gd",
       "core/data_files.gd", "commands/testing_commands.gd",
+      "core/animation_data.gd", "core/animation_edit.gd", "core/animation_tree_data.gd",
+      "commands/animation_commands.gd", "commands/animation_tree_commands.gd", "commands/ik_commands.gd",
+      "runtime/game_animation.gd",
     ]) {
       expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
     }

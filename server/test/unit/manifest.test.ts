@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the one hundred and twenty-four M0 to M5b tools with their statuses", () => {
+  it("has unique names and exactly the one hundred and thirty-nine M0 to M6a tools with their statuses", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -187,6 +187,21 @@ describe("the shipped manifest", () => {
       ["run_test_scenario", "testing", "stable"],
       ["run_stress_test", "testing", "stable"],
       ["get_test_report", "testing", "stable"],
+      ["list_animations", "animation", "stable"],
+      ["create_animation", "animation", "stable"],
+      ["add_animation_track", "animation", "stable"],
+      ["set_animation_keyframe", "animation", "stable"],
+      ["get_animation_info", "animation", "stable"],
+      ["remove_animation", "animation", "stable"],
+      ["create_animation_tree", "animation", "stable"],
+      ["get_animation_tree_structure", "animation", "stable"],
+      ["add_state_machine_state", "animation", "stable"],
+      ["remove_state_machine_state", "animation", "stable"],
+      ["add_state_machine_transition", "animation", "stable"],
+      ["remove_state_machine_transition", "animation", "stable"],
+      ["set_blend_tree_node", "animation", "stable"],
+      ["set_tree_parameter", "animation", "stable"],
+      ["setup_ik_modifier", "animation", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

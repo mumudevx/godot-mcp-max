@@ -14,6 +14,7 @@ import { solidPng } from "../helpers/asset-files.js";
 import { addVisualFixture, TILES } from "../helpers/visual-tools.js";
 import { addInputFixture, INPUT_MAIN } from "../helpers/input-tools.js";
 import { addPlaytestFixture, PLAYTEST_LEVEL, PLAYTEST_UI } from "../helpers/playtest-tools.js";
+import { addAnimationFixture, CHARACTER, STAGE } from "../helpers/animation-tools.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
 
@@ -176,6 +177,24 @@ const INPUT_TOOL_NAMES = [
 
 const TESTING_TOOL_NAMES = ["assert_node_state", "assert_screen_text", "get_test_report", "run_stress_test", "run_test_scenario"];
 
+const ANIMATION_TOOL_NAMES = [
+  "add_animation_track",
+  "add_state_machine_state",
+  "add_state_machine_transition",
+  "create_animation",
+  "create_animation_tree",
+  "get_animation_info",
+  "get_animation_tree_structure",
+  "list_animations",
+  "remove_animation",
+  "remove_state_machine_state",
+  "remove_state_machine_transition",
+  "set_animation_keyframe",
+  "set_blend_tree_node",
+  "set_tree_parameter",
+  "setup_ik_modifier",
+];
+
 const RESOURCE_TOOL_NAMES = ["create_resource", "edit_resource", "get_resource_preview", "read_resource", "wait_for_import"];
 
 const SHADER_TOOL_NAMES = ["assign_shader_material", "create_shader", "edit_shader", "get_shader_params", "read_shader", "set_shader_param"];
@@ -203,13 +222,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the one hundred and twenty-four stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the one hundred and thirty-nine stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES].sort(),
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(124);
+    expect(tools).toHaveLength(139);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -284,6 +303,8 @@ describe("MCP over stdio against a real editor", () => {
     expect((await both.listTools()).tools.map((t) => t.name).sort()).toEqual([...INPUT_TOOL_NAMES, ...RUNTIME_TOOL_NAMES].sort());
     const testing = await connectClient(["--toolsets", "testing"]);
     expect((await testing.listTools()).tools.map((t) => t.name).sort()).toEqual(TESTING_TOOL_NAMES);
+    const animation = await connectClient(["--toolsets", "animation"]);
+    expect((await animation.listTools()).tools.map((t) => t.name).sort()).toEqual(ANIMATION_TOOL_NAMES);
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -847,6 +868,42 @@ describe("MCP over stdio against a real editor", () => {
       expect(await call("set_particle_color_gradient", { path: "Fire", colors: ["white", "red"], alpha_fade: "out" })).toMatchObject({ replaced: true });
       expect(await call("apply_particle_preset", { path: "Fire", preset: "embers" })).toMatchObject({ preset: "embers" });
       expect(await call("get_particle_info", { path: "Fire" })).toMatchObject({ class: "GPUParticles3D", configuration_warnings: [] });
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("each animation tool works through the MCP client", async () => {
+    const own = await createTestProject({ mutate: (dir) => addAnimationFixture(dir) });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
+    try {
+      const client = await connectClient(["--toolsets", "animation,scene"], own);
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      await call("open_scene", { path: STAGE });
+      expect(await call("list_animations", {})).toMatchObject({ players: [{ path: "Other" }, { path: "Player" }] });
+      expect(await call("create_animation", { player: "Player", name: "hop", tracks: [{ node: "Dot", property: "position", keys: [{ time: 0, value: [0, 0] }] }] })).toMatchObject({ name: "hop", created: true });
+      expect(await call("add_animation_track", { player: "Player", animation: "hop", node: "Tint", property: "color" })).toMatchObject({ track: { index: 1, path: "Tint:color" } });
+      expect(await call("set_animation_keyframe", { player: "Player", animation: "hop", track: 1, keys: [{ time: 0.5, value: "red" }] })).toMatchObject({ inserted: 1 });
+      expect(await call("get_animation_info", { player: "Player", animation: "hop", at: 0.5 })).toMatchObject({ tracks: [{ path: "Dot:position" }, { path: "Tint:color", value_at: "Color(1, 0, 0, 1)" }] });
+      expect(await call("remove_animation", { player: "Player", animation: "hop", track: 0 })).toMatchObject({ removed: { animation: "hop" } });
+      expect(await call("setup_ik_modifier", { skeleton: "Skeleton", type: "fabrik", root_bone: "Root", tip_bone: "Tip", target: "Goal" })).toMatchObject({ class: "FABRIK3D" });
+      await call("open_scene", { path: CHARACTER });
+      expect(await call("get_animation_tree_structure", { path: "Tree" })).toMatchObject({ root: { type: "state_machine" }, problems: [] });
+      expect(await call("create_animation_tree", { player: "Player", name: "Second", active: false, states: [{ name: "Idle", animation: "idle" }] })).toMatchObject({ other_trees: ["Tree"] });
+      expect(await call("add_state_machine_state", { path: "Tree", name: "Run", animation: "walk" })).toMatchObject({ state: { name: "Run" } });
+      expect(await call("add_state_machine_transition", { path: "Tree", from: "Idle", to: "Run", advance_condition: "running" })).toMatchObject({ condition_parameter: "conditions/running" });
+      expect(await call("remove_state_machine_transition", { path: "Tree", from: "Idle", to: "Run" })).toMatchObject({ removed: [{ from: "Idle", to: "Run" }] });
+      expect(await call("remove_state_machine_state", { path: "Tree", name: "Run" })).toMatchObject({ removed: { name: "Run" } });
+      expect(await call("set_blend_tree_node", { path: "Tree", tree: "Blend", name: "Mix", properties: { sync: true } })).toMatchObject({ updated: true });
+      expect(await call("set_tree_parameter", { path: "Tree", parameter: "conditions/moving", value: true })).toMatchObject({ changes: [{ value: true }] });
+      const remove = (await client.callTool({ name: "remove_animation", arguments: { player: "Player", library: "", confirm: false } })) as CallToolResult;
+      expect(JSON.parse(errorText(remove)).error).toMatchObject({ code: "invalid_params" });
     } finally {
       await editor.stop();
     }

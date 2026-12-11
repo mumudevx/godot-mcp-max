@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the one hundred and twenty-four stable tools with input schemas", async () => {
+  it("lists the one hundred and thirty-nine stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -189,6 +189,21 @@ describe("MCP server over the fake editor", () => {
       "run_test_scenario",
       "run_stress_test",
       "get_test_report",
+      "list_animations",
+      "create_animation",
+      "add_animation_track",
+      "set_animation_keyframe",
+      "get_animation_info",
+      "remove_animation",
+      "create_animation_tree",
+      "get_animation_tree_structure",
+      "add_state_machine_state",
+      "remove_state_machine_state",
+      "add_state_machine_transition",
+      "remove_state_machine_transition",
+      "set_blend_tree_node",
+      "set_tree_parameter",
+      "setup_ik_modifier",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);
@@ -337,6 +352,13 @@ describe("MCP server over the fake editor", () => {
       ["run_test_scenario", { name: "x", steps: [] }],
       ["run_stress_test", { duration_ms: 0 }],
       ["get_test_report", { format: "html" }],
+      ["create_animation", { player: "P" }],
+      ["add_animation_track", { player: "P", animation: "a", node: "N", type: "spline" }],
+      ["set_animation_keyframe", { player: "P", animation: "a", track: -1 }],
+      ["create_animation_tree", { player: "P", root: "graph" }],
+      ["add_state_machine_transition", { path: "T", from: "A", to: "B", switch_mode: "later" }],
+      ["set_blend_tree_node", { path: "T", name: "N", type: "mix" }],
+      ["setup_ik_modifier", { skeleton: "S", type: "fabrik" }],
     ];
     for (const [name, args] of bad) {
       const result = (await client.callTool({ name, arguments: args })) as CallToolResult;

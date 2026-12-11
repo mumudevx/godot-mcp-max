@@ -1,0 +1,204 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://animation/tree_probe.gd" id="1_88ej0"]
+
+[sub_resource type="Animation" id="Animation_bo7q4"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Body:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Body/Rect:color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Body:scale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_5ju0j"]
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Body:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5, 1),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(0, -2), Vector2(0, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_o2glm"]
+length = 0.6
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Body:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(0, -30), Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Body:scale")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1.2, 0.8), Vector2(1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_d0fsm"]
+length = 0.5
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Body:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(8, 0), Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Body/Rect:color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(0, 0, 1, 1), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_w6vd6"]
+_data = {
+&"RESET": SubResource("Animation_bo7q4"),
+&"idle": SubResource("Animation_5ju0j"),
+&"jump": SubResource("Animation_o2glm"),
+&"walk": SubResource("Animation_d0fsm")
+}
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_v74tl"]
+animation = &"idle"
+
+[sub_resource type="AnimationNodeBlend2" id="AnimationNodeBlend2_qwll0"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_x6wsk"]
+animation = &"walk"
+
+[sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_dormo"]
+nodes/IdleAnim/node = SubResource("AnimationNodeAnimation_v74tl")
+nodes/IdleAnim/position = Vector2(0, 0)
+nodes/WalkAnim/node = SubResource("AnimationNodeAnimation_x6wsk")
+nodes/WalkAnim/position = Vector2(0, 150)
+nodes/Mix/node = SubResource("AnimationNodeBlend2_qwll0")
+nodes/Mix/position = Vector2(200, 50)
+node_connections = [&"output", 0, &"Mix", &"Mix", 0, &"IdleAnim", &"Mix", 1, &"WalkAnim"]
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ei2dy"]
+animation = &"idle"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ifx1k"]
+animation = &"jump"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_f182v"]
+animation = &"walk"
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_ajdwo"]
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_1pea5"]
+advance_mode = 2
+advance_condition = &"moving"
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_jgxfu"]
+advance_mode = 2
+advance_condition = &"stopped"
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_yn1os"]
+advance_mode = 2
+advance_condition = &"jumping"
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_kqxhk"]
+switch_mode = 2
+advance_mode = 2
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_olcwq"]
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_2sr73"]
+
+[sub_resource type="AnimationNodeStateMachine" id="AnimationNodeStateMachine_7xtt2"]
+states/Blend/node = SubResource("AnimationNodeBlendTree_dormo")
+states/Blend/position = Vector2(840, 100)
+states/End/position = Vector2(1060, 100)
+states/Idle/node = SubResource("AnimationNodeAnimation_ei2dy")
+states/Idle/position = Vector2(400, 100)
+states/Jump/node = SubResource("AnimationNodeAnimation_ifx1k")
+states/Jump/position = Vector2(620, 200)
+states/Walk/node = SubResource("AnimationNodeAnimation_f182v")
+states/Walk/position = Vector2(620, 0)
+transitions = ["Start", "Idle", SubResource("AnimationNodeStateMachineTransition_ajdwo"), "Idle", "Walk", SubResource("AnimationNodeStateMachineTransition_1pea5"), "Walk", "Idle", SubResource("AnimationNodeStateMachineTransition_jgxfu"), "Idle", "Jump", SubResource("AnimationNodeStateMachineTransition_yn1os"), "Jump", "Idle", SubResource("AnimationNodeStateMachineTransition_kqxhk"), "Idle", "Blend", SubResource("AnimationNodeStateMachineTransition_olcwq"), "Blend", "Idle", SubResource("AnimationNodeStateMachineTransition_2sr73")]
+
+[node name="Character" type="Node2D" unique_id=1618279936]
+
+[node name="Body" type="Node2D" parent="." unique_id=179254484]
+
+[node name="Rect" type="ColorRect" parent="Body" unique_id=1546561230]
+offset_right = 10.0
+offset_bottom = 10.0
+
+[node name="Player" type="AnimationPlayer" parent="." unique_id=867430039]
+libraries/ = SubResource("AnimationLibrary_w6vd6")
+
+[node name="Tree" type="AnimationTree" parent="." unique_id=547486141]
+tree_root = SubResource("AnimationNodeStateMachine_7xtt2")
+anim_player = NodePath("../Player")
+active = false
+parameters/conditions/jumping = false
+parameters/conditions/moving = false
+parameters/conditions/stopped = false
+parameters/Blend/Mix/blend_amount = 0.0
+
+[node name="Probe" type="Node" parent="." unique_id=256080469]
+script = ExtResource("1_88ej0")
