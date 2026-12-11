@@ -221,6 +221,21 @@ describe("MCP server over the fake editor", () => {
       "add_audio_bus_effect",
       "add_audio_player",
       "get_audio_info",
+      "tilemap_set_cell",
+      "tilemap_fill_rect",
+      "tilemap_get_cell",
+      "tilemap_clear",
+      "tilemap_get_info",
+      "tilemap_get_used_cells",
+      "tilemap_setup_tileset",
+      "create_theme",
+      "set_theme_color",
+      "set_theme_constant",
+      "set_theme_font_size",
+      "set_theme_stylebox",
+      "get_theme_info",
+      "setup_control",
+      "add_virtual_joystick",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);

@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/stick_reader.gd" id="1_reader"]
+
+[node name="Stick" type="Node2D"]
+
+[node name="Reader" type="Label" parent="."]
+offset_right = 200.0
+offset_bottom = 23.0
+script = ExtResource("1_reader")

@@ -16,6 +16,7 @@ import { addInputFixture, INPUT_MAIN } from "../helpers/input-tools.js";
 import { addPlaytestFixture, PLAYTEST_LEVEL, PLAYTEST_UI } from "../helpers/playtest-tools.js";
 import { addAnimationFixture, CHARACTER, STAGE } from "../helpers/animation-tools.js";
 import { addAudioFixture, addNavigationFixture, addPhysicsFixture, WORLD_2D, WORLD_3D } from "../helpers/systems-tools.js";
+import { addTilemapFixture, addUiFixture, HUD, LEVEL, THEME, TILES as TILE_SET, TILES_PNG } from "../helpers/twod-tools.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
 
@@ -202,6 +203,10 @@ const NAVIGATION_TOOL_NAMES = ["bake_navigation_mesh", "get_navigation_info", "s
 
 const AUDIO_TOOL_NAMES = ["add_audio_bus", "add_audio_bus_effect", "add_audio_player", "get_audio_bus_layout", "get_audio_info", "set_audio_bus"];
 
+const TILEMAP_TOOL_NAMES = ["tilemap_clear", "tilemap_fill_rect", "tilemap_get_cell", "tilemap_get_info", "tilemap_get_used_cells", "tilemap_set_cell", "tilemap_setup_tileset"];
+
+const UI_TOOL_NAMES = ["add_virtual_joystick", "create_theme", "get_theme_info", "set_theme_color", "set_theme_constant", "set_theme_font_size", "set_theme_stylebox", "setup_control"];
+
 const RESOURCE_TOOL_NAMES = ["create_resource", "edit_resource", "get_resource_preview", "read_resource", "wait_for_import"];
 
 const SHADER_TOOL_NAMES = ["assign_shader_material", "create_shader", "edit_shader", "get_shader_params", "read_shader", "set_shader_param"];
@@ -229,13 +234,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the one hundred and fifty-six stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the one hundred and seventy-one stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES, ...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES].sort(),
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES, ...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES, ...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(156);
+    expect(tools).toHaveLength(171);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -314,6 +319,8 @@ describe("MCP over stdio against a real editor", () => {
     expect((await animation.listTools()).tools.map((t) => t.name).sort()).toEqual(ANIMATION_TOOL_NAMES);
     const systems = await connectClient(["--toolsets", "physics,navigation,audio"]);
     expect((await systems.listTools()).tools.map((t) => t.name).sort()).toEqual([...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES].sort());
+    const twoD = await connectClient(["--toolsets", "tilemap,ui"]);
+    expect((await twoD.listTools()).tools.map((t) => t.name).sort()).toEqual([...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES].sort());
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -960,6 +967,48 @@ describe("MCP over stdio against a real editor", () => {
       expect(await call("add_audio_player", { parent: ".", stream: "res://audio/step.wav", bus: "SFX" })).toMatchObject({ class: "AudioStreamPlayer", bus: "SFX" });
       expect(await call("get_audio_info", {})).toMatchObject({ players: expect.arrayContaining([expect.objectContaining({ bus: "SFX" })]) });
       const refused = (await client.callTool({ name: "set_audio_bus", arguments: { bus: "Master", name: "Main" } })) as CallToolResult;
+      expect(JSON.parse(errorText(refused)).error).toMatchObject({ code: "invalid_params" });
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("each tilemap and UI tool works through the MCP client", async () => {
+    const own = await createTestProject({
+      mutate: (dir) => {
+        addTilemapFixture(dir);
+        addUiFixture(dir);
+      },
+    });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
+    try {
+      const client = await connectClient(["--toolsets", "tilemap,ui,scene"], own);
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      await call("open_scene", { path: LEVEL });
+      expect(await call("tilemap_get_info", { path: "Ground", include_tiles: false })).toMatchObject({ path: "Ground", class: "TileMapLayer", tile_set: { path: TILE_SET } });
+      expect(await call("tilemap_set_cell", { path: "Ground", cell: [0, 0], tile: { source: 0, atlas: [0, 0] } })).toMatchObject({ set: 1, changed_cells: 1 });
+      expect(await call("tilemap_fill_rect", { path: "Ground", rect: { from: [1, 0], to: [3, 1] }, tile: { source: 0, atlas: [1, 0] } })).toMatchObject({ changed_cells: 6 });
+      expect(await call("tilemap_get_cell", { path: "Ground", cell: [0, 0] })).toMatchObject({ cells: [{ cell: [0, 0], source: 0, atlas: [0, 0] }] });
+      const rows = (await call("tilemap_get_used_cells", { path: "Ground", format: "rows" })) as { rows: string[] };
+      expect(rows.rows.map((row) => row.length)).toEqual([4, 4]);
+      expect(await call("tilemap_clear", { path: "Ground", rect: { from: [1, 1], to: [3, 1] } })).toMatchObject({ erased: 3 });
+      expect(await call("tilemap_setup_tileset", { path: "Empty", add_atlas: { texture: TILES_PNG } })).toMatchObject({ created: true, layers: ["Empty"] });
+      await call("open_scene", { path: HUD });
+      expect(await call("create_theme", { path: "res://ui/e2e_theme.tres", preset: "light", assign_to: "Box" })).toMatchObject({ created: true, assigned_to: "Box" });
+      expect(await call("set_theme_color", { theme: THEME, type: "Label", name: "font_color", value: "#00ff00" })).toMatchObject({ saved: true });
+      expect(await call("set_theme_constant", { path: "Grid", name: "h_separation", value: 7 })).toMatchObject({ path: "Grid" });
+      expect(await call("set_theme_font_size", { theme: THEME, type: "Label", name: "font_size", value: 20 })).toMatchObject({ saved: true });
+      expect(await call("set_theme_stylebox", { theme: THEME, type: "Button", name: "normal", value: { type: "flat", bg_color: "#202020" } })).toMatchObject({ saved: true });
+      expect(await call("get_theme_info", { path: "Panel/Menu/Start", kind: "colors" })).toMatchObject({ class: "Button", theme_owners: [{ path: "Panel", theme: THEME }] });
+      expect(await call("setup_control", { path: "Box/Child", preset: "center", resize_mode: "keep_size" })).toMatchObject({ rect: { position: "Vector2(180, 140)" } });
+      expect(await call("add_virtual_joystick", { implementation: "script" })).toMatchObject({ implementation: "script", created_files: ["res://ui/virtual_joystick.gd"] });
+      const refused = (await client.callTool({ name: "tilemap_set_cell", arguments: { path: "Box", cell: [0, 0], tile: { atlas: [0, 0] } } })) as CallToolResult;
       expect(JSON.parse(errorText(refused)).error).toMatchObject({ code: "invalid_params" });
     } finally {
       await editor.stop();

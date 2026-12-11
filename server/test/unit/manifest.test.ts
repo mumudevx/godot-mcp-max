@@ -219,6 +219,21 @@ describe("the shipped manifest", () => {
       ["add_audio_bus_effect", "audio", "stable"],
       ["add_audio_player", "audio", "stable"],
       ["get_audio_info", "audio", "stable"],
+      ["tilemap_set_cell", "tilemap", "stable"],
+      ["tilemap_fill_rect", "tilemap", "stable"],
+      ["tilemap_get_cell", "tilemap", "stable"],
+      ["tilemap_clear", "tilemap", "stable"],
+      ["tilemap_get_info", "tilemap", "stable"],
+      ["tilemap_get_used_cells", "tilemap", "stable"],
+      ["tilemap_setup_tileset", "tilemap", "stable"],
+      ["create_theme", "ui", "stable"],
+      ["set_theme_color", "ui", "stable"],
+      ["set_theme_constant", "ui", "stable"],
+      ["set_theme_font_size", "ui", "stable"],
+      ["set_theme_stylebox", "ui", "stable"],
+      ["get_theme_info", "ui", "stable"],
+      ["setup_control", "ui", "stable"],
+      ["add_virtual_joystick", "ui", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

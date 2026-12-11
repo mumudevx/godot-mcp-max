@@ -2,7 +2,7 @@
 
 godot-mcp-max connects MCP clients to a live Godot 4 editor: an editor plugin (`addons/godot_mcp_max`) and an MCP server (`server/`) that talk over a local, token-protected WebSocket.
 
-Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b, M6a and M6b. One hundred and fifty-six tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing`, `animation`, `physics`, `navigation` and `audio` toolsets. The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
+Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b, M6a, M6b and M7a. One hundred and seventy-one tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing`, `animation`, `physics`, `navigation`, `audio`, `tilemap` and `ui` toolsets. The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
 
 ## Pages
 
@@ -22,6 +22,8 @@ Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b
 - [Physics](Physics.md): shapes fitted to what a body shows, layer names (project settings, saved at once), layer and mask values by number or name, converting a node to another body type with what is kept, then the tools `setup_collision`, `set_physics_layers`, `get_physics_layers`, `add_raycast`, `setup_physics_body` and `get_collision_info` (with the running game's contacts and hits), and a worked example.
 - [Navigation](Navigation.md): what a bake parses, how long it takes and what happens on timeout, how an agent moves its parent, then the tools `setup_navigation_region`, `bake_navigation_mesh`, `setup_navigation_agent`, `set_navigation_layers` and `get_navigation_info` (with paths in the running game), and a worked chasing enemy.
 - [Audio](Audio.md): the bus layout file and its undo in the global history, players saved on buses that do not exist, renamed buses, effect presets, streams and looping, then the tools `get_audio_bus_layout`, `add_audio_bus`, `set_audio_bus`, `add_audio_bus_effect`, `add_audio_player` and `get_audio_info` (with what plays in the running game), and a worked example.
+- [TileMap](TileMap.md): TileMapLayer cells and their undo, tile addressing (atlas tiles, alternatives, terrains, scene tiles), limits and timing, the deprecated TileMap node, then the tools `tilemap_setup_tileset` (one PNG to a TileSet with collision, terrains and custom data), `tilemap_set_cell`, `tilemap_fill_rect`, `tilemap_get_cell`, `tilemap_clear`, `tilemap_get_info` and `tilemap_get_used_cells`, and a worked platform level.
+- [UI](UI.md): theme files and per-control overrides (which undo history each uses), where a control's value comes from, the stylebox forms, the `dark` and `light` presets with their values, then the tools `create_theme`, `set_theme_color`, `set_theme_constant`, `set_theme_font_size`, `set_theme_stylebox`, `get_theme_info`, `setup_control` and `add_virtual_joystick` (the engine's VirtualJoystick or a script one), and a worked HUD.
 - [Values](Values.md): how Godot values (vectors, colors, resources, nodes, ...) appear in results, and how tools read the values you send, including new resources with `$new`.
 
 ## Toolsets
@@ -44,7 +46,8 @@ Tools are grouped into toolsets so a client sees only the groups it needs. Pick 
 | `physics` | `setup_collision`, `set_physics_layers`, `get_physics_layers`, `add_raycast`, `setup_physics_body`, `get_collision_info` | Collision shapes, layers, ray casts and body types (M6b) |
 | `navigation` | `setup_navigation_region`, `bake_navigation_mesh`, `setup_navigation_agent`, `set_navigation_layers`, `get_navigation_info` | Navigation regions, baking, agents and paths (M6b) |
 | `audio` | `get_audio_bus_layout`, `add_audio_bus`, `set_audio_bus`, `add_audio_bus_effect`, `add_audio_player`, `get_audio_info` | The audio bus layout, effects and players (M6b) |
-| `2d` | none yet | TileMap, theme and UI (M7) |
+| `tilemap` | `tilemap_set_cell`, `tilemap_fill_rect`, `tilemap_get_cell`, `tilemap_clear`, `tilemap_get_info`, `tilemap_get_used_cells`, `tilemap_setup_tileset` | TileMapLayer cells and TileSets (M7a) |
+| `ui` | `create_theme`, `set_theme_color`, `set_theme_constant`, `set_theme_font_size`, `set_theme_stylebox`, `get_theme_info`, `setup_control`, `add_virtual_joystick` | Themes, control layout and an on-screen joystick (M7a) |
 | `export` | none yet | Export and headless runs (M8) |
 
 Only tools whose status is `stable` are listed by the server. See [docs/TOOLS.md](../TOOLS.md) for the full tracker.

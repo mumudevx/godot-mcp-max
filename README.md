@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK) and M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players). One hundred and fifty-six tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) and M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick). One hundred and seventy-one tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -236,6 +236,31 @@ In the `audio` toolset (see [docs/wiki/Audio.md](docs/wiki/Audio.md)):
 | `add_audio_bus_effect` | Adds an effect by short name or class, with presets for reverb, delay, compressor and limiter. |
 | `add_audio_player` | Adds a 2D, 3D or plain audio player with a stream, a randomizer or a playlist, on a bus. |
 | `get_audio_info` | The players and listeners of a scene with their problems, or what plays in the running game with bus levels. |
+
+In the `tilemap` toolset (see [docs/wiki/TileMap.md](docs/wiki/TileMap.md)):
+
+| Tool | What it does |
+|---|---|
+| `tilemap_setup_tileset` | Makes or edits a TileSet: atlas tiles cut from a PNG, full-cell collision, terrain sets and custom data; built into the scene or saved as a file. |
+| `tilemap_set_cell` | Sets or erases one cell or up to 10000, including terrain painting that fits the neighbours. |
+| `tilemap_fill_rect` | Fills a rectangle or its outline with one tile, a pattern, random tiles by weight or a terrain. |
+| `tilemap_get_cell` | Reads cells (tile, terrain, custom data, collision) or the cell at a position. |
+| `tilemap_clear` | Erases a rectangle or the cells of one tile; the whole layer only with confirm. |
+| `tilemap_get_info` | A layer and its TileSet: sources, tiles, terrains, physics and data layers, and problems such as stale cells. |
+| `tilemap_get_used_cells` | The painted cells as a list or as a text picture of the map. |
+
+In the `ui` toolset (see [docs/wiki/UI.md](docs/wiki/UI.md)):
+
+| Tool | What it does |
+|---|---|
+| `create_theme` | Writes a theme, optionally from the dark or light preset, with items and type variations; assigns it to a control or the project. |
+| `set_theme_color` | Sets colours on a theme file (saved, undoable, shown in open scenes at once) or as a control's override. |
+| `set_theme_constant` | Sets constants (separations, margins, outline size) the same way. |
+| `set_theme_font_size` | Sets font sizes the same way. |
+| `set_theme_stylebox` | Sets flat, texture, line or empty styleboxes, saved ones or copies with changes, for several states at once. |
+| `get_theme_info` | What a theme defines, or which value a control uses and where it comes from. |
+| `setup_control` | Sets a control's layout preset, size, size flags, focus neighbours, theme, overrides and container settings in one undo step. |
+| `add_virtual_joystick` | Adds an on-screen joystick that presses input actions: the engine's VirtualJoystick or a script one that also takes the mouse. |
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept; `{"$new": "Class", "properties": {...}}` creates a new resource wherever a resource is accepted.
 

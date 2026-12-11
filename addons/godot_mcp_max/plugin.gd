@@ -58,6 +58,9 @@ const IkCommands := preload("res://addons/godot_mcp_max/commands/ik_commands.gd"
 const PhysicsCommands := preload("res://addons/godot_mcp_max/commands/physics_commands.gd")
 const NavigationCommands := preload("res://addons/godot_mcp_max/commands/navigation_commands.gd")
 const AudioCommands := preload("res://addons/godot_mcp_max/commands/audio_commands.gd")
+const TilemapCommands := preload("res://addons/godot_mcp_max/commands/tilemap_commands.gd")
+const ThemeCommands := preload("res://addons/godot_mcp_max/commands/theme_commands.gd")
+const ControlCommands := preload("res://addons/godot_mcp_max/commands/control_commands.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -210,6 +213,15 @@ func _enter_tree() -> void:
 	var audio_commands: AudioCommands = AudioCommands.new(_log_buffer, _game_session)
 	audio_commands.register(_router)
 	_command_sets.append(audio_commands)
+	var tilemap_commands: TilemapCommands = TilemapCommands.new(_log_buffer)
+	tilemap_commands.register(_router)
+	_command_sets.append(tilemap_commands)
+	var theme_commands: ThemeCommands = ThemeCommands.new(_log_buffer)
+	theme_commands.register(_router)
+	_command_sets.append(theme_commands)
+	var control_commands: ControlCommands = ControlCommands.new(_log_buffer)
+	control_commands.register(_router)
+	_command_sets.append(control_commands)
 	_one_shot_guard = OneShotGuard.new()
 	_one_shot_guard.start()
 	_game_log_timer = Timer.new()

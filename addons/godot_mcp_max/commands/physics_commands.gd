@@ -82,6 +82,7 @@ const SETTINGS: Dictionary = {
 	"axis_lock_angular_y": ["axis_lock_angular_y", ["rigid", "character", "static", "animatable"]],
 	"axis_lock_angular_z": ["axis_lock_angular_z", ["rigid", "character", "static", "animatable"]],
 }
+const TilemapData := preload("res://addons/godot_mcp_max/core/tilemap_data.gd")
 const PLATFORM_KEYS: PackedStringArray = ["on_leave", "floor_layers", "wall_layers"]
 
 var _log_buffer: LogBuffer = null
@@ -777,7 +778,7 @@ func set_physics_layers(params: Dictionary) -> Variant:
 			if not support["mask"]:
 				return Errors.invalid_params(
 					"%s is a %s, which has no collision layers." % [SceneAccess.node_path(root, node), node.get_class()],
-					"Physics layers belong to bodies, areas, rays, shape casts, GridMap and CSG shapes; TileMapLayer keeps them in its TileSet's physics layers.",
+					("A TileMapLayer's tiles collide through its TileSet's physics layers: set them with tilemap_setup_tileset {\"path\": \"%s\", \"physics\": {\"collision_layer\": [1], \"collision_mask\": [], \"collision_tiles\": \"all\"}}." % SceneAccess.node_path(root, node)) if node is TileMapLayer else "Physics layers belong to bodies, areas, rays, shape casts, GridMap and CSG shapes; TileMapLayer keeps them in its TileSet's physics layers (tilemap_setup_tileset).",
 					{"path": SceneAccess.node_path(root, node)}
 				)
 			if params.get("layer") != null and not support["layer"]:
@@ -1709,6 +1710,20 @@ func _convert(root: Node, node: Node, new_class: String, settings: Array, params
 
 ## Returns {"nodes", "pairs"?, "problems", "scene"} (editor) or the game's
 ## state with game: true.
+## [collision_layer, collision_mask] of a collision object, or of a
+## TileMapLayer through its tile set's physics layers.
+static func _collision_bits(node: Node) -> Vector2i:
+	if node is TileMapLayer:
+		var tile_layer: TileMapLayer = node
+		var bits: Vector2i = Vector2i.ZERO
+		if tile_layer.tile_set != null and tile_layer.collision_enabled:
+			for i: int in tile_layer.tile_set.get_physics_layers_count():
+				bits.x |= tile_layer.tile_set.get_physics_layer_collision_layer(i)
+				bits.y |= tile_layer.tile_set.get_physics_layer_collision_mask(i)
+		return bits
+	return Vector2i(Params.whole(node.get("collision_layer")), Params.whole(node.get("collision_mask")))
+
+
 func get_collision_info(params: Dictionary) -> Variant:
 	var game: Variant = Params.optional_bool(params, "game", false)
 	if game is Errors.McpError:
@@ -1734,9 +1749,13 @@ func get_collision_info(params: Dictionary) -> Variant:
 		start = resolved
 	var objects: Array[Node] = []
 	var orphans: Array[Node] = []
+	var tile_layers: Array[TileMapLayer] = []
 	var stack: Array[Node] = [start]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
+		if node is TileMapLayer:
+			var tile_layer: TileMapLayer = node
+			tile_layers.append(tile_layer)
 		if node is CollisionObject2D or node is CollisionObject3D or node is RayCast2D or node is RayCast3D or node is ShapeCast2D or node is ShapeCast3D:
 			objects.append(node)
 		elif PhysicsData.is_shape_node(node):
@@ -1779,21 +1798,32 @@ func get_collision_info(params: Dictionary) -> Variant:
 		var orphan_label: String = SceneAccess.node_path(root, orphan)
 		for problem: Variant in PhysicsData.node_problems(orphan):
 			problems.append({"path": orphan_label, "problem": str(problem)})
+	var tile_entries: Array = []
+	for tile_layer: TileMapLayer in tile_layers:
+		var tile_entry: Dictionary = TilemapData.collision_json(root, tile_layer)
+		for problem: Variant in tile_entry["problems"]:
+			problems.append({"path": tile_entry["path"], "problem": str(problem)})
+		tile_entries.append(tile_entry)
 	var out: Dictionary = {"scene": SceneAccess.path_or_null(root), "nodes": nodes, "problems": problems}
+	if not tile_entries.is_empty():
+		out["tile_layers"] = tile_entries
 	var colliders: Array[Node] = []
 	for node: Node in objects:
 		if node is CollisionObject2D or node is CollisionObject3D:
 			colliders.append(node)
+	colliders.append_array(tile_layers)
 	if colliders.size() > 1:
 		var pairs: Array = []
 		for i: int in colliders.size():
 			for j: int in range(i + 1, colliders.size()):
 				var a: Node = colliders[i]
 				var b: Node = colliders[j]
-				if PhysicsData.dimension_of(a) != PhysicsData.dimension_of(b):
+				if PhysicsData.dimension_of(a) != PhysicsData.dimension_of(b) or (a is TileMapLayer and b is TileMapLayer):
 					continue
-				var a_detects: bool = (Params.whole(a.get("collision_mask")) & Params.whole(b.get("collision_layer"))) != 0
-				var b_detects: bool = (Params.whole(b.get("collision_mask")) & Params.whole(a.get("collision_layer"))) != 0
+				var a_bits: Vector2i = _collision_bits(a)
+				var b_bits: Vector2i = _collision_bits(b)
+				var a_detects: bool = (a_bits.y & b_bits.x) != 0
+				var b_detects: bool = (b_bits.y & a_bits.x) != 0
 				if a_detects or b_detects:
 					pairs.append({"a": SceneAccess.node_path(root, a), "b": SceneAccess.node_path(root, b), "a_detects_b": a_detects, "b_detects_a": b_detects})
 				if pairs.size() >= MAX_PAIRS:

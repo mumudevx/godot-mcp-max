@@ -102,21 +102,21 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 96 | `set_animation_keyframe` | Animation | M6a | stable | [wiki](wiki/Animation.md) |
 | 97 | `get_animation_info` | Animation | M6a | stable | [wiki](wiki/Animation.md) |
 | 98 | `remove_animation` | Animation | M6a | stable | [wiki](wiki/Animation.md) |
-| 99 | `tilemap_set_cell` | TileMap | M7 | planned |  |
-| 100 | `tilemap_fill_rect` | TileMap | M7 | planned |  |
-| 101 | `tilemap_get_cell` | TileMap | M7 | planned |  |
-| 102 | `tilemap_clear` | TileMap | M7 | planned |  |
-| 103 | `tilemap_get_info` | TileMap | M7 | planned |  |
-| 104 | `tilemap_get_used_cells` | TileMap | M7 | planned |  |
-| 105 | `create_theme` | Theme & UI | M7 | planned |  |
-| 106 | `set_theme_color` | Theme & UI | M7 | planned |  |
-| 107 | `set_theme_constant` | Theme & UI | M7 | planned |  |
-| 108 | `set_theme_font_size` | Theme & UI | M7 | planned |  |
-| 109 | `set_theme_stylebox` | Theme & UI | M7 | planned |  |
-| 110 | `setup_control` | Theme & UI | M7 | planned |  |
-| 111 | `add_virtual_joystick` | Theme & UI | M7 | planned |  |
+| 99 | `tilemap_set_cell` | TileMap | M7a | stable | [wiki](wiki/TileMap.md) |
+| 100 | `tilemap_fill_rect` | TileMap | M7a | stable | [wiki](wiki/TileMap.md) |
+| 101 | `tilemap_get_cell` | TileMap | M7a | stable | [wiki](wiki/TileMap.md) |
+| 102 | `tilemap_clear` | TileMap | M7a | stable | [wiki](wiki/TileMap.md) |
+| 103 | `tilemap_get_info` | TileMap | M7a | stable | [wiki](wiki/TileMap.md) |
+| 104 | `tilemap_get_used_cells` | TileMap | M7a | stable | [wiki](wiki/TileMap.md) |
+| 105 | `create_theme` | Theme & UI | M7a | stable | [wiki](wiki/UI.md) |
+| 106 | `set_theme_color` | Theme & UI | M7a | stable | [wiki](wiki/UI.md) |
+| 107 | `set_theme_constant` | Theme & UI | M7a | stable | [wiki](wiki/UI.md) |
+| 108 | `set_theme_font_size` | Theme & UI | M7a | stable | [wiki](wiki/UI.md) |
+| 109 | `set_theme_stylebox` | Theme & UI | M7a | stable | [wiki](wiki/UI.md) |
+| 110 | `setup_control` | Theme & UI | M7a | stable | [wiki](wiki/UI.md) |
+| 111 | `add_virtual_joystick` | Theme & UI | M7a | stable | [wiki](wiki/UI.md) |
 | 112 | `set_theme_sound` | Theme & UI | M8 | deferred | needs Godot 4.8 |
-| 113 | `get_theme_info` | Theme & UI | M7 | planned |  |
+| 113 | `get_theme_info` | Theme & UI | M7a | stable | [wiki](wiki/UI.md) |
 | 114 | `get_performance_monitors` | Profiling | M3 | stable | [wiki](wiki/Runtime.md) |
 | 115 | `get_editor_performance` | Profiling | M3 | stable | [wiki](wiki/Runtime.md) |
 | 116 | `find_nodes_by_type` | Batch & Refactoring | M7 | planned |  |
@@ -201,6 +201,12 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 195 | `get_android_preset_info` | Android | M8 | deferred | needs adb |
 | 196 | `deploy_to_android` | Android | M8 | deferred | needs adb |
 | 197 | `wait_for_editor` | Connection | M0 | stable | [wiki](wiki/Connection.md) |
+
+## Tools beyond the parity list
+
+| Tool | Category | Milestone | Status | Note |
+|---|---|---|---|---|
+| `tilemap_setup_tileset` | TileMap | M7a | stable | [wiki](wiki/TileMap.md); makes a TileSet from a PNG (atlas tiles, collision, terrains, custom data), which the resource tools cannot address |
 
 ## Count by milestone
 

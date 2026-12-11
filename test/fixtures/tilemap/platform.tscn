@@ -1,0 +1,24 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://tilemap/faller.gd" id="1_faller"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(12, 12)
+
+[node name="Platform" type="Node2D"]
+
+[node name="Tiles" type="TileMapLayer" parent="."]
+
+[node name="Hero" type="CharacterBody2D" parent="."]
+position = Vector2(40, 100)
+script = ExtResource("1_faller")
+
+[node name="Shape" type="CollisionShape2D" parent="Hero"]
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Ghost" type="CharacterBody2D" parent="."]
+position = Vector2(200, 100)
+script = ExtResource("1_faller")
+
+[node name="Shape" type="CollisionShape2D" parent="Ghost"]
+shape = SubResource("RectangleShape2D_body")
