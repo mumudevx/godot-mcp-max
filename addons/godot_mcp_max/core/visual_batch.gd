@@ -310,6 +310,10 @@ static func _collect_owned(node: Node, owner: Node, out: Array[Node]) -> void:
 
 static func _collect_all(node: Node, out: Array[Node]) -> void:
 	out.append(node)
+	# The nodes inside an instanced scene belong to the instance, not to the
+	# edited scene: only the instance root gets the scene as owner.
+	if not node.scene_file_path.is_empty():
+		return
 	for child: Node in node.get_children():
 		_collect_all(child, out)
 

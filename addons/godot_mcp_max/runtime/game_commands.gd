@@ -118,6 +118,7 @@ func _init(bridge: Node) -> void:
 		"get_animation_tree_state": _animation.get_animation_tree_state,
 		"set_animation_tree_parameter": _animation.set_animation_tree_parameter,
 		"get_collision_state": _systems.get_collision_state,
+		"get_physics_layer_usage": _systems.get_physics_layer_usage,
 		"get_navigation_state": _systems.get_navigation_state,
 		"get_audio_state": _systems.get_audio_state,
 	}

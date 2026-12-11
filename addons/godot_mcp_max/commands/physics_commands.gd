@@ -952,6 +952,13 @@ func get_physics_layers(params: Dictionary) -> Variant:
 	var include_navigation: Variant = Params.optional_bool(params, "include_navigation", false)
 	if include_navigation is Errors.McpError:
 		return include_navigation
+	var game: Variant = Params.optional_bool(params, "game", false)
+	if game is Errors.McpError:
+		return game
+	if game == true:
+		if include_navigation == true:
+			return Errors.invalid_params("include_navigation is not available with game: true; the running game's physics layers only.")
+		return await _game_call("get_physics_layer_usage", {"dimension": dimension, "instance": params.get("instance")})
 	var root: Node = null
 	var flags: Dictionary = {}
 	if include_usage == true:

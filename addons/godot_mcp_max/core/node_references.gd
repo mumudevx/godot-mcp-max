@@ -266,3 +266,118 @@ static func _animation_read_only(root: Node, anim: Animation) -> String:
 	if FileAccess.file_exists(path + ".import") or not ["tres", "res"].has(path.get_extension().to_lower()):
 		return "the animation is imported from %s" % path
 	return ""
+
+
+# --- finding references --------------------------------------------------------------
+
+
+## The references to the nodes in targets ({Node: true}) held in the scene
+## of root, found where record() fixes them: NodePaths in node properties
+## (also in arrays, dictionaries and built-in resources), NodePaths in
+## external resource files (reported, never fixed) and animation track
+## paths. Returns [{"kind", "from", "property", "target"}] with kind
+## "node_path_property", "remote_transform" (RemoteTransform2D/3D
+## remote_path), "tree_parameter" (an AnimationMixer's root_node,
+## anim_player or advance_expression_base_node) or "animation_track".
+static func find(root: Node, targets: Dictionary) -> Array:
+	var out: Array = []
+	var seen_animations: Dictionary = {}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		var label: String = SceneAccess.node_path(root, node)
+		if node is AnimationMixer:
+			_find_animations(root, node as AnimationMixer, targets, seen_animations, label, out)
+		_find_object(root, node, node, targets, label, "", out, 0)
+		var children: Array[Node] = node.get_children()
+		children.reverse()
+		for child: Node in children:
+			if SceneAccess.belongs_to_scene(root, child):
+				stack.append(child)
+	return out
+
+
+static func _find_object(root: Node, holder: Node, object: Object, targets: Dictionary, label: String, prefix: String, out: Array, depth: int) -> void:
+	if depth > MAX_DEPTH:
+		return
+	for prop: Dictionary in object.get_property_list():
+		var usage: int = prop["usage"]
+		if (usage & (PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_EDITOR)) == 0:
+			continue
+		var hint: int = prop["hint"]
+		if hint == HINT_NO_NODEPATH:
+			continue
+		var type: int = prop["type"]
+		if type != TYPE_OBJECT and type != TYPE_NODE_PATH and type != TYPE_ARRAY and type != TYPE_DICTIONARY:
+			continue
+		var name: String = str(prop["name"])
+		var value: Variant = object.get(name)
+		if value is Resource:
+			var resource: Resource = value
+			if resource is Animation or resource is Material or resource is Script:
+				continue
+			if _is_built_in(resource):
+				_find_object(root, holder, resource, targets, label, prefix + name + ":", out, depth + 1)
+			else:
+				for res_prop: Dictionary in resource.get_property_list():
+					var res_usage: int = res_prop["usage"]
+					var res_type: int = res_prop["type"]
+					if (res_usage & PROPERTY_USAGE_STORAGE) == 0 or res_type != TYPE_NODE_PATH:
+						continue
+					var res_path: NodePath = resource.get(str(res_prop["name"]))
+					var res_target: Node = _target_in(holder, res_path, targets)
+					if res_target != null:
+						out.append({"kind": "node_path_property", "from": label, "property": "%s%s:%s" % [prefix, name, str(res_prop["name"])], "target": SceneAccess.node_path(root, res_target), "in_file": resource.resource_path})
+			continue
+		var found: Array = []
+		_find_value(holder, value, targets, found)
+		for target: Node in found:
+			var kind: String = "node_path_property"
+			if prefix.is_empty() and (object is RemoteTransform2D or object is RemoteTransform3D) and name == "remote_path":
+				kind = "remote_transform"
+			elif prefix.is_empty() and object is AnimationMixer and name in ["root_node", "anim_player", "advance_expression_base_node"]:
+				kind = "tree_parameter"
+			out.append({"kind": kind, "from": label, "property": prefix + name, "target": SceneAccess.node_path(root, target)})
+
+
+static func _find_value(holder: Node, value: Variant, targets: Dictionary, found: Array) -> void:
+	match typeof(value):
+		TYPE_NODE_PATH:
+			var held: NodePath = value
+			var target: Node = _target_in(holder, held, targets)
+			if target != null and not found.has(target):
+				found.append(target)
+		TYPE_ARRAY:
+			var arr: Array = value
+			for item: Variant in arr:
+				_find_value(holder, item, targets, found)
+		TYPE_DICTIONARY:
+			var dict: Dictionary = value
+			for key: Variant in dict:
+				_find_value(holder, dict[key], targets, found)
+
+
+## The node of targets a path held by holder points at, or null.
+static func _target_in(holder: Node, path: NodePath, targets: Dictionary) -> Node:
+	if path.is_empty():
+		return null
+	var target: Node = holder.get_node_or_null(NodePath(str(path).get_slice(":", 0)))
+	if target != null and targets.has(target):
+		return target
+	return null
+
+
+static func _find_animations(root: Node, mixer: AnimationMixer, targets: Dictionary, seen: Dictionary, label: String, out: Array) -> void:
+	var anim_root: Node = mixer.get_node_or_null(mixer.root_node)
+	if anim_root == null:
+		return
+	for anim_name: StringName in mixer.get_animation_list():
+		var anim: Animation = mixer.get_animation(anim_name)
+		if anim == null or seen.has(anim):
+			continue
+		seen[anim] = true
+		for i: int in anim.get_track_count():
+			var track_path: NodePath = anim.track_get_path(i)
+			var target: Node = anim_root.get_node_or_null(NodePath(str(track_path).get_slice(":", 0)))
+			if target != null and targets.has(target):
+				out.append({"kind": "animation_track", "from": label, "property": "animation %s, track %d (%s)" % [str(anim_name), i, str(track_path)], "target": SceneAccess.node_path(root, target)})

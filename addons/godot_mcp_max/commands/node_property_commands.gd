@@ -21,6 +21,7 @@ const ValueParser := preload("res://addons/godot_mcp_max/core/value_parser.gd")
 const VariantCodec := preload("res://addons/godot_mcp_max/core/variant_codec.gd")
 const LogBuffer := preload("res://addons/godot_mcp_max/core/log_buffer.gd")
 const SceneReadCommands := preload("res://addons/godot_mcp_max/commands/scene_read_commands.gd")
+const ControlLayout := preload("res://addons/godot_mcp_max/core/control_layout.gd")
 
 const MAX_PROPERTIES_PER_CALL: int = 100
 const LIMIT_MIN: int = 1
@@ -32,16 +33,8 @@ const OWNED_ELSEWHERE: Dictionary[String, String] = {
 	"owner": "The owner is managed by the node tools; it cannot be set.",
 }
 ## Control.LayoutPreset names in snake case, in enum order.
-const PRESETS: PackedStringArray = [
-	"top_left", "top_right", "bottom_left", "bottom_right", "center_left", "center_top", "center_right",
-	"center_bottom", "center", "left_wide", "top_wide", "right_wide", "bottom_wide", "vcenter_wide",
-	"hcenter_wide", "full_rect",
-]
-const RESIZE_MODES: PackedStringArray = ["minsize", "keep_width", "keep_height", "keep_size"]
-const LAYOUT_PROPERTIES: PackedStringArray = [
-	"layout_mode", "anchors_preset", "anchor_left", "anchor_top", "anchor_right", "anchor_bottom",
-	"offset_left", "offset_top", "offset_right", "offset_bottom", "grow_horizontal", "grow_vertical",
-]
+const PRESETS: PackedStringArray = ControlLayout.PRESETS
+const RESIZE_MODES: PackedStringArray = ControlLayout.RESIZE_MODES
 
 var _log_buffer: LogBuffer = null
 
@@ -687,17 +680,14 @@ func set_anchor_preset(params: Dictionary) -> Variant:
 	var preset: int = PRESETS.find(str(preset_param))
 	var resize_mode: int = RESIZE_MODES.find(str(mode_param))
 
+	# As the editor's layout menu and setup_control do: the preset is applied
+	# to the live control from the size it has now, then every stored
+	# property that changed is recorded (layout properties first, in the
+	# order the menu sets them), so the keep_* modes keep the size on redo.
+	var recorder: ControlLayout.Recorder = ControlLayout.Recorder.new(control)
+	ControlLayout.apply_preset(control, preset, resize_mode, margin)
 	var step: Undo.Step = Undo.begin("Set anchor preset %s on %s" % [preset_param, path], root)
-	# As the editor's layout menu does: anchors mode, the preset (which also
-	# sets the grow directions), then the offsets for the resize mode and margin.
-	step.manager.add_do_property(control, "layout_mode", 1)
-	step.manager.add_do_property(control, "anchors_preset", preset)
-	# Setting anchors_preset resizes the Control to its minimum size; the
-	# resize modes that keep a width or height work from the size before.
-	step.manager.add_do_method(control, "set_size", control.size)
-	step.manager.add_do_method(control, "set_anchors_and_offsets_preset", preset, resize_mode, margin)
-	for property: String in LAYOUT_PROPERTIES:
-		step.manager.add_undo_property(control, property, control.get(property))
+	ControlLayout.record(step.manager, control, recorder.differences())
 	var fields: Dictionary = step.commit()
 	return _finish(
 		{

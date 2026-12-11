@@ -119,13 +119,13 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 113 | `get_theme_info` | Theme & UI | M7a | stable | [wiki](wiki/UI.md) |
 | 114 | `get_performance_monitors` | Profiling | M3 | stable | [wiki](wiki/Runtime.md) |
 | 115 | `get_editor_performance` | Profiling | M3 | stable | [wiki](wiki/Runtime.md) |
-| 116 | `find_nodes_by_type` | Batch & Refactoring | M7 | planned |  |
-| 117 | `find_signal_connections` | Batch & Refactoring | M7 | planned |  |
-| 118 | `batch_set_property` | Batch & Refactoring | M7 | planned |  |
-| 119 | `batch_add_nodes` | Batch & Refactoring | M7 | planned |  |
-| 120 | `find_node_references` | Batch & Refactoring | M7 | planned |  |
-| 121 | `get_scene_dependencies` | Batch & Refactoring | M7 | planned |  |
-| 122 | `cross_scene_set_property` | Batch & Refactoring | M7 | planned |  |
+| 116 | `find_nodes_by_type` | Batch & Refactoring | M7 | stable | [wiki](wiki/Batch.md) |
+| 117 | `find_signal_connections` | Batch & Refactoring | M7 | stable | [wiki](wiki/Batch.md) |
+| 118 | `batch_set_property` | Batch & Refactoring | M7 | stable | [wiki](wiki/Batch.md) |
+| 119 | `batch_add_nodes` | Batch & Refactoring | M7 | stable | [wiki](wiki/Batch.md) |
+| 120 | `find_node_references` | Batch & Refactoring | M7 | stable | [wiki](wiki/Batch.md) |
+| 121 | `get_scene_dependencies` | Batch & Refactoring | M7 | stable | [wiki](wiki/Batch.md) |
+| 122 | `cross_scene_set_property` | Batch & Refactoring | M7 | stable | [wiki](wiki/Batch.md) |
 | 123 | `create_shader` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
 | 124 | `read_shader` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
 | 125 | `edit_shader` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
@@ -181,12 +181,12 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 175 | `set_blend_tree_node` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
 | 176 | `set_tree_parameter` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
 | 177 | `setup_ik_modifier` | AnimationTree | M6a | stable | [wiki](wiki/Animation.md) |
-| 178 | `find_unused_resources` | Analysis & Search | M7 | planned |  |
-| 179 | `analyze_signal_flow` | Analysis & Search | M7 | planned |  |
-| 180 | `analyze_scene_complexity` | Analysis & Search | M7 | planned |  |
-| 181 | `find_script_references` | Analysis & Search | M7 | planned |  |
-| 182 | `detect_circular_dependencies` | Analysis & Search | M7 | planned |  |
-| 183 | `get_project_statistics` | Analysis & Search | M7 | planned |  |
+| 178 | `find_unused_resources` | Analysis & Search | M7 | stable | [wiki](wiki/Analysis.md) |
+| 179 | `analyze_signal_flow` | Analysis & Search | M7 | stable | [wiki](wiki/Analysis.md) |
+| 180 | `analyze_scene_complexity` | Analysis & Search | M7 | stable | [wiki](wiki/Analysis.md) |
+| 181 | `find_script_references` | Analysis & Search | M7 | stable | [wiki](wiki/Analysis.md) |
+| 182 | `detect_circular_dependencies` | Analysis & Search | M7 | stable | [wiki](wiki/Analysis.md) |
+| 183 | `get_project_statistics` | Analysis & Search | M7 | stable | [wiki](wiki/Analysis.md) |
 | 184 | `run_test_scenario` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |
 | 185 | `assert_node_state` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |
 | 186 | `assert_screen_text` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |

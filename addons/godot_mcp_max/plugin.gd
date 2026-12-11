@@ -61,6 +61,9 @@ const AudioCommands := preload("res://addons/godot_mcp_max/commands/audio_comman
 const TilemapCommands := preload("res://addons/godot_mcp_max/commands/tilemap_commands.gd")
 const ThemeCommands := preload("res://addons/godot_mcp_max/commands/theme_commands.gd")
 const ControlCommands := preload("res://addons/godot_mcp_max/commands/control_commands.gd")
+const BatchCommands := preload("res://addons/godot_mcp_max/commands/batch_commands.gd")
+const AnalysisCommands := preload("res://addons/godot_mcp_max/commands/analysis_commands.gd")
+const ProjectIndex := preload("res://addons/godot_mcp_max/core/project_index.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -222,6 +225,13 @@ func _enter_tree() -> void:
 	var control_commands: ControlCommands = ControlCommands.new(_log_buffer)
 	control_commands.register(_router)
 	_command_sets.append(control_commands)
+	var project_index: ProjectIndex = ProjectIndex.new()
+	var batch_commands: BatchCommands = BatchCommands.new(_log_buffer, project_index)
+	batch_commands.register(_router)
+	_command_sets.append(batch_commands)
+	var analysis_commands: AnalysisCommands = AnalysisCommands.new(project_index, batch_commands)
+	analysis_commands.register(_router)
+	_command_sets.append(analysis_commands)
 	_one_shot_guard = OneShotGuard.new()
 	_one_shot_guard.start()
 	_game_log_timer = Timer.new()
@@ -249,6 +259,13 @@ func _enter_tree() -> void:
 		var internal_runtime_commands: InternalRuntimeCommands = InternalRuntimeCommands.new(_game_session, _one_shot_guard)
 		internal_runtime_commands.register(_router)
 		_command_sets.append(internal_runtime_commands)
+		# The cache of the batch and analysis tools: its counters, and with
+		# clear: true it is emptied (timing tests measure cold runs).
+		_router.register("internal.project_index", func(params: Dictionary) -> Variant:
+			var counts: Dictionary = {"hits": project_index.hits, "misses": project_index.misses}
+			if params.get("clear") == true:
+				project_index.clear()
+			return counts)
 
 	var token: String = Crypto.new().generate_random_bytes(32).hex_encode()
 	var project_path: String = ProjectCommands.project_path()

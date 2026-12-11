@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the one hundred and fifty-six M0 to M6b tools with their statuses", () => {
+  it("has unique names and exactly the one hundred and eighty-four M0 to M7b tools with their statuses", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -234,6 +234,19 @@ describe("the shipped manifest", () => {
       ["get_theme_info", "ui", "stable"],
       ["setup_control", "ui", "stable"],
       ["add_virtual_joystick", "ui", "stable"],
+      ["find_nodes_by_type", "batch", "stable"],
+      ["find_signal_connections", "batch", "stable"],
+      ["batch_set_property", "batch", "stable"],
+      ["batch_add_nodes", "batch", "stable"],
+      ["find_node_references", "batch", "stable"],
+      ["get_scene_dependencies", "batch", "stable"],
+      ["cross_scene_set_property", "batch", "stable"],
+      ["find_unused_resources", "analysis", "stable"],
+      ["analyze_signal_flow", "analysis", "stable"],
+      ["analyze_scene_complexity", "analysis", "stable"],
+      ["find_script_references", "analysis", "stable"],
+      ["detect_circular_dependencies", "analysis", "stable"],
+      ["get_project_statistics", "analysis", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

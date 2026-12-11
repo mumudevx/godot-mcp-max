@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) and M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick). One hundred and seventy-one tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) and M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics). One hundred and eighty-four tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -261,6 +261,31 @@ In the `ui` toolset (see [docs/wiki/UI.md](docs/wiki/UI.md)):
 | `get_theme_info` | What a theme defines, or which value a control uses and where it comes from. |
 | `setup_control` | Sets a control's layout preset, size, size flags, focus neighbours, theme, overrides and container settings in one undo step. |
 | `add_virtual_joystick` | Adds an on-screen joystick that presses input actions: the engine's VirtualJoystick or a script one that also takes the mouse. |
+
+In the `batch` toolset (see [docs/wiki/Batch.md](docs/wiki/Batch.md)):
+
+| Tool | What it does |
+|---|---|
+| `find_nodes_by_type` | Finds nodes of a class or script class in the open scene, another scene or every scene file, filtered by subtree, group, script and property conditions. |
+| `find_signal_connections` | Lists saved signal connections and `connect()` calls in scripts, with connections to missing methods or signals. |
+| `batch_set_property` | Sets, scales or offsets properties on many nodes of a scene (a list or a selector) in one undo step, with a dry run. |
+| `batch_add_nodes` | Adds a tree of nodes, or a generated row, grid or circle of copies, in one undo step. |
+| `find_node_references` | Lists what refers to a node (NodePaths, animation tracks, connections, script paths, other scenes) before deleting or renaming it. |
+| `get_scene_dependencies` | Lists every file a scene, resource or script depends on (or that depends on it), with missing files. |
+| `cross_scene_set_property` | Sets a property on matching nodes in many scene files, planned first, editing only the property lines. |
+
+In the `analysis` toolset (see [docs/wiki/Analysis.md](docs/wiki/Analysis.md)):
+
+| Tool | What it does |
+|---|---|
+| `find_unused_resources` | Lists the files nothing in the project reaches, with the roots it started from. |
+| `analyze_signal_flow` | Shows each signal from its emitters to its handlers, with problems and an optional Mermaid chart. |
+| `analyze_scene_complexity` | Measures a scene (or ranks all) and points out deep trees, heavy built-in data, shadowed lights and more. |
+| `find_script_references` | Lists what uses a script or one of its members. |
+| `detect_circular_dependencies` | Finds scene, script and resource cycles. |
+| `get_project_statistics` | Summarises files, scenes, scripts, assets, autoloads, input actions, addons and key settings. |
+
+These tools read scene and script files as text: nothing is loaded, compiled or run, and paths built at run time are not seen.
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept; `{"$new": "Class", "properties": {...}}` creates a new resource wherever a resource is accepted.
 

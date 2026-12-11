@@ -31,6 +31,8 @@ const ThemeData := preload("res://addons/godot_mcp_max/core/theme_data.gd")
 const NodePropertyCommands := preload("res://addons/godot_mcp_max/commands/node_property_commands.gd")
 const ResourceCommands := preload("res://addons/godot_mcp_max/commands/resource_commands.gd")
 const LogBuffer := preload("res://addons/godot_mcp_max/core/log_buffer.gd")
+const ControlLayout := preload("res://addons/godot_mcp_max/core/control_layout.gd")
+const Recorder := ControlLayout.Recorder
 
 const TEMPLATE_PATH: String = "res://addons/godot_mcp_max/templates/virtual_joystick.gd"
 const DEFAULT_SCRIPT_PATH: String = "res://ui/virtual_joystick.gd"
@@ -50,74 +52,9 @@ const VISIBILITIES: PackedStringArray = ["always", "touchscreen_only", "when_tou
 const IMPLEMENTATIONS: PackedStringArray = ["auto", "builtin", "script"]
 const ACTION_KEYS: PackedStringArray = ["left", "right", "up", "down"]
 const DEFAULT_ACTIONS: Dictionary = {"left": "ui_left", "right": "ui_right", "up": "ui_up", "down": "ui_down"}
-const LAYOUT_ORDER: PackedStringArray = [
-	"layout_mode", "anchors_preset", "anchor_left", "anchor_top", "anchor_right", "anchor_bottom",
-	"offset_left", "offset_top", "offset_right", "offset_bottom",
-]
 const JOYSTICK_PRESETS: PackedStringArray = [
 	"top_left", "top_right", "bottom_left", "bottom_right", "center_left", "center_top", "center_right", "center_bottom", "center",
 ]
-
-
-## The stored property values of an object before a call changes it, so the
-## call can record what changed and put it back after a refusal.
-class Recorder:
-	extends RefCounted
-
-	var object: Object
-	var before: Dictionary = {}
-
-	func _init(p_object: Object) -> void:
-		object = p_object
-		for info: Dictionary in object.get_property_list():
-			var usage: int = info["usage"]
-			if (usage & PROPERTY_USAGE_STORAGE) != 0:
-				var name: String = info["name"]
-				before[name] = object.get(name)
-		# A control in position mode stores position and size, not its
-		# anchors and offsets; those set its rectangle in every mode, so
-		# they are what is recorded (position and size follow them).
-		if object is Control:
-			for name: String in LAYOUT_ORDER:
-				remember(name)
-			before.erase("position")
-			before.erase("size")
-
-	## Adds a property that is not stored yet (a theme override that is not
-	## set) before it changes.
-	func remember(name: String) -> void:
-		if not before.has(name):
-			before[name] = object.get(name)
-
-	## [[property, before, now]] for every property that changed, the
-	## layout ones first in the order the editor's layout menu sets them:
-	## setting anchors_preset resizes the control, so the anchors and the
-	## offsets must come after it, on undo as on redo.
-	func differences() -> Array:
-		var out: Array = []
-		for name: String in LAYOUT_ORDER:
-			if before.has(name):
-				_difference(name, out)
-		# Setting anchors_preset moves the offsets too, so when the layout
-		# changed every anchor and offset is set after it, changed or not.
-		if not out.is_empty():
-			out.clear()
-			for name: String in LAYOUT_ORDER:
-				if before.has(name):
-					out.append([name, before[name], object.get(name)])
-		for name: Variant in before:
-			if not LAYOUT_ORDER.has(str(name)):
-				_difference(str(name), out)
-		return out
-
-	func _difference(name: String, out: Array) -> void:
-		var now: Variant = object.get(name)
-		if not PropertyAccess.same_value(before[name], now):
-			out.append([name, before[name], now])
-
-	func restore() -> void:
-		for difference: Array in differences():
-			object.set(str(difference[0]), difference[1])
 
 
 var _log_buffer: LogBuffer = null
@@ -235,10 +172,7 @@ func setup_control(params: Dictionary) -> Variant:
 	var fields: Dictionary = {"scene": SceneAccess.path_or_null(root), "unsaved": SceneAccess.is_unsaved(root), "undo_action": null}
 	if not differences.is_empty():
 		var step: Undo.Step = Undo.begin("Set up %s" % str(control.name), root)
-		for difference: Array in differences:
-			step.manager.add_do_property(control, str(difference[0]), difference[2])
-		for difference: Array in differences:
-			step.manager.add_undo_property(control, str(difference[0]), difference[1])
+		ControlLayout.record(step.manager, control, differences)
 		fields = step.commit()
 	await control.get_tree().process_frame
 	var changes: Array = []
@@ -476,10 +410,7 @@ func _apply_layout(control: Control, params: Dictionary) -> Variant:
 		# As the editor's layout menu: anchors mode, anchors and offsets from
 		# the size the control has now, then the grow directions the preset
 		# implies.
-		control.set("layout_mode", 1)
-		control.set_anchors_and_offsets_preset(preset as Control.LayoutPreset, resize_mode as Control.LayoutPresetMode, margin)
-		control.grow_horizontal = _grow_for(control.anchor_left, control.anchor_right)
-		control.grow_vertical = _grow_for(control.anchor_top, control.anchor_bottom)
+		ControlLayout.apply_preset(control, preset, resize_mode, margin)
 	elif params.get("margin") != null or params.get("resize_mode") != null:
 		return Errors.invalid_params("margin and resize_mode go with preset.")
 	if params.get("anchors") != null:
@@ -511,16 +442,6 @@ func _apply_layout(control: Control, params: Dictionary) -> Variant:
 			return size
 		control.size = size
 	return null
-
-
-## The grow direction a preset gives an axis with these anchors: end at
-## the start edge, begin at the end edge, both when centred or stretched.
-static func _grow_for(start: float, end: float) -> Control.GrowDirection:
-	if start == end and start <= 0.0:
-		return Control.GROW_DIRECTION_END
-	if start == end and start >= 1.0:
-		return Control.GROW_DIRECTION_BEGIN
-	return Control.GROW_DIRECTION_BOTH
 
 
 func _apply_focus(root: Node, control: Control, raw: Variant) -> Variant:

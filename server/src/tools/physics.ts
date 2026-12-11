@@ -128,12 +128,16 @@ export const getPhysicsLayers = defineTool({
     "are on each layer and which scan it, and problems (a layer something scans but nothing in the scene is on, " +
     "and the other way round). include_navigation adds the 2D/3D navigation and avoidance layers. Result: {2d?: " +
     "[{layer, name, on?, scanned_by?}], 3d?: [...], 2d_navigation?, 3d_navigation?, avoidance?, problems, scene, " +
-    "note?}.",
+    "note?}. TileMapLayers count through their TileSet's physics layers. With game: true it lists the running " +
+    "game's nodes on and scanning each physics layer instead (TileMapLayers included; no navigation layers): " +
+    "{2d?, 3d?, problems, game: true}.",
   input: z.object({
     scene: sceneTarget,
     dimension: z.enum(["2d", "3d", "both"]).optional().describe("Which layers. Default both."),
     include_usage: z.boolean().optional().describe("List the nodes on and scanning each layer. Default true."),
     include_navigation: z.boolean().optional().describe("Also the navigation and avoidance layers. Default false."),
+    game: z.boolean().optional().describe("Read the running game. Default false."),
+    instance: gameInstance,
   }),
   minGodot: "4.5",
   usesEditor: true,
@@ -276,7 +280,9 @@ export const getCollisionInfo = defineTool({
     "problems}. With game: true it reads the running game instead: per node its position and, as the class " +
     "offers, overlapping_bodies and overlapping_areas (areas), linear_velocity, sleeping, contacts (rigid bodies " +
     "with contact_monitor), velocity, on_floor, on_wall, on_ceiling and slide contacts (character bodies), " +
-    "is_colliding, collider, point, normal (rays, updated for the call), collisions (shape casts). contacts is " +
+    "is_colliding, collider, point, normal (rays, updated for the call), collisions (shape casts); and tile_layers: " +
+    "per TileMapLayer its collision_enabled, tile_set, layer, mask, physics_layers [{index, layer, mask, " +
+    "cells_with_collision}], cells_with_collision and used_cells. contacts is " +
     "null without contact_monitor and overlaps are empty while monitoring is off (asking would log engine errors).",
   input: z.object({
     scene: sceneTarget,

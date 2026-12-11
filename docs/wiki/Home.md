@@ -2,7 +2,7 @@
 
 godot-mcp-max connects MCP clients to a live Godot 4 editor: an editor plugin (`addons/godot_mcp_max`) and an MCP server (`server/`) that talk over a local, token-protected WebSocket.
 
-Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b, M6a, M6b and M7a. One hundred and seventy-one tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing`, `animation`, `physics`, `navigation`, `audio`, `tilemap` and `ui` toolsets. The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
+Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b, M6a, M6b, M7a and M7b. One hundred and eighty-four tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing`, `animation`, `physics`, `navigation`, `audio`, `tilemap`, `ui`, `batch` and `analysis` toolsets. The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
 
 ## Pages
 
@@ -24,6 +24,8 @@ Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b
 - [Audio](Audio.md): the bus layout file and its undo in the global history, players saved on buses that do not exist, renamed buses, effect presets, streams and looping, then the tools `get_audio_bus_layout`, `add_audio_bus`, `set_audio_bus`, `add_audio_bus_effect`, `add_audio_player` and `get_audio_info` (with what plays in the running game), and a worked example.
 - [TileMap](TileMap.md): TileMapLayer cells and their undo, tile addressing (atlas tiles, alternatives, terrains, scene tiles), limits and timing, the deprecated TileMap node, then the tools `tilemap_setup_tileset` (one PNG to a TileSet with collision, terrains and custom data), `tilemap_set_cell`, `tilemap_fill_rect`, `tilemap_get_cell`, `tilemap_clear`, `tilemap_get_info` and `tilemap_get_used_cells`, and a worked platform level.
 - [UI](UI.md): theme files and per-control overrides (which undo history each uses), where a control's value comes from, the stylebox forms, the `dark` and `light` presets with their values, then the tools `create_theme`, `set_theme_color`, `set_theme_constant`, `set_theme_font_size`, `set_theme_stylebox`, `get_theme_info`, `setup_control` and `add_virtual_joystick` (the engine's VirtualJoystick or a script one), and a worked HUD.
+- [Batch](Batch.md): how scenes are read (the open scene live, other scenes and the whole project from their files as text, nothing loaded or run), selectors and `where` conditions, one undo step per batch edit, the rules of editing scene files across the project (where a node is changed, overrides, open and unsaved scenes, undo), then the tools `find_nodes_by_type`, `find_signal_connections`, `batch_set_property`, `batch_add_nodes`, `find_node_references`, `get_scene_dependencies` and `cross_scene_set_property`, a worked refactoring, and what static reading cannot see.
+- [Analysis](Analysis.md): the project index (text reading, the cache, timings on 300 scenes), what "used" means, then the tools `find_unused_resources`, `analyze_signal_flow`, `analyze_scene_complexity`, `find_script_references`, `detect_circular_dependencies` and `get_project_statistics`, a worked clean-up, and what static analysis cannot see.
 - [Values](Values.md): how Godot values (vectors, colors, resources, nodes, ...) appear in results, and how tools read the values you send, including new resources with `$new`.
 
 ## Toolsets
@@ -48,6 +50,8 @@ Tools are grouped into toolsets so a client sees only the groups it needs. Pick 
 | `audio` | `get_audio_bus_layout`, `add_audio_bus`, `set_audio_bus`, `add_audio_bus_effect`, `add_audio_player`, `get_audio_info` | The audio bus layout, effects and players (M6b) |
 | `tilemap` | `tilemap_set_cell`, `tilemap_fill_rect`, `tilemap_get_cell`, `tilemap_clear`, `tilemap_get_info`, `tilemap_get_used_cells`, `tilemap_setup_tileset` | TileMapLayer cells and TileSets (M7a) |
 | `ui` | `create_theme`, `set_theme_color`, `set_theme_constant`, `set_theme_font_size`, `set_theme_stylebox`, `get_theme_info`, `setup_control`, `add_virtual_joystick` | Themes, control layout and an on-screen joystick (M7a) |
+| `batch` | `find_nodes_by_type`, `find_signal_connections`, `batch_set_property`, `batch_add_nodes`, `find_node_references`, `get_scene_dependencies`, `cross_scene_set_property` | Finding, changing and adding many nodes, references and dependencies, edits across scene files (M7b) |
+| `analysis` | `find_unused_resources`, `analyze_signal_flow`, `analyze_scene_complexity`, `find_script_references`, `detect_circular_dependencies`, `get_project_statistics` | Read-only project analysis (M7b) |
 | `export` | none yet | Export and headless runs (M8) |
 
 Only tools whose status is `stable` are listed by the server. See [docs/TOOLS.md](../TOOLS.md) for the full tracker.

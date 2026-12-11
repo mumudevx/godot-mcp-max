@@ -6,7 +6,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { endpointPath, type Endpoint } from "../../src/bridge/discovery.js";
 import { ADDON_DIR, FIXTURE_PROJECT, HOME_PREFIX, TEMP_PREFIX } from "./paths.js";
-import { isAlive, recordExit, recordStart } from "./pid-registry.js";
+import { isAlive, processesInProject, recordExit, recordProject, recordStart } from "./pid-registry.js";
 import { WINDOWED_EDITOR_ARGS } from "./windowed.js";
 
 export const GODOT_BIN = process.env.GODOT_BIN || "godot";
@@ -19,6 +19,12 @@ const KILL_ESCALATION_MS = 5_000;
 const liveInThisWorker = new Set<number>();
 /** Game processes started by editors of this worker (not our children). */
 const gamesInThisWorker = new Set<number>();
+/**
+ * Processes found running inside a test project when its editor stopped,
+ * which no helper started or followed (see GodotEditor.stop). The file that
+ * left them fails in assertNoEditorsLeft().
+ */
+const strayInThisWorker = new Set<number>();
 
 /**
  * The home folder every Godot process of this test run gets, so editors,
@@ -75,6 +81,7 @@ export interface CreateProjectOptions {
  */
 export async function createTestProject(options: CreateProjectOptions = {}): Promise<string> {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX)));
+  recordProject(dir);
   fs.cpSync(FIXTURE_PROJECT, dir, { recursive: true });
   fs.cpSync(ADDON_DIR, path.join(dir, "addons", "godot_mcp_max"), { recursive: true });
   options.mutate?.(dir);
@@ -373,6 +380,22 @@ export class GodotEditor {
     await this.exited;
     // A game outlives its editor; end the ones this editor started.
     await endGames([...new Set([...games, ...gameProcessesOf(this.pid)])]);
+    // Anything else still running inside this project was started by this
+    // editor on its own (an editor that restarted itself and was not
+    // followed, a documentation dump): end it too, by pid, and record it so
+    // the file's assertNoEditorsLeft() reports it.
+    // Editors of this worker that still run in the same project (a test may
+    // start a second editor there) and their games are not strays: their own
+    // stop() ends them.
+    const tracked = new Set<number>([...liveInThisWorker, ...gamesInThisWorker]);
+    for (const pid of liveInThisWorker) for (const game of gameProcessesOf(pid)) tracked.add(game);
+    const strays = processesInProject(this.projectDir).filter((pid) => !tracked.has(pid));
+    for (const pid of strays) {
+      recordStart(pid, this.projectDir);
+      strayInThisWorker.add(pid);
+    }
+    await endGames(strays);
+    for (const pid of strays) if (!isAlive(pid)) recordExit(pid);
     if (this.ownsProject && !options.keepProject) removeTestProject(this.projectDir);
   }
 }
@@ -403,7 +426,15 @@ export async function startEditor(options: StartEditorOptions = {}): Promise<God
 /** Throws if any Godot process started by this worker is still running. */
 export function assertNoEditorsLeft(): void {
   const alive = [...liveInThisWorker, ...gamesInThisWorker].filter(isAlive);
+  const strays = [...strayInThisWorker];
+  strayInThisWorker.clear();
   if (alive.length > 0) {
     throw new Error(`Godot processes still running after the test file: ${alive.join(", ")}`);
+  }
+  if (strays.length > 0) {
+    throw new Error(
+      `Godot processes nobody followed were running inside a test project when its editor stopped (ended now): ${strays.join(", ")}. ` +
+        "An editor that restarts itself must be followed with followRestart().",
+    );
   }
 }

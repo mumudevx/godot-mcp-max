@@ -104,6 +104,31 @@ describe("M7a acceptance", () => {
       return state.on_floor ? state : undefined;
     });
     expect(nums(landed.position)[1]).toBeCloseTo(314, 0);
+
+    // The running game lists the tile layer and counts it on its physics layer.
+    type TileLayerState = { path: string; layer: number[]; physics_layers: Array<{ cells_with_collision: number }> };
+    const gameCollisions = await session.ok<{ tile_layers: TileLayerState[]; nodes: Array<{ path: string }> }>("get_collision_info", { game: true });
+    expect(gameCollisions.tile_layers).toEqual([
+      expect.objectContaining({
+        path: "Ground",
+        class: "TileMapLayer",
+        collision_enabled: true,
+        tile_set: "res://m7a/tiles.tres",
+        layer: [1],
+        physics_layers: [expect.objectContaining({ index: 0, layer: [1], cells_with_collision: 68 })],
+        cells_with_collision: 68,
+        used_cells: 68,
+      }),
+    ]);
+    expect(gameCollisions.nodes.map((n) => n.path)).toContain("Player");
+    const onlyGround = await session.ok<{ tile_layers: TileLayerState[]; nodes: unknown[] }>("get_collision_info", { game: true, path: "Ground" });
+    expect(onlyGround.tile_layers.map((l) => l.path)).toEqual(["Ground"]);
+    expect(onlyGround.nodes).toEqual([]);
+    const gameLayers = await session.ok<{ "2d": Array<{ layer: number; on: string[]; scanned_by: string[] }>; game: boolean }>("get_physics_layers", { game: true, dimension: "2d" });
+    expect(gameLayers.game).toBe(true);
+    expect(gameLayers["2d"].find((l) => l.layer === 1)?.on).toEqual(expect.arrayContaining(["Ground", "Player"]));
+    expect(gameLayers["2d"].find((l) => l.layer === 1)?.scanned_by).toEqual(expect.arrayContaining(["Player"]));
+    expect((await session.fail("get_physics_layers", { game: true, include_navigation: true })).code).toBe("invalid_params");
     const startX = nums(landed.position)[0] as number;
 
     const hud = await session.ok<{ passed: boolean; matches: Array<{ path: string }> }>("assert_screen_text", { text: "Coins: 0", exact: true });

@@ -35,6 +35,8 @@ import { NAVIGATION_TOOLS } from "./tools/navigation.js";
 import { AUDIO_TOOLS } from "./tools/audio.js";
 import { TILEMAP_TOOLS } from "./tools/tilemap.js";
 import { UI_TOOLS } from "./tools/ui.js";
+import { BATCH_TOOLS } from "./tools/batch.js";
+import { ANALYSIS_TOOLS } from "./tools/analysis.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -67,6 +69,8 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   ...AUDIO_TOOLS,
   ...TILEMAP_TOOLS,
   ...UI_TOOLS,
+  ...BATCH_TOOLS,
+  ...ANALYSIS_TOOLS,
 ];
 
 export interface CreateServerOptions {

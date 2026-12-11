@@ -19,6 +19,7 @@ import { addAudioFixture, addNavigationFixture, addPhysicsFixture, WORLD_2D, WOR
 import { addTilemapFixture, addUiFixture, HUD, LEVEL, THEME, TILES as TILE_SET, TILES_PNG } from "../helpers/twod-tools.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
+import { writeBatchProject, UNUSED_FILES } from "../helpers/batch-project.js";
 
 let project: string;
 const editors: GodotEditor[] = [];
@@ -205,6 +206,8 @@ const AUDIO_TOOL_NAMES = ["add_audio_bus", "add_audio_bus_effect", "add_audio_pl
 
 const TILEMAP_TOOL_NAMES = ["tilemap_clear", "tilemap_fill_rect", "tilemap_get_cell", "tilemap_get_info", "tilemap_get_used_cells", "tilemap_set_cell", "tilemap_setup_tileset"];
 
+const BATCH_TOOL_NAMES = ["batch_add_nodes", "batch_set_property", "cross_scene_set_property", "find_node_references", "find_nodes_by_type", "find_signal_connections", "get_scene_dependencies"];
+const ANALYSIS_TOOL_NAMES = ["analyze_scene_complexity", "analyze_signal_flow", "detect_circular_dependencies", "find_script_references", "find_unused_resources", "get_project_statistics"];
 const UI_TOOL_NAMES = ["add_virtual_joystick", "create_theme", "get_theme_info", "set_theme_color", "set_theme_constant", "set_theme_font_size", "set_theme_stylebox", "setup_control"];
 
 const RESOURCE_TOOL_NAMES = ["create_resource", "edit_resource", "get_resource_preview", "read_resource", "wait_for_import"];
@@ -234,13 +237,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the one hundred and seventy-one stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the one hundred and eighty-four stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES, ...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES, ...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES].sort(),
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES, ...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES, ...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES, ...BATCH_TOOL_NAMES, ...ANALYSIS_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(171);
+    expect(tools).toHaveLength(184);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -321,6 +324,8 @@ describe("MCP over stdio against a real editor", () => {
     expect((await systems.listTools()).tools.map((t) => t.name).sort()).toEqual([...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES].sort());
     const twoD = await connectClient(["--toolsets", "tilemap,ui"]);
     expect((await twoD.listTools()).tools.map((t) => t.name).sort()).toEqual([...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES].sort());
+    const refactoring = await connectClient(["--toolsets", "batch,analysis"]);
+    expect((await refactoring.listTools()).tools.map((t) => t.name).sort()).toEqual([...BATCH_TOOL_NAMES, ...ANALYSIS_TOOL_NAMES].sort());
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {
@@ -1009,6 +1014,39 @@ describe("MCP over stdio against a real editor", () => {
       expect(await call("setup_control", { path: "Box/Child", preset: "center", resize_mode: "keep_size" })).toMatchObject({ rect: { position: "Vector2(180, 140)" } });
       expect(await call("add_virtual_joystick", { implementation: "script" })).toMatchObject({ implementation: "script", created_files: ["res://ui/virtual_joystick.gd"] });
       const refused = (await client.callTool({ name: "tilemap_set_cell", arguments: { path: "Box", cell: [0, 0], tile: { atlas: [0, 0] } } })) as CallToolResult;
+      expect(JSON.parse(errorText(refused)).error).toMatchObject({ code: "invalid_params" });
+    } finally {
+      await editor.stop();
+    }
+  });
+
+  it("each batch and analysis tool works through the MCP client", async () => {
+    const own = await createTestProject({ mutate: (dir) => writeBatchProject(dir) });
+    const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
+    try {
+      const client = await connectClient(["--toolsets", "batch,analysis,scene"], own);
+      const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+        expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
+        const first = result.content[0];
+        expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+        return result.structuredContent as Record<string, unknown>;
+      };
+      await call("open_scene", { path: "res://main.tscn" });
+      expect(await call("find_nodes_by_type", { type: "Label", project: true, where: { "theme_override_font_sizes/font_size": { op: "lt", value: 12 } } })).toMatchObject({ total: 17 });
+      expect(await call("find_signal_connections", { signal: "died" })).toMatchObject({ total: 2 });
+      expect(await call("find_node_references", { path: "Camera2D" })).toMatchObject({ total: 2, safe_to_delete: false });
+      expect(await call("get_scene_dependencies", { scene: "res://items/broken.tscn" })).toMatchObject({ total: 2, missing: [{ path: "res://art/missing.png" }, { path: "res://scripts/gone.gd" }] });
+      expect(await call("batch_add_nodes", { template: { type: "Marker2D" }, count: 3, parent: "Coins", line: { from: [0, 0], to: [20, 0] } })).toMatchObject({ count: 3, undo_action: "Add 3 nodes" });
+      expect(await call("batch_set_property", { targets: { type: "Marker2D" }, property: "position", offset: [0, 5] })).toMatchObject({ matched: 3, skipped: [] });
+      expect(await call("cross_scene_set_property", { type: "Label", name_pattern: "Hint", property: "text", value: "Go" })).toMatchObject({ dry_run: true, files_changed: 1, nodes_changed: 1 });
+      expect(await call("find_unused_resources", {})).toMatchObject({ total: UNUSED_FILES.length });
+      expect(await call("analyze_signal_flow", { project: true, signal: "score_changed", format: "mermaid" })).toMatchObject({ total: 1, signals: [{ signal: "score_changed" }] });
+      expect(await call("analyze_scene_complexity", { scene: "res://stress/heavy.tscn" })).toMatchObject({ nodes: 34, max_depth: 13 });
+      expect(await call("find_script_references", { script: "MathUtil" })).toMatchObject({ total: 1, references: [{ kind: "type_use", file: "res://items/coin.gd" }] });
+      expect(await call("detect_circular_dependencies", {})).toMatchObject({ total: 2 });
+      expect(await call("get_project_statistics", {})).toMatchObject({ scenes: { count: 37 }, scripts: { count: 35 } });
+      const refused = (await client.callTool({ name: "find_nodes_by_type", arguments: { type: "NoSuchClass" } })) as CallToolResult;
       expect(JSON.parse(errorText(refused)).error).toMatchObject({ code: "invalid_params" });
     } finally {
       await editor.stop();

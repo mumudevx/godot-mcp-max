@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ToolSession } from "../helpers/project-tools.js";
-import { copyPath, dump, editCycle, node, nodeBlock, NODE_ERRORS, rejected, startNodeSession, type EditFields } from "../helpers/node-tools.js";
+import { copyPath, dump, editCycle, node, nodeBlock, NODE_ERRORS, rejected, reopenClean, startNodeSession, type EditFields } from "../helpers/node-tools.js";
 
 const COPIES = {
   "values.tscn": "node_fixture/props.tscn",
@@ -415,6 +415,63 @@ describe("set_anchor_preset", () => {
     const center = await session.ok<Result>("set_anchor_preset", { path: "UI/Card", preset: "center", resize_mode: "keep_size" });
     expect(center.offsets).toEqual({ left: -20, top: -10, right: 20, bottom: 10 });
   });
+
+  // Every preset with every resize mode, from a fixed rectangle (each call
+  // undone) and chained (each preset applied to the result of the one
+  // before, so wide presets start from a stretched axis). The expected
+  // rectangle is the layout menu's: a stretched axis fills the parent less
+  // the margin; a point axis keeps the size the control had before the call
+  // when the mode keeps it, else takes the minimum size (0 for a Panel).
+  for (const chained of [false, true]) {
+    it(`gives every preset with every resize mode the expected rectangle, live and after undo and redo (${chained ? "chained" : "from a fixed rectangle"})`, async () => {
+      await reopenClean(session, scene);
+      await session.ok("add_node", { parent: "UI", type: "Panel", name: "Grid", properties: { position: [30, 40], size: [40, 20] } });
+      // The parent UI is 400 x 300.
+      const W = 400;
+      const H = 300;
+      const MARGIN = 6;
+      type Props = Record<string, number>;
+      const rectOf = (p: Props): number[] => [
+        p.anchor_left! * W + p.offset_left!,
+        p.anchor_top! * H + p.offset_top!,
+        p.anchor_right! * W + p.offset_right!,
+        p.anchor_bottom! * H + p.offset_bottom!,
+      ];
+      const axis = (start: number, end: number, parent: number, keep: boolean, length: number): [number, number] => {
+        if (start !== end) return [MARGIN, parent - MARGIN];
+        const size = keep ? length : 0;
+        if (start === 0) return [MARGIN, MARGIN + size];
+        if (start === 1) return [parent - MARGIN - size, parent - MARGIN];
+        return [parent / 2 - size / 2, parent / 2 + size / 2];
+      };
+      const failures: string[] = [];
+      for (const mode of ["minsize", "keep_width", "keep_height", "keep_size"]) {
+        for (const [preset, [left, top, right, bottom]] of Object.entries(ANCHORS)) {
+          const before = await dump(session);
+          const [bx0, by0, bx1, by1] = rectOf(node(before, "UI/Grid").properties as Props) as [number, number, number, number];
+          const result = await session.ok<Result>("set_anchor_preset", { path: "UI/Grid", preset, resize_mode: mode, margin: MARGIN });
+          const keepX = mode === "keep_width" || mode === "keep_size";
+          const keepY = mode === "keep_height" || mode === "keep_size";
+          const [x0, x1] = axis(left, right, W, keepX, bx1 - bx0);
+          const [y0, y1] = axis(top, bottom, H, keepY, by1 - by0);
+          const expected = JSON.stringify([x0, y0, x1, y1]);
+          const live = await dump(session);
+          const got = JSON.stringify(rectOf(node(live, "UI/Grid").properties as Props));
+          if (got !== expected) failures.push(`${preset}/${mode} live: ${got} != ${expected}`);
+          expect(result.anchors, `${preset}/${mode}`).toEqual({ left, top, right, bottom });
+          expect(live.history.current_action, "one undo step").toBe(result.undo_action);
+          expect(live.history.current_index, "one undo step").toBe(before.history.current_index + 1);
+          await session.ok("internal.undo");
+          expect((await dump(session)).nodes, `${preset}/${mode}: undo restores the control`).toEqual(before.nodes);
+          await session.ok("internal.redo");
+          const redone = JSON.stringify(rectOf(node(await dump(session), "UI/Grid").properties as Props));
+          if (redone !== expected) failures.push(`${preset}/${mode} redo: ${redone} != ${expected}`);
+          if (!chained) await session.ok("internal.undo");
+        }
+      }
+      expect(failures).toEqual([]);
+    });
+  }
 
   it("refuses nodes that are not Controls and Controls inside a Container", async () => {
     await session.ok("open_scene", { path: scene });

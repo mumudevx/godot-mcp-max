@@ -16,6 +16,8 @@ const VariantCodec := preload("res://addons/godot_mcp_max/core/variant_codec.gd"
 const ValueParser := preload("res://addons/godot_mcp_max/core/value_parser.gd")
 
 const MAX_NODES: int = 200
+## Nodes get_physics_layer_usage looks at, at most.
+const MAX_LAYER_NODES: int = 20000
 const ALL_LAYERS: int = 0xFFFFFFFF
 
 var _resolve: Callable
@@ -110,7 +112,11 @@ static func _bits(bits: int) -> Array:
 	return out
 
 
-## Returns {"nodes": [{"path", "class", "position", ...state}], "game": true}.
+## Returns {"nodes": [{"path", "class", "position", ...state}],
+## "tile_layers": [{"path", "class", "collision_enabled", "tile_set",
+## "layer", "mask", "physics_layers", "cells_with_collision"}],
+## "physics_frame", "game": true}. A TileMapLayer collides through its tile
+## set's physics layers, so it is listed apart from the collision objects.
 func get_collision_state(params: Dictionary) -> Variant:
 	var found: Variant = _nodes(params, _is_collision_node)
 	if found is Errors.McpError:
@@ -119,7 +125,141 @@ func get_collision_state(params: Dictionary) -> Variant:
 	var out: Array = []
 	for node: Node in nodes:
 		out.append(collision_state(node))
-	return {"nodes": out, "physics_frame": Engine.get_physics_frames(), "game": true}
+	var tiles_found: Variant = _nodes(params, _is_tile_layer)
+	if tiles_found is Errors.McpError:
+		return tiles_found
+	var tile_nodes: Array[Node] = tiles_found
+	var tile_layers: Array = []
+	for node: Node in tile_nodes:
+		tile_layers.append(tile_layer_state(node as TileMapLayer))
+	return {"nodes": out, "tile_layers": tile_layers, "physics_frame": Engine.get_physics_frames(), "game": true}
+
+
+static func _is_tile_layer(node: Node) -> bool:
+	return node is TileMapLayer
+
+
+## The collision layers of a TileMapLayer: per physics layer of its tile
+## set, the layer and mask bits and how many used cells have a tile with a
+## collision polygon on it.
+static func tile_layer_state(layer: TileMapLayer) -> Dictionary:
+	var entry: Dictionary = {"path": label(layer), "class": layer.get_class(), "collision_enabled": layer.collision_enabled, "tile_set": null}
+	var bits: Vector2i = tile_layer_bits(layer)
+	entry["layer"] = _bits(bits.x)
+	entry["mask"] = _bits(bits.y)
+	var physics_layers: Array = []
+	var tile_set: TileSet = layer.tile_set
+	var total: int = 0
+	if tile_set != null:
+		if not tile_set.resource_path.is_empty() and not tile_set.resource_path.contains("::"):
+			entry["tile_set"] = tile_set.resource_path
+		for i: int in tile_set.get_physics_layers_count():
+			var cells: int = 0
+			for cell: Vector2i in layer.get_used_cells():
+				var data: TileData = layer.get_cell_tile_data(cell)
+				if data != null and data.get_collision_polygons_count(i) > 0:
+					cells += 1
+			total = maxi(total, cells)
+			physics_layers.append({
+				"index": i,
+				"layer": _bits(tile_set.get_physics_layer_collision_layer(i)),
+				"mask": _bits(tile_set.get_physics_layer_collision_mask(i)),
+				"cells_with_collision": cells,
+			})
+	entry["physics_layers"] = physics_layers
+	entry["cells_with_collision"] = total
+	entry["used_cells"] = layer.get_used_cells().size()
+	return entry
+
+
+## Layer (x) and mask (y) bits a TileMapLayer collides with: the union of
+## its tile set's physics layers, none when collision is off.
+static func tile_layer_bits(layer: TileMapLayer) -> Vector2i:
+	var bits: Vector2i = Vector2i.ZERO
+	if layer.tile_set == null or not layer.collision_enabled:
+		return bits
+	for i: int in layer.tile_set.get_physics_layers_count():
+		bits.x |= layer.tile_set.get_physics_layer_collision_layer(i)
+		bits.y |= layer.tile_set.get_physics_layer_collision_mask(i)
+	return bits
+
+
+## Returns {"2d": [{"layer", "name", "on", "scanned_by"}], "3d": [...],
+## "problems", "game": true}: which nodes of the running game are on and
+## scan each physics layer, TileMapLayers counted through their tile sets.
+func get_physics_layer_usage(params: Dictionary) -> Variant:
+	var dimension: Variant = Params.optional_enum(params, "dimension", "both", PackedStringArray(["2d", "3d", "both"]))
+	if dimension is Errors.McpError:
+		return dimension
+	var start: Node = _tree().current_scene
+	if start == null:
+		return Errors.not_found("The game has no current scene.")
+	var usage: Dictionary = {"2d": {}, "3d": {}}
+	var stack: Array[Node] = [_tree().root]
+	var visited: int = 0
+	while not stack.is_empty() and visited < MAX_LAYER_NODES:
+		var node: Node = stack.pop_back()
+		visited += 1
+		var children: Array[Node] = node.get_children()
+		children.reverse()
+		stack.append_array(children)
+		var on_bits: int = 0
+		var scan_bits: int = 0
+		var dim: String = ""
+		if node is TileMapLayer:
+			var bits: Vector2i = tile_layer_bits(node as TileMapLayer)
+			on_bits = bits.x
+			scan_bits = bits.y
+			dim = "2d"
+		elif node is CollisionObject2D or node is RayCast2D or node is ShapeCast2D:
+			dim = "2d"
+		elif node is CollisionObject3D or node is RayCast3D or node is ShapeCast3D or node is GridMap:
+			dim = "3d"
+		elif node is CSGShape3D and (node as CSGShape3D).use_collision:
+			dim = "3d"
+		if dim.is_empty():
+			continue
+		if not node is TileMapLayer:
+			if not node is RayCast2D and not node is RayCast3D and not node is ShapeCast2D and not node is ShapeCast3D:
+				on_bits = Params.whole(node.get("collision_layer"))
+			scan_bits = Params.whole(node.get("collision_mask"))
+		var node_label: String = label(node)
+		var by_layer: Dictionary = usage[dim]
+		for layer: Variant in _bits(on_bits):
+			var on_list: Array = _usage_entry(by_layer, Params.whole(layer))["on"]
+			on_list.append(node_label)
+		for layer: Variant in _bits(scan_bits):
+			var scan_list: Array = _usage_entry(by_layer, Params.whole(layer))["scanned_by"]
+			scan_list.append(node_label)
+	var out: Dictionary = {"problems": [], "game": true}
+	var problems: Array = out["problems"]
+	var dims: Array = ["2d", "3d"] if dimension == "both" else [str(dimension)]
+	for dim_name: Variant in dims:
+		var kind: String = "%s_physics" % str(dim_name)
+		var by_layer: Dictionary = usage[str(dim_name)]
+		var layers: Array = []
+		for layer: int in range(1, 33):
+			var layer_name: String = str(ProjectSettings.get_setting("layer_names/%s/layer_%d" % [kind, layer], ""))
+			if layer_name.is_empty() and not by_layer.has(layer):
+				continue
+			var used: Dictionary = by_layer.get(layer, {"on": [], "scanned_by": []})
+			var on_list: Array = used["on"]
+			var scan_list: Array = used["scanned_by"]
+			layers.append({"layer": layer, "name": layer_name, "on": on_list, "scanned_by": scan_list})
+			if on_list.is_empty() and not scan_list.is_empty():
+				problems.append({"kind": kind, "layer": layer, "problem": "%s layer %d is scanned by %s, but nothing in the game is on it" % [kind, layer, ", ".join(PackedStringArray(scan_list.slice(0, 5)))]})
+			elif scan_list.is_empty() and not on_list.is_empty():
+				problems.append({"kind": kind, "layer": layer, "problem": "%s layer %d has %s on it, but nothing in the game scans it" % [kind, layer, ", ".join(PackedStringArray(on_list.slice(0, 5)))]})
+		out[str(dim_name)] = layers
+	if visited >= MAX_LAYER_NODES:
+		out["truncated"] = true
+	return out
+
+
+static func _usage_entry(by_layer: Dictionary, layer: int) -> Dictionary:
+	if not by_layer.has(layer):
+		by_layer[layer] = {"on": [], "scanned_by": []}
+	return by_layer[layer]
 
 
 static func collision_state(node: Node) -> Dictionary:

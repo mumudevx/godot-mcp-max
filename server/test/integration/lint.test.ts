@@ -80,6 +80,8 @@ describe("GDScript analyzer", () => {
       "commands/physics_commands.gd", "commands/navigation_commands.gd", "commands/audio_commands.gd",
       "core/tilemap_data.gd", "core/theme_data.gd", "commands/tilemap_commands.gd", "commands/theme_commands.gd",
       "commands/control_commands.gd", "templates/virtual_joystick.gd",
+      "core/control_layout.gd", "core/scene_text.gd", "core/script_scan.gd", "core/project_index.gd", "core/node_query.gd",
+      "commands/batch_commands.gd", "commands/analysis_commands.gd",
     ]) {
       expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
     }
