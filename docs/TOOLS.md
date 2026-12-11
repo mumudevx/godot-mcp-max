@@ -9,11 +9,11 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 3 | `search_files` | Project | M1 | stable | [wiki](wiki/Project.md) |
 | 4 | `search_in_files` | Project | M1 | stable | [wiki](wiki/Project.md) |
 | 5 | `get_project_settings` | Project | M1 | stable | [wiki](wiki/Project.md) |
-| 6 | `set_project_setting` | Project | M1 | planned |  |
+| 6 | `set_project_setting` | Project | M1 | stable | [wiki](wiki/Project.md) |
 | 7 | `uid_to_project_path` | Project | M1 | stable | [wiki](wiki/Project.md) |
 | 8 | `project_path_to_uid` | Project | M1 | stable | [wiki](wiki/Project.md) |
-| 9 | `add_autoload` | Project | M1 | planned |  |
-| 10 | `remove_autoload` | Project | M1 | planned |  |
+| 9 | `add_autoload` | Project | M1 | stable | [wiki](wiki/Project.md) |
+| 10 | `remove_autoload` | Project | M1 | stable | [wiki](wiki/Project.md) |
 | 11 | `get_scene_tree` | Scene | M1 | planned |  |
 | 12 | `get_scene_file_content` | Scene | M1 | planned |  |
 | 13 | `create_scene` | Scene | M1 | planned |  |

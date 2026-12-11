@@ -53,8 +53,12 @@ describe("GDScript analyzer", () => {
 
   it("reports no warnings or errors in any addon script, with every warning treated as an error", async () => {
     const scripts = listScripts(ADDON_DIR);
-    expect(scripts.length).toBeGreaterThanOrEqual(15);
-    for (const required of ["core/variant_codec.gd", "core/paths.gd", "core/params.gd", "core/fuzzy.gd", "core/editor_files.gd", "commands/filesystem_commands.gd"]) {
+    expect(scripts.length).toBeGreaterThanOrEqual(20);
+    for (const required of [
+      "core/variant_codec.gd", "core/paths.gd", "core/params.gd", "core/fuzzy.gd", "core/editor_files.gd",
+      "core/value_parser.gd", "core/editor_ui.gd", "core/reserved_names.gd",
+      "commands/filesystem_commands.gd", "commands/project_write_commands.gd", "commands/internal_project_commands.gd",
+    ]) {
       expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
     }
     const problems: string[] = [];
@@ -66,5 +70,26 @@ describe("GDScript analyzer", () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  it("the reserved global constant names match the engine's own list", async () => {
+    // Godot cannot enumerate its global constants from a script, so the
+    // plugin ships the list; it must equal what this Godot binary reports.
+    const out = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX)));
+    try {
+      const dumped = await runGodot(["--headless", "--dump-extension-api"], { projectDir: out, cwd: out });
+      expect(dumped.code, dumped.output).toBe(0);
+      const api = JSON.parse(fs.readFileSync(path.join(out, "extension_api.json"), "utf8")) as {
+        global_constants: Array<{ name: string }>;
+        global_enums: Array<{ values: Array<{ name: string }> }>;
+      };
+      const engine = new Set([...api.global_constants.map((c) => c.name), ...api.global_enums.flatMap((e) => e.values.map((v) => v.name))]);
+      const source = fs.readFileSync(path.join(ADDON_DIR, "core", "reserved_names.gd"), "utf8");
+      const block = source.slice(source.indexOf("const GLOBAL_CONSTANTS"));
+      const shipped = new Set([...block.matchAll(/"([A-Z0-9_]+)"/g)].map((m) => m[1] as string));
+      expect([...shipped].sort()).toEqual([...engine].sort());
+    } finally {
+      removeTestProject(out);
+    }
   });
 });

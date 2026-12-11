@@ -19,7 +19,7 @@ static func optional_int(params: Dictionary, key: String, default: int, min_valu
 		value = raw
 	elif raw is float:
 		var f: float = raw
-		if not is_finite(f) or f != floorf(f) or absf(f) > 9007199254740991.0:
+		if not is_finite(f) or f != floorf(f) or absf(f) > float(9007199254740991):
 			return Errors.invalid_params("%s must be an integer." % key)
 		value = int(f)
 	else:

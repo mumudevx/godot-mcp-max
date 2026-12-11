@@ -235,6 +235,21 @@ describe("search_in_files, context, limits and skipped files", () => {
   });
 });
 
+describe("search_in_files and this plugin's folder", () => {
+  it("skips addons/godot_mcp_max/ unless path points inside it", async () => {
+    expect(await grep({ query: "LOG_PREFIX" })).toEqual({ matches: [], files_searched: expect.any(Number) as number, files_matched: 0, skipped: 3, truncated: false });
+    expect((await grep({ query: "LOG_PREFIX", path: "res://addons" })).files_searched).toBe(0);
+    const inside = await grep({ query: "const LOG_PREFIX", path: "res://addons/godot_mcp_max" });
+    expect(inside.matches).toEqual([
+      { path: "res://addons/godot_mcp_max/plugin.gd", line: expect.any(Number) as number, column: 1, text: 'const LOG_PREFIX: String = "[godot-mcp-max]"' },
+    ]);
+    const core = await grep({ query: "check_writable", path: "res://addons/godot_mcp_max/core" });
+    expect(core.matches.map((m) => m.path)).toContain("res://addons/godot_mcp_max/core/paths.gd");
+    // project.godot names the plugin and is still searched.
+    expect((await grep({ query: "godot_mcp_max/plugin.cfg" })).matches.map((m) => m.path)).toEqual(["res://project.godot"]);
+  });
+});
+
 describe("search_in_files errors", () => {
   it("validates every parameter", async () => {
     const bad = [

@@ -12,7 +12,9 @@ const WsServer := preload("res://addons/godot_mcp_max/transport/ws_server.gd")
 const EndpointFile := preload("res://addons/godot_mcp_max/transport/endpoint_file.gd")
 const ProjectCommands := preload("res://addons/godot_mcp_max/commands/project_commands.gd")
 const FilesystemCommands := preload("res://addons/godot_mcp_max/commands/filesystem_commands.gd")
+const ProjectWriteCommands := preload("res://addons/godot_mcp_max/commands/project_write_commands.gd")
 const InternalCommands := preload("res://addons/godot_mcp_max/commands/internal_commands.gd")
+const InternalProjectCommands := preload("res://addons/godot_mcp_max/commands/internal_project_commands.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
 const PORT_SETTING: String = "godot_mcp_max/port"
@@ -38,6 +40,9 @@ func _enter_tree() -> void:
 	var project_commands: ProjectCommands = ProjectCommands.new()
 	project_commands.register(_router)
 	_command_sets.append(project_commands)
+	var project_write_commands: ProjectWriteCommands = ProjectWriteCommands.new()
+	project_write_commands.register(_router)
+	_command_sets.append(project_write_commands)
 	var filesystem_commands: FilesystemCommands = FilesystemCommands.new()
 	filesystem_commands.register(_router)
 	_command_sets.append(filesystem_commands)
@@ -45,6 +50,9 @@ func _enter_tree() -> void:
 		var internal_commands: InternalCommands = InternalCommands.new(_log_buffer)
 		internal_commands.register(_router)
 		_command_sets.append(internal_commands)
+		var internal_project_commands: InternalProjectCommands = InternalProjectCommands.new()
+		internal_project_commands.register(_router)
+		_command_sets.append(internal_project_commands)
 
 	var token: String = Crypto.new().generate_random_bytes(32).hex_encode()
 	var project_path: String = ProjectCommands.project_path()

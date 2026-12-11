@@ -1,6 +1,6 @@
 # Project
 
-Tools that describe the open project. All are read-only and in the `core` toolset:
+Tools that describe and change the open project. All are in the `core` toolset:
 
 | Tool | Purpose |
 |---|---|
@@ -11,6 +11,11 @@ Tools that describe the open project. All are read-only and in the `core` toolse
 | [`get_project_settings`](#get_project_settings) | Read project settings with their types and defaults. |
 | [`uid_to_project_path`](#uid_to_project_path) | Resolve a `uid://` to its `res://` path. |
 | [`project_path_to_uid`](#project_path_to_uid) | Get the `uid://` of a file. |
+| [`set_project_setting`](#set_project_setting) | Change or reset one project setting; saved at once, no restart needed. |
+| [`add_autoload`](#add_autoload) | Register a script or scene as an autoload. |
+| [`remove_autoload`](#remove_autoload) | Remove an autoload. |
+
+The first seven are read-only. The three write tools save `project.godot` immediately and update the editor's own UI, so the change is visible without restarting the editor. None of them creates or deletes files.
 
 All examples on this page are real output from the test fixture (`test/fixtures/project`) opened in a headless Godot 4.7.2 editor and called through the built MCP server. Values that are not plain JSON (vectors, colors, resources, ...) use the [value encoding](Values.md).
 
@@ -330,10 +335,12 @@ Finds project files by their path.
 Match modes:
 
 - `substring`: the query appears in the relative path, ignoring case.
-- `glob`: the whole relative path matches the pattern. `*` matches within one folder name, `**` across folders (`**/` also matches no folder, so `**/*.tscn` finds scenes at the top level too), `?` one character other than `/`, `[abc]` and `[!abc]` a character class. Case-insensitive.
+- `glob`: a pattern without `/` is matched against the file name at any depth, so `*.tscn` finds every scene and `hud*` finds `scenes/ui/hud.tscn`. A pattern with `/` is matched against the whole relative path: `*` matches within one folder name, `**` across folders (`**/` also matches no folder, so `**/*.tscn` finds scenes at the top level too). In both, `?` matches one character other than `/` and `[abc]` / `[!abc]` a character class. Case-insensitive.
 - `fuzzy`: the query's characters appear in the path in order, ignoring case. Each match gets a `score`; results are sorted by score, best first, then by path. A character scores more at the start of a word (after `/`, `_`, `-`, `.`, a space, or a lower-to-upper case change), inside the file name rather than a folder name, and right after the previous matched character; every gap costs a little. So `hud` ranks `scenes/ui/hud.tscn` above `fuzzy/hud_kit/readme.txt`, and `map` ranks `map_loader.txt` above `my_awesome_planet.txt`.
 
 `*.import` and `*.uid` files are only searched when `extensions` names `import` or `uid`.
+
+This plugin's own folder, `addons/godot_mcp_max/`, is skipped unless `path` points inside it, so searches of a project do not return the plugin's source. `get_filesystem_tree` still lists it.
 
 ### Result
 
@@ -367,6 +374,73 @@ Result (`structuredContent`):
       "path": "res://fuzzy/hud_kit/readme.txt",
       "type": "TextFile",
       "score": 27
+    }
+  ],
+  "total": 2,
+  "truncated": false
+}
+```
+
+Call (a glob without `/` matches file names at any depth):
+
+```json
+{
+  "name": "search_files",
+  "arguments": {
+    "query": "*.tscn",
+    "match": "glob"
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "matches": [
+    {
+      "path": "res://main.tscn",
+      "type": "PackedScene"
+    },
+    {
+      "path": "res://scenes/level_one.tscn",
+      "type": "PackedScene"
+    },
+    {
+      "path": "res://scenes/ui/hud.tscn",
+      "type": "PackedScene"
+    }
+  ],
+  "total": 3,
+  "truncated": false
+}
+```
+
+Call (searching inside this plugin's folder needs a `path` there):
+
+```json
+{
+  "name": "search_files",
+  "arguments": {
+    "query": "plugin.*",
+    "match": "glob",
+    "path": "res://addons/godot_mcp_max"
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "matches": [
+    {
+      "path": "res://addons/godot_mcp_max/plugin.cfg",
+      "type": "TextFile"
+    },
+    {
+      "path": "res://addons/godot_mcp_max/plugin.gd",
+      "type": "GDScript"
     }
   ],
   "total": 2,
@@ -469,6 +543,8 @@ Searches the contents of text files, line by line. Use it to find where a functi
 | `include_hidden` | boolean | false | Also search hidden files and folders. |
 
 Each line is matched on its own, so a pattern cannot span lines. Without `regex` the query is literal, also with `whole_word`.
+
+This plugin's own folder, `addons/godot_mcp_max/`, is skipped unless `path` points inside it.
 
 ### Result
 
@@ -815,3 +891,519 @@ Result (`structuredContent`):
 | `invalid_params` | `path` missing, empty, outside `res://`, or a folder. |
 | `not_found` | The file does not exist; `data.suggestions` lists similar paths. |
 | `editor_busy` | The editor was still scanning after 20 s. |
+
+## Write targets
+
+Tools that create, modify or delete project files check the target first. The target must be under `res://` and must not be:
+
+- the project folder itself,
+- inside `.godot/` (the editor's cache and import folder),
+- inside a folder that contains a `.gdignore` file,
+- inside this plugin's folder, `addons/godot_mcp_max/`.
+
+Folder names are compared case-insensitively. A refused target is `invalid_params` with the reason. The tools in this group write only `project.godot`; the rule is in place for the file and scene tools that follow.
+
+## `set_project_setting`
+
+Toolset `core`, status `stable`, needs Godot 4.5 or newer.
+
+Changes or resets one project setting. The change is saved to `project.godot` at once, and the editor's Project Settings dialog is refreshed, also while it is open, so the new value shows without restarting the editor. `get_project_settings` returns it immediately.
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `name` | string, required | | Setting path such as `display/window/size/viewport_width` or `my_game/difficulty`: at least two parts separated by `/`, made of letters, digits, `_`, `-` and `.`. |
+| `value` | any JSON | | The new value. Not `null`. |
+| `reset` | boolean | false | Restore the engine default and remove the entry from `project.godot`. On a custom setting (one without an engine default) this deletes the setting. |
+
+Give exactly one of `value` and `reset: true`; the server refuses anything else before it reaches the editor.
+
+How `value` is read:
+
+- An existing setting keeps its type: `value` is parsed for that type and its property hint with the [input rules](Values.md#input). A `Vector2i` setting takes `"Vector2i(1920, 1080)"`, `[1920, 1080]` or `{"x": 1920, "y": 1080}`; an enum setting takes one of its names, case-insensitive (spaces and `_` are the same), or its number; a `Color` takes `"#ff8000"`, `"red"`, `[1, 0.5, 0]` or `"Color(1, 0.5, 0, 1)"`.
+- A name that does not exist creates a custom setting from the JSON value, with untyped parsing: numbers, strings, booleans, arrays and objects stay as they are (whole numbers become `int`), a complete constructor string such as `"Vector2(1, 2)"` becomes that type, and `{"$string": "..."}` keeps a string literally. After that the setting keeps the type it got.
+
+Refused names: `autoload/*` (use `add_autoload` and `remove_autoload`, which also update the Autoload tab and script globals) and `editor_plugins/*` (enable plugins in Project > Project Settings > Plugins; changing the list directly could disable this plugin while it runs).
+
+### Result
+
+| Field | Description |
+|---|---|
+| `name` | The setting. |
+| `old_value`, `old_type` | The value and type before the call (`null` and `"Nil"` for a new setting). Pass `old_value` back to revert. |
+| `value`, `type` | The value and type now. |
+| `default` | The engine default, when the setting has one. |
+| `changed` | True when the setting now differs from its default or is stored in `project.godot` (the same meaning as in `get_project_settings`). |
+| `saved` | Always true on success: `project.godot` holds the value. |
+| `restart_required` | True for settings Godot applies only after a restart (the editor's "restart required" settings, such as the renderer or the physics engine). Read from the setting's property usage flags. |
+| `unchanged` | Present and true when the value equalled the current one; the file was not rewritten. |
+| `removed` | Present and true when `reset` deleted a custom setting. |
+
+Values use the [value encoding](Values.md).
+
+### Examples
+
+Call:
+
+```json
+{
+  "name": "set_project_setting",
+  "arguments": {
+    "name": "display/window/size/viewport_width",
+    "value": 1600
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "display/window/size/viewport_width",
+  "old_value": 1280,
+  "old_type": "int",
+  "value": 1600,
+  "type": "int",
+  "default": 1152,
+  "changed": true,
+  "saved": true,
+  "restart_required": false
+}
+```
+
+Call (a `Vector2i` setting from an array):
+
+```json
+{
+  "name": "set_project_setting",
+  "arguments": {
+    "name": "display/window/size/initial_position",
+    "value": [300, 200]
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "display/window/size/initial_position",
+  "old_value": "Vector2i(0, 0)",
+  "old_type": "Vector2i",
+  "value": "Vector2i(300, 200)",
+  "type": "Vector2i",
+  "default": "Vector2i(0, 0)",
+  "changed": true,
+  "saved": true,
+  "restart_required": false
+}
+```
+
+Call (an enum setting by name):
+
+```json
+{
+  "name": "set_project_setting",
+  "arguments": {
+    "name": "display/window/size/mode",
+    "value": "maximized"
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "display/window/size/mode",
+  "old_value": 0,
+  "old_type": "int",
+  "value": 2,
+  "type": "int",
+  "default": 0,
+  "changed": true,
+  "saved": true,
+  "restart_required": false
+}
+```
+
+Call (a colour from hex):
+
+```json
+{
+  "name": "set_project_setting",
+  "arguments": {
+    "name": "rendering/environment/defaults/default_clear_color",
+    "value": "#ff8000"
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "rendering/environment/defaults/default_clear_color",
+  "old_value": "Color(0.1, 0.2, 0.3, 1)",
+  "old_type": "Color",
+  "value": "Color(1, 0.5019608, 0, 1)",
+  "type": "Color",
+  "default": "Color(0.3, 0.3, 0.3, 1)",
+  "changed": true,
+  "saved": true,
+  "restart_required": false
+}
+```
+
+Call (a new custom setting):
+
+```json
+{
+  "name": "set_project_setting",
+  "arguments": {
+    "name": "my_game/difficulty/spawn_area",
+    "value": "Vector2(1.5, 2)"
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "my_game/difficulty/spawn_area",
+  "old_value": null,
+  "old_type": "Nil",
+  "value": "Vector2(1.5, 2)",
+  "type": "Vector2",
+  "changed": true,
+  "saved": true,
+  "restart_required": false
+}
+```
+
+Call (a setting that needs a restart):
+
+```json
+{
+  "name": "set_project_setting",
+  "arguments": {
+    "name": "rendering/renderer/rendering_method",
+    "value": "mobile"
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "rendering/renderer/rendering_method",
+  "old_value": "forward_plus",
+  "old_type": "String",
+  "value": "mobile",
+  "type": "String",
+  "default": "forward_plus",
+  "changed": true,
+  "saved": true,
+  "restart_required": true
+}
+```
+
+Calling `{"name": "display/window/size/viewport_width", "value": 1600}` again returns the same fields with `"old_value": 1600` and `"unchanged": true`, and leaves the file alone.
+
+Call (reset):
+
+```json
+{
+  "name": "set_project_setting",
+  "arguments": {
+    "name": "display/window/size/viewport_width",
+    "reset": true
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "display/window/size/viewport_width",
+  "old_value": 1600,
+  "old_type": "int",
+  "value": 1152,
+  "type": "int",
+  "default": 1152,
+  "changed": false,
+  "saved": true,
+  "restart_required": false
+}
+```
+
+Call (reset of a custom setting deletes it):
+
+```json
+{
+  "name": "set_project_setting",
+  "arguments": {
+    "name": "fixture/custom/answer",
+    "reset": true
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "fixture/custom/answer",
+  "old_value": 42,
+  "old_type": "int",
+  "value": null,
+  "type": "Nil",
+  "changed": false,
+  "removed": true,
+  "saved": true,
+  "restart_required": false
+}
+```
+
+A value that does not fit (`{"name": "display/window/size/initial_position", "value": [1.5, 2]}`):
+
+```json
+{
+  "error": {
+    "code": "invalid_params",
+    "message": "The value for the setting display/window/size/initial_position is not a valid Vector2i.",
+    "hint": "value: expected Vector2i, got an array of 2 items. Vector2i needs whole numbers; component 1 is 1.5. Example: \"Vector2i(1, 2)\" or [1, 2]",
+    "data": {
+      "path": "value",
+      "expected": "Vector2i"
+    }
+  }
+}
+```
+
+A refused name (`{"name": "autoload/Game", "value": "*res://game.gd"}`):
+
+```json
+{
+  "error": {
+    "code": "invalid_params",
+    "message": "Autoloads cannot be changed with set_project_setting.",
+    "hint": "Use add_autoload and remove_autoload; they also update the editor's Autoload tab and script globals."
+  }
+}
+```
+
+### Errors
+
+| Code | When |
+|---|---|
+| `invalid_params` | Both or neither of `value` and `reset: true`, `value` is `null`, the name is not a `section/key` path, the name is `autoload/*` or `editor_plugins/*`, or the value does not fit the setting's type. For a value, `hint` is the parser's message (the path inside the value, the expected type, what was received and an accepted example) and `data` holds `path` and `expected`. |
+| `not_found` | `reset` on a setting that does not exist. |
+| `internal` | `project.godot` could not be written. |
+
+### Limits
+
+- Godot rewrites `project.godot` in its own format when it saves: comments are dropped and entries equal to their engine default are left out (for example a stored `rendering/renderer/rendering_method="forward_plus"`). The Project Settings dialog does the same.
+- The change is not on the editor's undo history.
+- Settings marked `restart_required` are saved and shown at once, but the engine applies them only after the editor (or the game) restarts.
+
+## `add_autoload`
+
+Toolset `core`, status `stable`, needs Godot 4.5 or newer.
+
+Registers a script or scene as an autoload. The autoload is saved to `project.godot` and applied to the editor at once: the Autoload tab lists it, `get_project_info` returns it, and a script that uses the singleton by name compiles, without restarting the editor. The new autoload goes last in the load order.
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `name` | string, required | | The autoload's name, a valid identifier (letters, digits and `_`, not starting with a digit). |
+| `path` | string, required | | An existing `.gd` or `.cs` script that extends `Node`, or a `.tscn`/`.scn` scene. A `res://` path or a path relative to `res://`; see [path rules](#path-rules). |
+| `singleton` | boolean | true | Register the global variable (the Enable checkbox in the Autoload tab). |
+| `replace` | boolean | false | Replace an existing autoload of the same name; it keeps its position in the order. |
+
+The name may not be an engine class (`Node`, `Input`, ...), a global script class of the project (`class_name`), a built-in type (`Vector2`, `int`, `Variant`, ...), a global constant (`KEY_A`, `OK`, ...) or a GDScript keyword or built-in constant (`func`, `PI`, ...), the same rules as the editor's Autoload tab. C# scripts are accepted without checking their base class, because the plugin cannot inspect them without the .NET editor.
+
+The path is stored as given, normalised to `res://` (the editor's own Autoload tab stores a `uid://` when the file has one; both forms load the same way).
+
+### Result
+
+`{"name", "path", "singleton", "order", "replaced"}`. `order` is the autoload's position in the load order, counting from 0 (the position in `get_project_info`'s `autoloads`). `replaced` is true when an autoload of that name existed.
+
+### Examples
+
+Call:
+
+```json
+{
+  "name": "add_autoload",
+  "arguments": {
+    "name": "Hud",
+    "path": "res://scenes/ui/hud.tscn"
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "Hud",
+  "path": "res://scenes/ui/hud.tscn",
+  "singleton": true,
+  "order": 2,
+  "replaced": false
+}
+```
+
+Call:
+
+```json
+{
+  "name": "add_autoload",
+  "arguments": {
+    "name": "PlayerData",
+    "path": "scripts/player.gd",
+    "singleton": false
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "PlayerData",
+  "path": "res://scripts/player.gd",
+  "singleton": false,
+  "order": 3,
+  "replaced": false
+}
+```
+
+`project.godot` afterwards:
+
+```ini
+[autoload]
+
+Game="*res://game.gd"
+Settings="res://settings.gd"
+Hud="*res://scenes/ui/hud.tscn"
+PlayerData="res://scripts/player.gd"
+```
+
+An existing name (`{"name": "Game", "path": "res://game.gd"}`):
+
+```json
+{
+  "error": {
+    "code": "already_exists",
+    "message": "An autoload named Game already exists (res://game.gd).",
+    "hint": "Pass replace: true to point it at the new file, or remove it first with remove_autoload.",
+    "data": {
+      "name": "Game",
+      "path": "res://game.gd",
+      "singleton": true
+    }
+  }
+}
+```
+
+A name that clashes (`{"name": "Node", "path": "res://game.gd"}`):
+
+```json
+{
+  "error": {
+    "code": "invalid_params",
+    "message": "Node cannot be an autoload name: it is the name of an engine class.",
+    "hint": "Choose another name, for example NodeAutoload."
+  }
+}
+```
+
+### Errors
+
+| Code | When |
+|---|---|
+| `invalid_params` | The name is not an identifier or clashes as described above; the path is outside `res://` or not a `.gd`, `.cs`, `.tscn` or `.scn` file; the script does not extend `Node`, has errors or does not load; the scene does not load. |
+| `not_found` | The file does not exist; `data.suggestions` lists similar paths. |
+| `already_exists` | An autoload of that name exists and `replace` is false; `data` is the existing autoload. |
+| `internal` | `project.godot` could not be written. |
+
+### Limits
+
+- No file is created or deleted.
+- Like the Autoload tab, adding a scene autoload or a `@tool` script autoload instantiates it in the editor.
+- The change is not on the editor's undo history.
+
+## `remove_autoload`
+
+Toolset `core`, status `stable`, needs Godot 4.5 or newer.
+
+Removes an autoload. The removal is saved to `project.godot` and applied to the editor at once: the Autoload tab no longer lists it, `get_project_info` no longer returns it, and the singleton is no longer a global for scripts. The file itself is not deleted.
+
+### Parameters
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `name` | string, required | | The autoload's name. |
+
+### Result
+
+`{"name", "path", "singleton", "removed": true}`: what the autoload was.
+
+### Examples
+
+Call:
+
+```json
+{
+  "name": "remove_autoload",
+  "arguments": {
+    "name": "PlayerData"
+  }
+}
+```
+
+Result (`structuredContent`):
+
+```json
+{
+  "name": "PlayerData",
+  "path": "res://scripts/player.gd",
+  "singleton": false,
+  "removed": true
+}
+```
+
+An unknown name (`{"name": "Nope"}`):
+
+```json
+{
+  "error": {
+    "code": "not_found",
+    "message": "There is no autoload named Nope.",
+    "hint": "Existing autoloads: Game, Settings, Hud.",
+    "data": {
+      "name": "Nope",
+      "autoloads": [
+        "Game",
+        "Settings",
+        "Hud"
+      ]
+    }
+  }
+}
+```
+
+### Errors
+
+| Code | When |
+|---|---|
+| `invalid_params` | `name` missing or empty. |
+| `not_found` | No autoload has that name; `data.autoloads` lists the existing names. |
+| `internal` | `project.godot` could not be written. |

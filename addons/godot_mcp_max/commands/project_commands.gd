@@ -40,7 +40,7 @@ func get_project_info(_params: Dictionary) -> Variant:
 		info["main_scene"] = null
 		info["main_scene_uid"] = null
 	elif main_scene_raw.begins_with("uid://"):
-		info["main_scene"] = _resolve_uid(main_scene_raw)
+		info["main_scene"] = resolve_uid(main_scene_raw)
 		info["main_scene_uid"] = main_scene_raw
 	else:
 		info["main_scene"] = main_scene_raw
@@ -105,7 +105,7 @@ static func autoloads() -> Array:
 		var singleton: bool = raw.begins_with("*")
 		var path: String = raw.substr(1) if singleton else raw
 		if path.begins_with("uid://"):
-			var resolved: Variant = _resolve_uid(path)
+			var resolved: Variant = resolve_uid(path)
 			if resolved != null:
 				path = resolved
 		out.append({
@@ -117,7 +117,7 @@ static func autoloads() -> Array:
 
 
 ## Returns the res:// path for a uid:// text, or null when it is unknown.
-static func _resolve_uid(uid_text: String) -> Variant:
+static func resolve_uid(uid_text: String) -> Variant:
 	var id: int = ResourceUID.text_to_id(uid_text)
 	if id == ResourceUID.INVALID_ID or not ResourceUID.has_id(id):
 		return null
@@ -161,7 +161,7 @@ func get_project_settings(params: Dictionary) -> Variant:
 				continue
 			if not prefix.is_empty() and name != prefix and not name.begins_with(prefix + "/"):
 				continue
-			if changed_only and not _setting_changed(name, stored):
+			if changed_only and not setting_changed(name, stored):
 				continue
 			selected[name] = true
 
@@ -172,10 +172,10 @@ func get_project_settings(params: Dictionary) -> Variant:
 		var name: String = names[i]
 		var value: Variant = ProjectSettings.get_setting(name)
 		var entry: Dictionary = {"value": VariantCodec.encode(value), "type": VariantCodec.type_name(value)}
-		var default_value: Variant = _setting_default(name)
+		var default_value: Variant = setting_default(name)
 		if default_value != null:
 			entry["default"] = VariantCodec.encode(default_value)
-		entry["changed"] = _setting_changed(name, stored)
+		entry["changed"] = setting_changed(name, stored)
 		settings[name] = entry
 	var out: Dictionary = {"settings": settings, "total": names.size(), "truncated": names.size() > limit}
 	if not missing.is_empty():
@@ -196,22 +196,22 @@ static func stored_setting_names() -> Dictionary:
 
 
 ## The engine default of a setting, or null when the engine knows none.
-static func _setting_default(name: String) -> Variant:
+static func setting_default(name: String) -> Variant:
 	if not ProjectSettings.property_can_revert(name):
 		return null
 	return ProjectSettings.property_get_revert(name)
 
 
-static func _setting_changed(name: String, stored: Dictionary) -> bool:
+static func setting_changed(name: String, stored: Dictionary) -> bool:
 	if stored.has(name):
 		return true
-	var default_value: Variant = _setting_default(name)
+	var default_value: Variant = setting_default(name)
 	if default_value == null:
 		return false
-	return not _same_value(ProjectSettings.get_setting(name), default_value)
+	return not same_value(ProjectSettings.get_setting(name), default_value)
 
 
-static func _same_value(a: Variant, b: Variant) -> bool:
+static func same_value(a: Variant, b: Variant) -> bool:
 	var ta: int = typeof(a)
 	var tb: int = typeof(b)
 	if (ta == TYPE_INT or ta == TYPE_FLOAT) and (tb == TYPE_INT or tb == TYPE_FLOAT):

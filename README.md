@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation) and M1a (project read tools). Eight tools are available, all read-only and in the `core` toolset:
+Milestones M0 (foundation), M1a (project read tools) and M1b (project write tools). Eleven tools are available, all in the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -21,8 +21,11 @@ Milestones M0 (foundation) and M1a (project read tools). Eight tools are availab
 | `get_project_settings` | Reads project settings with their types and engine defaults. |
 | `uid_to_project_path` | Resolves a `uid://` to its `res://` path. |
 | `project_path_to_uid` | Returns the `uid://` of a file. |
+| `set_project_setting` | Changes or resets one project setting; saved to `project.godot` and shown in the editor without a restart. |
+| `add_autoload` | Registers a script or scene as an autoload; the editor and scripts see it without a restart. |
+| `remove_autoload` | Removes an autoload. |
 
-Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md).
+Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept.
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md); the per-tool tracker is [docs/TOOLS.md](docs/TOOLS.md). Tool documentation lives in [docs/wiki](docs/wiki/Home.md).
 

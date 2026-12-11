@@ -247,8 +247,10 @@ func search_files(params: Dictionary) -> Variant:
 	var ext_list: PackedStringArray = extensions
 	var type_list: PackedStringArray = types
 	var include_sidecars: bool = ext_list.has("import") or ext_list.has("uid")
+	# A pattern without "/" is matched against the file name at any depth.
+	var glob_on_name: bool = not text.contains("/")
 	var matches: Array = []
-	for file: String in Paths.collect_files(root_path, hidden, include_sidecars):
+	for file: String in Paths.collect_files(root_path, hidden, include_sidecars, _skip_dirs(root_path)):
 		if not ext_list.is_empty() and not ext_list.has(file.get_extension().to_lower()):
 			continue
 		var type: String = EditorFiles.file_type(file)
@@ -260,7 +262,7 @@ func search_files(params: Dictionary) -> Variant:
 				if rel.findn(text) != -1:
 					matches.append({"path": file, "type": type})
 			"glob":
-				if glob.search(rel) != null:
+				if glob.search(rel.get_file() if glob_on_name else rel) != null:
 					matches.append({"path": file, "type": type})
 			"fuzzy":
 				var score: int = Fuzzy.score(text, rel)
@@ -362,7 +364,7 @@ func search_in_files(params: Dictionary) -> Variant:
 	var truncated: bool = false
 	var root_path: String = path
 	var hidden: bool = include_hidden
-	for file: String in Paths.collect_files(root_path, hidden, include_sidecars):
+	for file: String in Paths.collect_files(root_path, hidden, include_sidecars, _skip_dirs(root_path)):
 		if not ext_list.is_empty() and not ext_list.has(file.get_extension().to_lower()):
 			continue
 		var content: Variant = _read_text(file)
@@ -480,6 +482,14 @@ static func _context(lines: PackedStringArray, from: int, to: int) -> Array:
 
 
 # --- shared parameter readers ----------------------------------------------
+
+
+## Folders the search tools leave out: this plugin's own folder, unless the
+## search starts inside it.
+static func _skip_dirs(root_path: String) -> PackedStringArray:
+	if Paths.is_inside(root_path, Paths.PLUGIN_DIR):
+		return PackedStringArray()
+	return PackedStringArray([Paths.PLUGIN_DIR])
 
 
 ## The "path" parameter as an existing res:// folder.

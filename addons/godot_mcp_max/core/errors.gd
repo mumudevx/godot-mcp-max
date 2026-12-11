@@ -13,6 +13,7 @@ const TIMEOUT: String = "timeout"
 const UNSUPPORTED_VERSION: String = "unsupported_version"
 const EDITOR_BUSY: String = "editor_busy"
 const GAME_NOT_RUNNING: String = "game_not_running"
+const ALREADY_EXISTS: String = "already_exists"
 
 
 class McpError:
@@ -53,6 +54,10 @@ static func unknown_method(p_message: String, p_hint: String = "", p_data: Varia
 
 static func not_found(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:
 	return McpError.new(NOT_FOUND, p_message, p_hint, p_data)
+
+
+static func already_exists(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:
+	return McpError.new(ALREADY_EXISTS, p_message, p_hint, p_data)
 
 
 static func internal(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:

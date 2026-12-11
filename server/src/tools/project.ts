@@ -77,3 +77,88 @@ export const projectPathToUid = defineTool({
   usesEditor: true,
   handler: async (args, ctx) => ctx.editor.call<Record<string, unknown>>("project_path_to_uid", args),
 });
+
+export const setProjectSetting = defineTool({
+  name: "set_project_setting",
+  toolset: "core",
+  status: "stable",
+  title: "Set a project setting",
+  description:
+    "Changes one project setting, saves project.godot at once and refreshes the editor's Project Settings dialog, " +
+    "so no restart of the editor is needed to see the value. Give exactly one of value and reset: true. An existing " +
+    "setting keeps its type: value is parsed for that type, so a Vector2i setting takes \"Vector2i(1920, 1080)\" or " +
+    "[1920, 1080], an enum setting takes one of its names (case-insensitive) or its number, a Color takes " +
+    "\"#ff8000\", \"red\" or [1, 0.5, 0]. A name that does not exist creates a custom setting from the JSON value " +
+    "(constructor strings such as \"Vector2(1, 2)\" become that type; {\"$string\": \"...\"} keeps text literally). " +
+    "reset restores the engine default and removes the entry from project.godot; on a custom setting it deletes " +
+    "the setting. autoload/* (use add_autoload and remove_autoload) and editor_plugins/* are refused. Result: " +
+    "{name, old_value, old_type, value, type, default?, changed, saved, restart_required, unchanged?, removed?}; " +
+    "old_value lets you revert. changed is true when the setting now differs from its default or is stored in " +
+    "project.godot. restart_required is true for settings Godot only applies after a restart (for example the " +
+    "renderer). A value equal to the current one returns unchanged: true without rewriting the file. Values use " +
+    "the value encoding (see get_project_settings).",
+  input: z
+    .object({
+      name: z.string().min(1).describe('Setting path, for example "display/window/size/viewport_width" or "my_game/difficulty".'),
+      value: z
+        .unknown()
+        .optional()
+        .describe('New value as JSON, for example 1600, "Vector2i(1920, 1080)", "#ff8000" or ["a", "b"].'),
+      reset: z
+        .boolean()
+        .default(false)
+        .describe("Restore the engine default (custom settings are deleted). Default false."),
+    })
+    .refine((args) => (args.value !== undefined && args.value !== null) !== args.reset, {
+      message: "Pass exactly one of value and reset: true (null is not a setting value).",
+    }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) => ctx.editor.call<Record<string, unknown>>("set_project_setting", args),
+});
+
+export const addAutoload = defineTool({
+  name: "add_autoload",
+  toolset: "core",
+  status: "stable",
+  title: "Add an autoload",
+  description:
+    "Registers a script or scene as an autoload, saves project.godot and updates the editor at once: the " +
+    "Autoload tab lists it, get_project_info returns it and scripts can use the singleton by name without an " +
+    "editor restart. The new autoload goes last in the load order. path must be an existing .gd or .cs script " +
+    "that extends Node, or a .tscn/.scn scene. name must be a valid identifier that is not an engine class, a " +
+    "global script class, a built-in type, a global constant or a keyword. singleton (default true) makes it a " +
+    "global variable. An autoload of the same name is already_exists unless replace is true, which keeps its " +
+    "place in the order. No file is created or deleted. Result: {name, path, singleton, order (0-based position " +
+    "in the load order), replaced}.",
+  input: z.object({
+    name: z
+      .string()
+      .min(1)
+      .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "name must be an identifier: letters, digits and _, not starting with a digit")
+      .describe('Autoload name, for example "GameState".'),
+    path: z.string().min(1).describe("The script or scene: a res:// path or a path relative to res://."),
+    singleton: z.boolean().default(true).describe("Register the global variable (Enable in the Autoload tab). Default true."),
+    replace: z.boolean().default(false).describe("Replace an existing autoload of the same name. Default false."),
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) => ctx.editor.call<Record<string, unknown>>("add_autoload", args),
+});
+
+export const removeAutoload = defineTool({
+  name: "remove_autoload",
+  toolset: "core",
+  status: "stable",
+  title: "Remove an autoload",
+  description:
+    "Removes an autoload, saves project.godot and updates the editor at once (Autoload tab, get_project_info, " +
+    "script globals). The script or scene file is not deleted. Result: {name, path, singleton, removed: true}. " +
+    "An unknown name is not_found with the existing autoload names in data.autoloads.",
+  input: z.object({
+    name: z.string().min(1).describe('Name of the autoload, for example "GameState".'),
+  }),
+  minGodot: "4.5",
+  usesEditor: true,
+  handler: async (args, ctx) => ctx.editor.call<Record<string, unknown>>("remove_autoload", args),
+});

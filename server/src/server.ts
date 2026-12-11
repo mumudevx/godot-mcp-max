@@ -7,7 +7,15 @@ import { SERVER_NAME, SERVER_VERSION, type ServerConfig } from "./config.js";
 import { waitForEditor } from "./tools/connection.js";
 import { compareVersions, selectTools, toolsetNames, type ToolContext, type ToolDefinition } from "./tools/manifest.js";
 import { getFilesystemTree, searchFiles, searchInFiles } from "./tools/files.js";
-import { getProjectInfo, getProjectSettings, projectPathToUid, uidToProjectPath } from "./tools/project.js";
+import {
+  addAutoload,
+  getProjectInfo,
+  getProjectSettings,
+  projectPathToUid,
+  removeAutoload,
+  setProjectSetting,
+  uidToProjectPath,
+} from "./tools/project.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -19,6 +27,9 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   getProjectSettings,
   uidToProjectPath,
   projectPathToUid,
+  setProjectSetting,
+  addAutoload,
+  removeAutoload,
 ];
 
 export interface CreateServerOptions {

@@ -29,7 +29,7 @@ const search = (params: Record<string, unknown>): Promise<SearchResult> => sessi
 const paths = (result: SearchResult): string[] => result.matches.map((m) => m.path);
 const all = (matches: Match[]): SearchResult => ({ matches, total: matches.length, truncated: false });
 
-/** Every file search_files can see by default: no hidden, ignored or sidecar files. */
+/** Every file search_files can see by default: no hidden, ignored or sidecar files, and not this plugin's own files. */
 function visibleFixtureFiles(): string[] {
   const own = [
     "res://data/at_limit.txt", "res://data/big.txt", "res://data/config.json", "res://data/file with spaces.txt",
@@ -39,7 +39,7 @@ function visibleFixtureFiles(): string[] {
     "res://scenes/level_one.tscn", "res://scenes/ui/hud.tscn", "res://scripts/enemy_ai.gd", "res://scripts/player.gd",
     "res://settings.gd", "res://shaders/water.gdshader",
   ];
-  return sortNames([...own, ...addonFiles()]);
+  return sortNames(own);
 }
 
 describe("search_files, substring (default)", () => {
@@ -78,8 +78,28 @@ describe("search_files, substring (default)", () => {
 });
 
 describe("search_files, glob", () => {
-  it("* stays inside one folder", async () => {
-    expect(await search({ query: "*.tscn", match: "glob" })).toEqual(all([{ path: "res://main.tscn", type: "PackedScene" }]));
+  it("a pattern without / is matched against the file name at any depth", async () => {
+    const scenes = all([
+      { path: "res://main.tscn", type: "PackedScene" },
+      { path: "res://scenes/level_one.tscn", type: "PackedScene" },
+      { path: "res://scenes/ui/hud.tscn", type: "PackedScene" },
+    ]);
+    expect(await search({ query: "*.tscn", match: "glob" })).toEqual(scenes);
+    expect(await search({ query: "*.TSCN", match: "glob" })).toEqual(scenes);
+    expect(await search({ query: "hud.tscn", match: "glob" })).toEqual(all([{ path: "res://scenes/ui/hud.tscn", type: "PackedScene" }]));
+    expect(await search({ query: "readme.*", match: "glob" })).toEqual(
+      all([
+        { path: "res://docs/readme.md", type: "TextFile" },
+        { path: "res://fuzzy/hud_kit/readme.txt", type: "TextFile" },
+      ]),
+    );
+    expect(await search({ query: "*.tscn", match: "glob", path: "res://scenes" })).toEqual(all(scenes.matches.slice(1)));
+    // The name only: folder names do not match a pattern without /.
+    expect(await search({ query: "scenes", match: "glob" })).toEqual(all([]));
+    expect(await search({ query: "hud*", match: "glob" })).toEqual(all([{ path: "res://scenes/ui/hud.tscn", type: "PackedScene" }]));
+  });
+
+  it("with a /, * stays inside one folder of the relative path", async () => {
     expect(await search({ query: "scenes/*.tscn", match: "glob" })).toEqual(all([{ path: "res://scenes/level_one.tscn", type: "PackedScene" }]));
     expect(await search({ query: "scenes/*/*.tscn", match: "glob" })).toEqual(all([{ path: "res://scenes/ui/hud.tscn", type: "PackedScene" }]));
   });
@@ -125,11 +145,11 @@ describe("search_files, fuzzy", () => {
   });
 
   it("favours a consecutive run after a word start over scattered characters", async () => {
-    const result = await search({ query: "cfg", match: "fuzzy" });
+    const result = await search({ query: "cfg", match: "fuzzy", path: "res://addons/godot_mcp_max" });
     const p = paths(result);
     expect(p[0]).toBe("res://addons/godot_mcp_max/plugin.cfg");
-    expect(p).toContain("res://data/config.json");
-    expect(p.indexOf("res://data/config.json")).toBeGreaterThan(0);
+    expect(p).toContain("res://addons/godot_mcp_max/core/fuzzy.gd");
+    expect(p.indexOf("res://addons/godot_mcp_max/core/fuzzy.gd")).toBeGreaterThan(0);
   });
 
   it("sorts by score, then by path, and every score is a positive integer", async () => {
@@ -220,6 +240,21 @@ describe("search_files filters", () => {
     // Godot keeps a .gdignore in .godot, so its contents stay out as well.
     expect(fs.existsSync(path.join(session.projectDir, ".godot", ".gdignore"))).toBe(true);
     expect(await search({ query: ".godot/", include_hidden: true })).toEqual(all([]));
+  });
+});
+
+describe("search_files and this plugin's folder", () => {
+  it("skips addons/godot_mcp_max/ unless path points inside it", async () => {
+    expect(await search({ query: "godot_mcp_max" })).toEqual(all([]));
+    expect(await search({ query: "plugin.cfg", match: "glob" })).toEqual(all([]));
+    expect(await search({ query: "cfg", match: "fuzzy" })).toEqual(all([{ path: "res://data/config.json", type: "JSON", score: expect.any(Number) as number }]));
+    expect(await search({ query: ".", path: "res://addons" })).toEqual(all([]));
+    const inside = await search({ query: ".", path: "res://addons/godot_mcp_max", limit: 1000 });
+    expect(paths(inside)).toEqual(sortNames(addonFiles()));
+    expect(inside.matches.every((m) => m.type === addonFileType(m.path))).toBe(true);
+    const core = await search({ query: "*.gd", match: "glob", path: "addons/godot_mcp_max/core" });
+    expect(paths(core)).toEqual(sortNames(addonFiles().filter((f) => f.startsWith("res://addons/godot_mcp_max/core/"))));
+    expect(paths(core)).toContain("res://addons/godot_mcp_max/core/value_parser.gd");
   });
 });
 

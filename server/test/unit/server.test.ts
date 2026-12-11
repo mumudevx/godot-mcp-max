@@ -50,7 +50,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the eight stable tools with input schemas", async () => {
+  it("lists the eleven stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -62,7 +62,15 @@ describe("MCP server over the fake editor", () => {
       "get_project_settings",
       "uid_to_project_path",
       "project_path_to_uid",
+      "set_project_setting",
+      "add_autoload",
+      "remove_autoload",
     ]);
+    const setting = tools.find((t) => t.name === "set_project_setting");
+    expect(setting?.inputSchema.required).toEqual(["name"]);
+    expect(Object.keys(setting?.inputSchema.properties ?? {})).toEqual(["name", "value", "reset"]);
+    expect(tools.find((t) => t.name === "add_autoload")?.inputSchema.required).toEqual(["name", "path"]);
+    expect(tools.find((t) => t.name === "remove_autoload")?.inputSchema.required).toEqual(["name"]);
     const wait = tools.find((t) => t.name === "wait_for_editor");
     expect(wait?.inputSchema.properties).toHaveProperty("timeout_seconds");
     expect(wait?.title).toBe("Wait for the Godot editor");
@@ -133,6 +141,57 @@ describe("MCP server over the fake editor", () => {
     }
     expect(fake.helloCount).toBe(0);
     expect(fake.requests).toHaveLength(0);
+  });
+
+  it("rejects schema violations of the project write tools before they reach the editor", async () => {
+    const { client, fake } = await connect();
+    const bad: Array<[string, Record<string, unknown>]> = [
+      ["set_project_setting", {}],
+      ["set_project_setting", { name: "" }],
+      ["set_project_setting", { name: "a/b" }],
+      ["set_project_setting", { name: "a/b", value: null }],
+      ["set_project_setting", { name: "a/b", value: 1, reset: true }],
+      ["set_project_setting", { name: "a/b", reset: false }],
+      ["set_project_setting", { name: "a/b", reset: "yes" }],
+      ["set_project_setting", { name: 5, value: 1 }],
+      ["add_autoload", {}],
+      ["add_autoload", { name: "Game" }],
+      ["add_autoload", { path: "res://game.gd" }],
+      ["add_autoload", { name: "1Game", path: "res://game.gd" }],
+      ["add_autoload", { name: "Game State", path: "res://game.gd" }],
+      ["add_autoload", { name: "Game", path: "" }],
+      ["add_autoload", { name: "Game", path: "res://game.gd", singleton: "true" }],
+      ["add_autoload", { name: "Game", path: "res://game.gd", replace: 1 }],
+      ["remove_autoload", {}],
+      ["remove_autoload", { name: "" }],
+      ["remove_autoload", { name: 3 }],
+    ];
+    for (const [name, args] of bad) {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name} ${JSON.stringify(args)}`).toBe(true);
+    }
+    expect(fake.helloCount).toBe(0);
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it("forwards valid project write calls with the schema defaults filled in", async () => {
+    const { client, fake } = await connect();
+    for (const method of ["set_project_setting", "add_autoload", "remove_autoload"]) {
+      fake.on(method, (params) => ({ result: { echoed: params } }));
+    }
+    const call = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, JSON.stringify(result)).toBeFalsy();
+      return (result.structuredContent as { echoed: unknown }).echoed;
+    };
+    expect(await call("set_project_setting", { name: "a/b", value: [1, "x", { y: null }] })).toEqual({
+      name: "a/b", value: [1, "x", { y: null }], reset: false,
+    });
+    expect(await call("set_project_setting", { name: "a/b", value: false })).toEqual({ name: "a/b", value: false, reset: false });
+    expect(await call("set_project_setting", { name: "a/b", value: 0 })).toEqual({ name: "a/b", value: 0, reset: false });
+    expect(await call("set_project_setting", { name: "a/b", reset: true })).toEqual({ name: "a/b", reset: true });
+    expect(await call("add_autoload", { name: "Game", path: "game.gd" })).toEqual({ name: "Game", path: "game.gd", singleton: true, replace: false });
+    expect(await call("remove_autoload", { name: "Game" })).toEqual({ name: "Game" });
   });
 
   it("forwards valid project read calls with the schema defaults filled in", async () => {

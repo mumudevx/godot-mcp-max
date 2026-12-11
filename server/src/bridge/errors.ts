@@ -11,7 +11,8 @@ export type EditorErrorCode =
   | "timeout"
   | "unsupported_version"
   | "editor_busy"
-  | "game_not_running";
+  | "game_not_running"
+  | "already_exists";
 
 export type BridgeErrorCode =
   | "project_not_found"

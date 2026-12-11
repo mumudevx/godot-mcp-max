@@ -55,16 +55,19 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the eight stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the eleven stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      "add_autoload",
       "get_filesystem_tree",
       "get_project_info",
       "get_project_settings",
       "project_path_to_uid",
+      "remove_autoload",
       "search_files",
       "search_in_files",
+      "set_project_setting",
       "uid_to_project_path",
       "wait_for_editor",
     ]);
@@ -92,6 +95,17 @@ describe("MCP over stdio against a real editor", () => {
       limit: { type: "integer", minimum: 1, maximum: 2000, default: 300 },
     });
     expect(tools.find((t) => t.name === "uid_to_project_path")?.inputSchema.required).toEqual(["uid"]);
+    expect(schema("set_project_setting")).toMatchObject({ name: { type: "string", minLength: 1 }, reset: { type: "boolean", default: false } });
+    expect(schema("set_project_setting")).toHaveProperty("value");
+    expect(tools.find((t) => t.name === "set_project_setting")?.inputSchema.required).toEqual(["name"]);
+    expect(schema("add_autoload")).toMatchObject({
+      name: { type: "string", pattern: "^[A-Za-z_][A-Za-z0-9_]*$" },
+      path: { type: "string", minLength: 1 },
+      singleton: { type: "boolean", default: true },
+      replace: { type: "boolean", default: false },
+    });
+    expect(tools.find((t) => t.name === "add_autoload")?.inputSchema.required).toEqual(["name", "path"]);
+    expect(tools.find((t) => t.name === "remove_autoload")?.inputSchema.required).toEqual(["name"]);
     expect(tools.find((t) => t.name === "project_path_to_uid")?.inputSchema.required).toEqual(["path"]);
     const wait = tools.find((t) => t.name === "wait_for_editor");
     expect(wait?.inputSchema).toMatchObject({
@@ -210,6 +224,45 @@ describe("MCP over stdio against a real editor", () => {
     expect(JSON.parse(errorText(missing)).error).toMatchObject({ code: "not_found", data: { path: "res://nope.gd" } });
   });
 
+  it("each project write tool works through the MCP client", async () => {
+    const client = await connectClient();
+    const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, `${name}: ${JSON.stringify(result.content)}`).toBeFalsy();
+      const first = result.content[0];
+      expect(first?.type === "text" && JSON.parse(first.text)).toEqual(result.structuredContent);
+      return result.structuredContent as Record<string, unknown>;
+    };
+    expect(await call("set_project_setting", { name: "display/window/size/viewport_width", value: "1600" })).toEqual({
+      name: "display/window/size/viewport_width",
+      old_value: 1280,
+      old_type: "int",
+      value: 1600,
+      type: "int",
+      default: 1152,
+      changed: true,
+      saved: true,
+      restart_required: false,
+    });
+    expect(fs.readFileSync(`${project}/project.godot`, "utf8")).toContain("window/size/viewport_width=1600");
+    expect(await call("add_autoload", { name: "E2eAutoload", path: "settings.gd" })).toEqual({
+      name: "E2eAutoload",
+      path: "res://settings.gd",
+      singleton: true,
+      order: 2,
+      replaced: false,
+    });
+    expect(fs.readFileSync(`${project}/project.godot`, "utf8")).toContain('E2eAutoload="*res://settings.gd"');
+    expect(await call("remove_autoload", { name: "E2eAutoload" })).toEqual({ name: "E2eAutoload", path: "res://settings.gd", singleton: true, removed: true });
+    expect(fs.readFileSync(`${project}/project.godot`, "utf8")).not.toContain("E2eAutoload");
+    const missing = (await client.callTool({ name: "remove_autoload", arguments: { name: "E2eAutoload" } })) as CallToolResult;
+    expect(JSON.parse(errorText(missing)).error).toMatchObject({ code: "not_found", data: { autoloads: ["Game", "Settings"] } });
+    const dup = (await client.callTool({ name: "add_autoload", arguments: { name: "Game", path: "res://game.gd" } })) as CallToolResult;
+    expect(JSON.parse(errorText(dup)).error).toMatchObject({ code: "already_exists" });
+    const bad = (await client.callTool({ name: "set_project_setting", arguments: { name: "display/window/size/viewport_width", value: "wide" } })) as CallToolResult;
+    expect(JSON.parse(errorText(bad)).error).toMatchObject({ code: "invalid_params", hint: expect.stringContaining("value: expected int") as string });
+  });
+
   it("rejects schema violations in the server, before the editor sees them", async () => {
     const client = await connectClient();
     const bad: Array<[string, Record<string, unknown>]> = [
@@ -224,6 +277,14 @@ describe("MCP over stdio against a real editor", () => {
       ["get_project_settings", { limit: 0 }],
       ["uid_to_project_path", { uid: 12 }],
       ["project_path_to_uid", {}],
+      ["set_project_setting", { name: "a/b" }],
+      ["set_project_setting", { name: "a/b", value: null }],
+      ["set_project_setting", { name: "a/b", value: 1, reset: true }],
+      ["set_project_setting", { value: 1 }],
+      ["add_autoload", { name: "1x", path: "res://game.gd" }],
+      ["add_autoload", { name: "X" }],
+      ["add_autoload", { name: "X", path: "res://game.gd", singleton: "yes" }],
+      ["remove_autoload", {}],
     ];
     for (const [name, args] of bad) {
       const result = (await client.callTool({ name, arguments: args })) as CallToolResult;

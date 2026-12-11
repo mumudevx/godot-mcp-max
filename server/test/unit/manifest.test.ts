@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the eight M0 and M1a tools, all stable in core", () => {
+  it("has unique names and exactly the eleven M0, M1a and M1b tools, all stable in core", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -71,6 +71,9 @@ describe("the shipped manifest", () => {
       ["get_project_settings", "core", "stable"],
       ["uid_to_project_path", "core", "stable"],
       ["project_path_to_uid", "core", "stable"],
+      ["set_project_setting", "core", "stable"],
+      ["add_autoload", "core", "stable"],
+      ["remove_autoload", "core", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

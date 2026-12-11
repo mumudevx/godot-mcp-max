@@ -8,6 +8,8 @@ extends RefCounted
 ##   ".." afterwards would leave the project and is rejected.
 ## - Hidden entries are names starting with "." (this includes .godot).
 ## - A folder holding a .gdignore file is listed but never descended into.
+## - Tools that create, modify or delete files check the target with
+##   check_writable() first.
 
 const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 
@@ -16,6 +18,11 @@ const GDIGNORE: String = ".gdignore"
 const MAX_SUGGESTIONS: int = 5
 ## Hard recursion limit for walks, against symbolic link loops.
 const MAX_WALK_DEPTH: int = 64
+## This plugin's own folder. Search tools skip it unless asked to look inside,
+## and no tool may write to it.
+const PLUGIN_DIR: String = "res://addons/godot_mcp_max"
+## The editor's cache and import folder.
+const PROJECT_DATA_DIR: String = "res://.godot"
 
 const _REGEX_SPECIAL: String = "\\.^$|()[]{}*+?-/#&~"
 
@@ -52,6 +59,53 @@ static func normalize(input: String) -> Variant:
 	if rel.ends_with("/"):
 		rel = rel.substr(0, rel.length() - 1)
 	return ROOT + rel
+
+
+## Write-target policy for every tool that creates, modifies or deletes
+## project files. Returns the normalised res:// path, or invalid_params when
+## the target is outside res://, is the project folder itself, or lies inside
+## .godot/, inside a folder containing .gdignore, or inside this plugin's
+## folder. Folder names are compared case-insensitively, because the file
+## system may be.
+static func check_writable(input: String) -> Variant:
+	var normalized: Variant = normalize(input)
+	if normalized is Errors.McpError:
+		return normalized
+	var path: String = normalized
+	if path == ROOT:
+		return Errors.invalid_params(
+			"The project folder itself cannot be written to.", "Name a file or folder inside res://."
+		)
+	if is_inside(path, PROJECT_DATA_DIR):
+		return Errors.invalid_params(
+			"%s is inside .godot/, the editor's cache and import folder." % path,
+			"Write project files outside .godot/; the editor regenerates that folder by itself."
+		)
+	if is_inside(path, PLUGIN_DIR):
+		return Errors.invalid_params(
+			"%s is inside the godot-mcp-max plugin folder." % path,
+			"Tools may not change the plugin that runs them; choose a path outside %s/." % PLUGIN_DIR
+		)
+	var parts: PackedStringArray = relative(path).split("/", false)
+	var dir: String = ROOT
+	for i: int in parts.size() - 1:
+		dir = join(dir, parts[i])
+		if is_ignored_dir(dir):
+			return Errors.invalid_params(
+				"%s is inside %s, which contains a .gdignore file." % [path, dir],
+				"Godot does not import anything below a folder with .gdignore; choose another folder."
+			)
+	return path
+
+
+## True when res_path is dir or lies below it, compared case-insensitively.
+## Both are normalised res:// paths.
+static func is_inside(res_path: String, dir: String) -> bool:
+	var a: String = res_path.to_lower()
+	var b: String = dir.to_lower()
+	if b == ROOT:
+		return true
+	return a == b or a.begins_with(b + "/")
 
 
 static func _is_absolute(text: String) -> bool:
@@ -180,16 +234,17 @@ static func compare_text(a: String, b: String) -> bool:
 ## Every file below res_path (recursively), as res:// paths sorted
 ## case-insensitively. Folders with .gdignore are not entered; hidden entries
 ## are skipped unless include_hidden is true. *.import and *.uid files are
-## skipped unless include_sidecars is true.
-static func collect_files(res_path: String, include_hidden: bool, include_sidecars: bool) -> PackedStringArray:
+## skipped unless include_sidecars is true. Folders listed in skip_dirs (and
+## everything below them) are left out.
+static func collect_files(res_path: String, include_hidden: bool, include_sidecars: bool, skip_dirs: PackedStringArray = PackedStringArray()) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	if is_ignored_dir(res_path):
 		return out
-	_collect(res_path, include_hidden, include_sidecars, out, 0)
+	_collect(res_path, include_hidden, include_sidecars, out, 0, skip_dirs)
 	return sort_names(out)
 
 
-static func _collect(dir: String, include_hidden: bool, include_sidecars: bool, out: PackedStringArray, depth: int) -> void:
+static func _collect(dir: String, include_hidden: bool, include_sidecars: bool, out: PackedStringArray, depth: int, skip_dirs: PackedStringArray) -> void:
 	var listing: Dictionary = list_dir(dir, include_hidden)
 	var files: PackedStringArray = listing["files"]
 	for name: String in files:
@@ -200,8 +255,17 @@ static func _collect(dir: String, include_hidden: bool, include_sidecars: bool, 
 	var dirs: PackedStringArray = listing["dirs"]
 	for name: String in dirs:
 		var sub: String = join(dir, name)
+		if _skipped(sub, skip_dirs):
+			continue
 		if not is_ignored_dir(sub):
-			_collect(sub, include_hidden, include_sidecars, out, depth + 1)
+			_collect(sub, include_hidden, include_sidecars, out, depth + 1, skip_dirs)
+
+
+static func _skipped(dir: String, skip_dirs: PackedStringArray) -> bool:
+	for skip: String in skip_dirs:
+		if is_inside(dir, skip):
+			return true
+	return false
 
 
 ## Compiles a glob into an anchored, case-insensitive RegEx. "*" matches

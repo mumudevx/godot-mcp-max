@@ -52,11 +52,12 @@ export interface RunResult {
 /** Runs Godot to completion (import, --script runs). Ends it by pid on timeout. */
 export async function runGodot(
   args: string[],
-  options: { timeoutMs?: number; projectDir: string; env?: NodeJS.ProcessEnv },
+  options: { timeoutMs?: number; projectDir: string; env?: NodeJS.ProcessEnv; cwd?: string },
 ): Promise<RunResult> {
   const child = spawn(GODOT_BIN, args, {
     env: { ...process.env, ...options.env },
     stdio: ["ignore", "pipe", "pipe"],
+    ...(options.cwd ? { cwd: options.cwd } : {}),
   });
   const pid = track(child, options.projectDir);
   let output = "";

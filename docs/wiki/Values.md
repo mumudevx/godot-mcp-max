@@ -1,8 +1,9 @@
 # Values
 
-How Godot values appear in tool results. Every tool that reports engine values (for example `get_project_settings`) and every response the editor plugin sends follows this encoding. The plugin implements it in `addons/godot_mcp_max/core/variant_codec.gd`.
+How Godot values appear in tool results, and how tools read Godot values you send.
 
-This page describes the output side only. Tools that take Godot values as input (later milestones) will accept the same forms.
+- [Output](#encoding): every tool that reports engine values (for example `get_project_settings`) and every response the editor plugin sends follows this encoding. The plugin implements it in `addons/godot_mcp_max/core/variant_codec.gd`.
+- [Input](#input): tools that take a Godot value (for example `set_project_setting`) read it with the value parser in `addons/godot_mcp_max/core/value_parser.gd`. Everything the output side writes as a constructor string, a plain string or an array is read back to the same value.
 
 ## Encoding
 
@@ -58,3 +59,69 @@ From `get_project_settings` on the test fixture:
   }
 }
 ```
+
+## Input
+
+A tool that takes a Godot value knows the type it needs (for a project setting, the setting's current type and its property hint) and reads the JSON value for that type. The rules are strict: a value of the wrong kind is refused with a message that says what to send instead, never silently converted.
+
+The parser never evaluates text. It does not use `str_to_var`, `Expression` or anything else that can build objects or run code; constructor strings are read by a small tokenizer that accepts a type name from the list below and plain numbers, nothing else. The only objects it returns are resources loaded from files you name.
+
+### Accepted forms
+
+| Target type | Accepted | Refused |
+|---|---|---|
+| `bool` | `true`, `false`, the strings `"true"` and `"false"` (any case) | numbers, other strings |
+| `int` | integral numbers (`3`, `3.0`), strings of digits with an optional sign (`"42"`, `"-9223372036854775808"`) | non-integral numbers, numbers beyond 2^53 (send them as a string, JSON numbers lose precision there), booleans |
+| `int` with an enum hint | an option name, case-insensitive, with spaces, `_` and `-` treated alike (`"maximized"`, `"Exclusive Fullscreen"`, `"exclusive_fullscreen"`), or one of the option values (`2`, `"2"`) | other names and numbers; the message lists every option with its value |
+| `int` with a flags hint | an array of flag names (`["fire", "earth"]`), or an integer made of the flag bits | unknown names, bits that are not flags |
+| `float` | any finite number, numeric strings (`"1e3"`, `".5"`), `"inf"`, `"-inf"` (also `"inf_neg"`), `"nan"` | other strings, booleans |
+| `String`, `StringName`, `NodePath` | a string | numbers and booleans (not stringified) |
+| `String` with an enum hint | one of the options, matched like enum names; the option's own spelling is stored | other strings |
+| `Vector2`, `Vector3`, `Vector4` and the `i` variants | constructor string (`"Vector2(1, 2)"`), array of numbers (`[1, 2]`), object with `x`, `y`, `z`, `w` (`{"x": 1, "y": 2}`); components may also be numeric strings | wrong component count, unknown or missing keys, a constructor of another type; non-integral components for `i` variants, and values outside 32 bits |
+| `Color` | constructor string with 3 or 4 components (`"Color(1, 0, 0)"`), hex `"#rgb"`, `"#rgba"`, `"#rrggbb"`, `"#rrggbbaa"` (the `#` is optional for 6 and 8 digits), a Godot colour name, case-insensitive (`"red"`, `"cornflower_blue"`, `"Cornflower Blue"`), array of 3 or 4 numbers, object with `r`, `g`, `b` and optional `a` | 3 or 4 hex digits without `#`, other digit counts, unknown names |
+| `Rect2`, `Rect2i` | constructor string, flat array of 4 numbers, `{"position": <Vector2>, "size": <Vector2>}` (each part in any vector form) | |
+| `AABB` | constructor string, flat array of 6 numbers, `{"position": <Vector3>, "size": <Vector3>}` | |
+| `Transform3D` | constructor string in the flat form `var_to_str` prints, flat array of 12 numbers, `{"basis": <Basis>, "origin": <Vector3>}` | |
+| `Quaternion`, `Plane`, `Basis`, `Transform2D`, `Projection` | constructor string exactly as the output side prints it, or a flat array of 4, 4, 9, 6 or 16 numbers | objects |
+| `Array` | a JSON array. Typed arrays (`Array[int]`, `Array[Vector2]`, `Array[Material]`, ...) parse each element with the element type | non-arrays; the message names the failing index |
+| `PackedByteArray` | array of numbers from 0 to 255, or `{"$base64": "AP8="}` | |
+| Other packed arrays | an array whose elements are read as `int` (32 or 64 bits), `float`, `String`, `Vector2`, `Vector3`, `Vector4` or `Color` | |
+| `Dictionary` | a JSON object. Typed dictionaries parse each key (from its string form, so `"3"` for an `int` key and `"Vector2i(1, 2)"` for a `Vector2i` key) and each value with their types | non-objects |
+| `Object` (a resource property) | `null` (clears), a `res://` or `uid://` path, or `{"$resource": "res://..."}` (an optional `"class"` must match). The file must exist, load as a resource, and be of the class the property asks for | other schemes and relative paths, missing files, files that are not resources, resources of the wrong class, `{"$resource": null}`, every other object form; non-resource objects (nodes) cannot be set from JSON |
+| Untyped (`Variant`) | JSON values as they are, except: whole numbers become `int`; a string that is a complete constructor of a type above becomes that type; a string starting with `#` that is a valid hex colour becomes a `Color`; `{"$string": "..."}` keeps a string literally; `{"$resource": ...}` loads a resource; `{"$base64": ...}` gives a `PackedByteArray`. Arrays and objects are read the same way, element by element | a broken constructor of a known type (`"Vector2(1, x)"`; send `{"$string": ...}` to store such text), the output-only forms `$node`, `$object`, `$callable`, `$signal`, `$rid`, `$bytes`, `$truncated` |
+
+`Callable`, `Signal` and `RID` cannot be set from JSON.
+
+Constructor strings are `TypeName(n, n, ...)` for the types above only, with optional spaces. Each argument is a plain number: an integer, a decimal, an exponent (`1e-30`, `3.4e+38`), `inf`, `-inf`, `inf_neg` or `nan`. Nested calls, names and anything else are refused. Strings longer than 4096 characters are never read as constructors, and values nested deeper than 64 levels are refused.
+
+### Errors
+
+A value that does not fit is an `invalid_params` error. Its `hint` is the parser's message: the path to the failing part (`value`, `value[2]`, `value.x`, `value["key"]`), the type expected, what was received, and one accepted example. `data` holds `path` and `expected`. Real examples:
+
+```text
+value: expected bool, got the number 1. Numbers are not booleans. Example: true
+value[1].x: expected float, got the string "a". The string is not a number. Example: 1.5
+value: expected Vector2, got the string "Vector2(1)". Vector2 takes 2 numbers; got 1. Example: "Vector2(1, 2)" or [1, 2]
+value: expected String, got the number 5. Numbers and booleans are not converted to text; send a JSON string. Example: "text"
+value: expected int (enum: Windowed (0), Minimized (1), Maximized (2), Fullscreen (3), Exclusive Fullscreen (4)), got the string "Huge". Use one of the names or its number. Example: "Windowed"
+```
+
+The whole error as `set_project_setting` returns it:
+
+```json
+{
+  "error": {
+    "code": "invalid_params",
+    "message": "The value for the setting display/window/size/viewport_width is not a valid int.",
+    "hint": "value: expected int, got the string \"wide\". The string is not a whole number. Example: 3",
+    "data": {
+      "path": "value",
+      "expected": "int"
+    }
+  }
+}
+```
+
+### Round trip
+
+For every type the output side writes as a constructor string, a plain string or an array, reading the output back with the same type gives the same value, including negative, zero, very large and very small components and `inf`/`nan` inside math types. The integration tests check this over a table of values sent through JSON text. Two output forms cannot be read back, by design: non-finite floats on their own or inside packed float arrays (written as `null`), and `PackedByteArray` values longer than 256 bytes (written as `{"$bytes": n}`). Integers beyond 2^53 travel as JSON numbers on the output side and lose precision; send them as strings.

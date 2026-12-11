@@ -35,8 +35,8 @@ export class ToolSession {
   private nextId = 1;
 
   private constructor(
-    readonly editor: GodotEditor,
-    readonly client: RawClient,
+    public editor: GodotEditor,
+    public client: RawClient,
   ) {}
 
   static async start(mutate?: (dir: string) => void): Promise<ToolSession> {
@@ -73,6 +73,28 @@ export class ToolSession {
     const response = await this.raw(method, params);
     expect(response.ok, `${method} ${JSON.stringify(params)} should fail -> ${JSON.stringify(response).slice(0, 800)}`).toBe(false);
     return response.error as ToolError;
+  }
+
+  /**
+   * Checks the log, stops the editor (keeping the project), and starts a
+   * fresh editor on the same project folder.
+   */
+  async restart(allowedErrors: RegExp[] = []): Promise<void> {
+    this.client.close();
+    try {
+      if (this.editor.running && this.editor.endpoint) await expectNoUnexpectedErrors(this.editor.endpoint, allowedErrors);
+    } finally {
+      await this.editor.stop({ keepProject: true });
+    }
+    const projectDir = this.editor.projectDir;
+    this.editor = await startEditor({ projectDir, removeProjectOnStop: true });
+    const endpoint = this.editor.endpoint as Endpoint;
+    this.client = await RawClient.authenticated(endpoint.port, endpoint.token);
+  }
+
+  /** The text of project.godot on disk. */
+  projectFile(): string {
+    return fs.readFileSync(path.join(this.projectDir, "project.godot"), "utf8");
   }
 
   /** Checks the log, then stops the editor and removes the project. */
