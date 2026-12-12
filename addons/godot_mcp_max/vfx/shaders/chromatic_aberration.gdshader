@@ -14,9 +14,9 @@ shader_type canvas_item;
 
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 /** Split at the screen corners, in pixels. */
-uniform float strength : hint_range(0.0, 40.0) = 4.0;
+uniform float strength : hint_range(0.0, 40.0) = 10.0;
 /** 0 splits evenly everywhere; 1 splits only towards the edges. */
-uniform float edge_only : hint_range(0.0, 1.0) = 0.8;
+uniform float edge_only : hint_range(0.0, 1.0) = 0.5;
 
 void fragment() {
 	vec2 from_centre = SCREEN_UV - 0.5;

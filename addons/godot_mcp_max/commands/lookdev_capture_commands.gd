@@ -214,6 +214,14 @@ static func _output(images: Array[Image], labels: PackedStringArray, layout: Str
 
 
 ## The capture size of _common()'s result.
+## The note a framed capture adds about what its bounds came from ("" for
+## meshes and other geometry, the usual case).
+static func framing_note_of(bounds: Dictionary) -> String:
+	if str(bounds.get("source", "")) == "emitters":
+		return "Framed to the particle emitters (no mesh or other geometry there): their emission shapes grown by how far a particle travels at its starting speed in its lifetime. Pass a view or camera distance to come closer or go further."
+	return ""
+
+
 static func size_of(common: Dictionary) -> Vector2i:
 	var size: Vector2i = common["size"]
 	return size
@@ -291,6 +299,9 @@ func capture_view_set(params: Dictionary) -> Variant:
 		return output
 	if not bounds["found"]:
 		notes.append("%s has no visible geometry; the views are framed around its position." % common["target_label"])
+	var framing_note: String = framing_note_of(bounds)
+	if framing_note != "":
+		notes.append(framing_note)
 	var result: Dictionary = {
 		"views": described,
 		"bounds": LookdevView.bounds_json(bounds),
@@ -376,6 +387,9 @@ func capture_turntable(params: Dictionary) -> Variant:
 	var output: Variant = await _output(images, labels, str(common["layout"]), Params.whole(common["max_size"]), str(common["save_path"]), "turntable")
 	if output is Errors.McpError:
 		return output
+	var turntable_note: String = framing_note_of(bounds)
+	if turntable_note != "":
+		notes.append(turntable_note)
 	var result: Dictionary = {
 		"views": described,
 		"rotate": rotate,
@@ -605,8 +619,10 @@ func capture_time_sequence(params: Dictionary) -> Variant:
 	if view != null:
 		var framed_view: Dictionary = view
 		framed = framed_view["distance"] == null
-	if framed and bounds.get("particles") == true:
-		notes.append("The view is framed to the particles' visibility AABB, the box the engine culls them with, which can be much larger than the effect looks; pass camera {\"yaw\", \"pitch\", \"distance\"} to come closer, or set_editor_camera and leave camera out.")
+	if framed:
+		var framing_note: String = framing_note_of(bounds)
+		if framing_note != "":
+			notes.append(framing_note)
 	var result: Dictionary = {
 		"frames": frames,
 		"targets": described,
@@ -614,6 +630,8 @@ func capture_time_sequence(params: Dictionary) -> Variant:
 		"source": "editor",
 		"notes": notes,
 	}
+	if framed:
+		result["framing"] = str(bounds.get("source", "geometry"))
 	var output_info: Dictionary = output
 	return _merge(result, output_info)
 

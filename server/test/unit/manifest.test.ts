@@ -76,6 +76,8 @@ describe("the shipped manifest", () => {
       ["remove_autoload", "core", "stable"],
       ["get_input_actions", "core", "stable"],
       ["set_input_action", "core", "stable"],
+      ["list_toolsets", "core", "stable"],
+      ["enable_toolsets", "core", "stable"],
       ["get_scene_tree", "scene", "stable"],
       ["get_scene_file_content", "scene", "stable"],
       ["create_scene", "scene", "stable"],

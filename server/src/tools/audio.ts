@@ -17,7 +17,7 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const busRef = z.union([z.string().min(1), z.number().int().min(0)]).describe("A bus name or index (0 is Master).");
 

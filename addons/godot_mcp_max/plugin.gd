@@ -69,7 +69,9 @@ const VfxCommands := preload("res://addons/godot_mcp_max/commands/vfx_commands.g
 const VfxRecipeCommands := preload("res://addons/godot_mcp_max/commands/vfx_recipe_commands.gd")
 const ProjectIndex := preload("res://addons/godot_mcp_max/core/project_index.gd")
 
-const PLUGIN_VERSION: String = "0.1.0"
+## The plugin's version is the one in plugin.cfg, which must match the
+## server package's version (a server test checks both files).
+const PLUGIN_CFG: String = "res://addons/godot_mcp_max/plugin.cfg"
 const PORT_SETTING: String = "godot_mcp_max/port"
 const TEST_ENV: String = "GODOT_MCP_MAX_TEST"
 const LOG_PREFIX: String = "[godot-mcp-max]"
@@ -97,11 +99,21 @@ var _one_shot_guard: OneShotGuard = null
 ## Command objects stay referenced for as long as their Callables are routed.
 var _command_sets: Array[RefCounted] = []
 var _active: bool = false
+var _version: String = ""
+
+
+## The version field of plugin.cfg ("" when it cannot be read).
+static func read_plugin_version() -> String:
+	var cfg: ConfigFile = ConfigFile.new()
+	if cfg.load(PLUGIN_CFG) != OK:
+		return ""
+	return str(cfg.get_value("plugin", "version", ""))
 
 
 func _enter_tree() -> void:
 	if not _should_run():
 		return
+	_version = read_plugin_version()
 	_log_buffer = LogBuffer.new()
 	OS.add_logger(_log_buffer)
 
@@ -166,7 +178,7 @@ func _enter_tree() -> void:
 	_scene_disk_state.observe()
 	scene_changed.connect(_on_scene_changed)
 	scene_saved.connect(_on_scene_saved)
-	var editor_reload_commands: EditorReloadCommands = EditorReloadCommands.new(_log_buffer, _diagnostics, _scene_disk_state, editor_commands, PLUGIN_VERSION)
+	var editor_reload_commands: EditorReloadCommands = EditorReloadCommands.new(_log_buffer, _diagnostics, _scene_disk_state, editor_commands, _version)
 	editor_reload_commands.register(_router)
 	_command_sets.append(editor_reload_commands)
 	var screenshot_commands: ScreenshotCommands = ScreenshotCommands.new()
@@ -293,7 +305,7 @@ func _enter_tree() -> void:
 	_server.token = token
 	_server.client_closed.connect(_on_client_closed)
 	_server.hello_info = {
-		"plugin_version": PLUGIN_VERSION,
+		"plugin_version": _version,
 		"godot_version": godot_version,
 		"project_path": project_path,
 		"headless": DisplayServer.get_name() == "headless",
@@ -317,7 +329,7 @@ func _enter_tree() -> void:
 		"token": token,
 		"project_path": project_path,
 		"godot_version": godot_version,
-		"plugin_version": PLUGIN_VERSION,
+		"plugin_version": _version,
 		"protocol": WsServer.PROTOCOL,
 		"executable": OS.get_executable_path(),
 	})
@@ -325,7 +337,7 @@ func _enter_tree() -> void:
 		_teardown()
 		return
 	_active = true
-	print("%s Listening on %s:%d (plugin %s)." % [LOG_PREFIX, WsServer.BIND_ADDRESS, _server.port, PLUGIN_VERSION])
+	print("%s Listening on %s:%d (plugin %s)." % [LOG_PREFIX, WsServer.BIND_ADDRESS, _server.port, _version])
 
 
 ## Called when the plugin is enabled (Project Settings > Plugins,

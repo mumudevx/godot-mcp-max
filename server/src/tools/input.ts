@@ -17,29 +17,16 @@ const instance = z
   .min(0)
   .max(63)
   .optional()
-  .describe("With Debug > Run Multiple Instances: which running game (0 = the first). Default 0.");
+  .describe("Which running game with Run Multiple Instances (0 = the first, default).");
 
 const GAME_ERRORS =
-  "Errors: game_not_running (no game, or a game without the bridge autoload), game_paused (the game is stopped " +
-  "in the Godot debugger; it cannot answer until it is continued or stopped), game_exited (the game ended during " +
-  "the call), timeout.";
+  "Errors: game_not_running (no game, or no bridge autoload), game_paused (stopped in the debugger; data has the stack), game_exited, timeout.";
 
 const RELEASE =
-  "Everything a call presses is released before it returns unless hold is true (or action / mode is \"press\"); " +
-  "held inputs are listed in held and released by release_all: true on any input tool (alone, it only releases), " +
-  "when the game stops, and when the editor plugin is disabled or its last client disconnects. The timing runs " +
-  "inside the game, so a timed-out or disconnected call still releases. Events reach the game one frame after " +
-  "they are sent; the call returns after they have arrived.";
+  "Pressed inputs are released before the call returns unless hold is true (or action / mode \"press\"); held inputs are listed in held and released by release_all: true on any input tool, when the game stops, or when the plugin's last client disconnects. Timing runs inside the game. Events arrive one frame after sending; the call returns after they have.";
 
 const POSITIONS =
-  "Positions are viewport coordinates: [0, 0] is the top left of the game's viewport and the size is " +
-  "get_viewport().get_visible_rect().size (the project's viewport size, widened by stretch aspect expand), the " +
-  "coordinates Controls use. The tool converts them for the window, so they are right under every stretch mode " +
-  "and window size. node aims at a node's centre on screen: a Control's rectangle, a 2D node's position (through " +
-  "its canvas and any Camera2D), a 3D node through the current Camera3D. A position outside the viewport, or a " +
-  "node that is hidden, off screen, behind the camera or in a SubViewport, is invalid_params with the rectangle " +
-  "and viewport_size. Note: a windowed game's get_viewport().get_mouse_position() keeps reporting the real " +
-  "pointer (headless it follows the simulated one); read event.position in input callbacks instead.";
+  "Positions are viewport coordinates ([0, 0] top left, size get_viewport().get_visible_rect().size, as Controls use), converted for every stretch mode and window size. node aims at a node's centre on screen (Control rect, 2D position through its canvas and Camera2D, 3D through the current Camera3D). A position outside the viewport, or a hidden, off-screen, behind-camera or SubViewport node, is invalid_params with the rect and viewport_size. A windowed game's get_mouse_position() keeps the real pointer; read event.position in input callbacks.";
 
 const timing = {
   frames: z

@@ -82,6 +82,16 @@ describe("the VFX catalogue reader", () => {
     ]);
     expect(r.params.map((p) => p.name)).toEqual(["scale", "color", "colors", "intensity", "duration", "amount", "glow"]);
     expect(r.one_shot).toBe(true);
+    expect(r.params.find((p) => p.name === "scale")?.default).toBe(1);
+  });
+
+  it("takes the scale default from a recipe's default_scale; the bundled 2D effects use it", () => {
+    const r = parseRecipe("big", JSON.stringify({ title: "Big", category: "2d", dimension: "2d", default_scale: 2, layers: [] }));
+    expect(r.params.find((p) => p.name === "scale")?.default).toBe(2);
+    const recipes = readRecipes(BUNDLED_LIBRARY);
+    const scaleOf = (name: string): unknown => recipes.find((x) => x.name === name)?.params.find((p) => p.name === "scale")?.default;
+    for (const name of ["hit_spark_2d", "sparkle_2d", "dust_2d", "confetti_2d", "explosion_2d"]) expect(scaleOf(name), name).toBe(2);
+    for (const name of ["rain_2d", "snow_2d", "explosion"]) expect(scaleOf(name), name).toBe(1);
   });
 
   it("reads the bundled library", () => {

@@ -15,11 +15,7 @@ const GDSCRIPT_ONLY =
   "scene path is invalid_params naming the right tool.";
 
 const DIAGNOSTICS =
-  "Diagnostics (valid, errors [{line, column?, message}], warnings [{line, column?, code, message}]) come from " +
-  "the editor's own GDScript language server, so warnings follow the project's debug/gdscript/warnings " +
-  "settings (a warning set to error is reported as an error). When that server is not available (another " +
-  "editor holds its port), the script is compiled instead: errors only, without columns, diagnostics: " +
-  "\"compile\" and warnings_checked: false.";
+  "Diagnostics (valid, errors [{line, column?, message}], warnings [{line, column?, code, message}]) come from the editor's GDScript language server and follow the project's warning settings; without it (another editor holds its port) the script is compiled instead: errors only, diagnostics \"compile\", warnings_checked false.";
 
 const OPEN_BUFFER =
   "If the script is open in the script editor, its tab shows the new text when the call returns " +

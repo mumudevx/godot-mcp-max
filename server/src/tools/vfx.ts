@@ -14,11 +14,10 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const EDIT_RESULT =
-  "The scene part of the call is one undo step in the scene's history and marks it unsaved (scene, unsaved, " +
-  "undo_action in the result); files the call writes stay written on undo. A call that fails changes nothing.";
+  "The scene part is one undo step (scene, unsaved, undo_action in the result); files written stay on undo. A failed call changes nothing.";
 
 const RENDERERS =
   "renderers says for forward_plus, mobile and compatibility whether it works: yes, no, or partial " +

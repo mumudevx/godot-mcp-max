@@ -465,6 +465,8 @@ describe("set_vfx_params", () => {
     await session.ok("save_scene");
     const tuned = await session.ok<VfxTuned>("set_vfx_params", { path: "Sparkle2d", params: { amount: 2 } });
     expect(tuned.file).toBe("res://vfx/sparkle_2d.tscn");
+    // The 2D effects are sized for a 1280 x 720 game by their own scale default.
+    expect(tuned.params.scale).toBe(2);
     expect(tuned.saved).toBe(true);
     const amounts = tuned.changed.filter((c) => c.property === "amount");
     expect(amounts.length).toBeGreaterThan(0);

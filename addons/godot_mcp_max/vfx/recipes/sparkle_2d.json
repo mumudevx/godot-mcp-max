@@ -5,6 +5,7 @@
 	"description": "Glints that pop in and out around an item: treasure, rare drops, collectables and things worth clicking. A soft glow sits behind them.",
 	"one_shot": false,
 	"duration": 1.0,
+	"default_scale": 2.0,
 	"palette": [
 		"#ffe070"
 	],
@@ -51,7 +52,7 @@
 			"name": "Glints",
 			"role": "core",
 			"kind": "particles",
-			"amount": 8,
+			"amount": 14,
 			"lifetime": 1.0,
 			"preprocess": 1.0,
 			"settings": {
@@ -105,7 +106,7 @@
 			"alpha_fade": "out",
 			"draw": {
 				"shape": "glow",
-				"size": 0.35,
+				"size": 0.55,
 				"blend": "add"
 			},
 			"bounds": 2.0

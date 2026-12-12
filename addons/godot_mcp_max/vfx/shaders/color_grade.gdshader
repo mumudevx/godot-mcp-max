@@ -8,7 +8,7 @@
 	"renderers": {"forward_plus": "yes", "mobile": "yes", "compatibility": "yes"},
 	"works_with": ["ColorRect (full screen, in a CanvasLayer)"],
 	"post": {"method": "canvas_layer"},
-	"notes": ["Neutral values (white lift/gamma/gain multipliers, 0 exposure, 1 contrast and saturation, 0 temperature) leave the image unchanged; nudge one at a time."]
+	"notes": ["The defaults are a visible, gentle grade: warmer highlights, slightly cool shadows, a little more contrast and colour. Neutral values (black lift, white gamma and gain, 0 exposure and temperature, 1 contrast and saturation) leave the image unchanged; nudge one at a time from there."]
 }
 */
 shader_type canvas_item;
@@ -17,17 +17,17 @@ uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 /** Exposure in stops (+1 doubles the brightness). */
 uniform float exposure : hint_range(-4.0, 4.0) = 0.0;
 /** Contrast around mid grey. */
-uniform float contrast : hint_range(0.0, 2.0) = 1.1;
+uniform float contrast : hint_range(0.0, 2.0) = 1.15;
 /** Saturation (0 grey, 1 unchanged). */
-uniform float saturation : hint_range(0.0, 2.0) = 1.1;
+uniform float saturation : hint_range(0.0, 2.0) = 1.2;
 /** Warmth: positive warmer (orange), negative cooler (blue). */
-uniform float temperature : hint_range(-1.0, 1.0) = 0.0;
+uniform float temperature : hint_range(-1.0, 1.0) = 0.5;
 /** Colour added to the shadows (black leaves them). */
-uniform vec4 lift : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec4 lift : source_color = vec4(0.0, 0.06, 0.12, 1.0);
 /** Colour multiplier of the mid-tones as a gamma (white leaves them). */
 uniform vec4 gamma : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 /** Colour multiplier of the highlights (white leaves them). */
-uniform vec4 gain : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 gain : source_color = vec4(1.06, 1.0, 0.9, 1.0);
 /** Colour multiplied over everything (white leaves it). */
 uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 /** Strength of the whole grade (0 off, 1 full). */

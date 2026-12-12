@@ -6,8 +6,7 @@ const sceneTarget = z
   .min(1)
   .optional()
   .describe(
-    "Scene to work on (res:// path). Default: the scene currently edited. A scene open in another tab is " +
-      "switched to (scene_switched: true in the result); a scene that is not open is opened (scene_opened: true).",
+    "Scene (res:// path). Default: the edited scene; another is switched to (scene_switched) or opened (scene_opened).",
   );
 
 const scenePath = z.string().min(1).describe("A res:// path of a scene file, or a path relative to res://.");

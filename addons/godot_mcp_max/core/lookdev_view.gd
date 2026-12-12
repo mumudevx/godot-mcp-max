@@ -119,36 +119,90 @@ static func parse_size(raw: Variant, default: Vector2i, key: String = "size") ->
 # --- bounds -------------------------------------------------------------------
 
 
-## The world bounds of the visible geometry at and below node (meshes,
-## particles by their visibility AABB, CSG, ...; not lights): {"aabb", "center", "radius", "found"}.
-## A node with no geometry gives its position and a small radius.
-## "particles" is true when GPU particles' visibility AABBs are part of it.
+## The world bounds of what is at and below node, for framing:
+## {"aabb", "center", "radius", "found", "source", "particles"}.
+## Meshes and other visible geometry (CSG, sprites, labels, multimeshes)
+## come first: "source" is "geometry". Only when there is none do particle
+## emitters count, by where their particles can be (the emission shape grown
+## by how far a particle travels at its starting speed in its lifetime,
+## never more than the visibility AABB): "source" is "emitters". The
+## visibility AABB alone is the box the engine culls with and is often far
+## larger than the effect. Nothing at all gives the node's position and a
+## small radius: "source" "none". "particles" is true when emitters were used.
 static func bounds(node: Node) -> Dictionary:
-	var box: AABB = AABB()
-	var found: bool = false
-	var particles: bool = false
+	var geometry_box: AABB = AABB()
+	var geometry_found: bool = false
+	var emitter_box: AABB = AABB()
+	var emitter_found: bool = false
 	var stack: Array[Node] = [node]
 	while not stack.is_empty():
 		var current: Node = stack.pop_back()
 		if current is Node3D and not (current as Node3D).visible:
 			continue
-		if current is GeometryInstance3D:
+		if current is GPUParticles3D or current is CPUParticles3D:
+			var reach: AABB = emitter_aabb(current as GeometryInstance3D)
+			var world_reach: AABB = (current as Node3D).global_transform * reach
+			emitter_box = world_reach if not emitter_found else emitter_box.merge(world_reach)
+			emitter_found = true
+		elif current is GeometryInstance3D:
 			var geometry: GeometryInstance3D = current
 			var local: AABB = geometry.get_aabb()
-			# GPU particles report no AABB of their own; their visibility
-			# AABB is the box the engine culls them with.
-			if current is GPUParticles3D:
-				local = (current as GPUParticles3D).visibility_aabb
-				particles = true
 			if local.size != Vector3.ZERO or local.position != Vector3.ZERO:
 				var world: AABB = geometry.global_transform * local
-				box = world if not found else box.merge(world)
-				found = true
+				geometry_box = world if not geometry_found else geometry_box.merge(world)
+				geometry_found = true
 		stack.append_array(current.get_children())
-	if not found:
-		var position: Vector3 = (node as Node3D).global_position if node is Node3D else Vector3.ZERO
-		return {"aabb": AABB(position, Vector3.ZERO), "center": position, "radius": 1.0, "found": false, "particles": false}
-	return {"aabb": box, "center": box.get_center(), "radius": maxf(box.size.length() / 2.0, MIN_RADIUS), "found": true, "particles": particles}
+	if geometry_found:
+		return {"aabb": geometry_box, "center": geometry_box.get_center(), "radius": maxf(geometry_box.size.length() / 2.0, MIN_RADIUS), "found": true, "source": "geometry", "particles": false}
+	if emitter_found:
+		return {"aabb": emitter_box, "center": emitter_box.get_center(), "radius": maxf(emitter_box.size.length() / 2.0, MIN_RADIUS), "found": true, "source": "emitters", "particles": true}
+	var position: Vector3 = (node as Node3D).global_position if node is Node3D else Vector3.ZERO
+	return {"aabb": AABB(position, Vector3.ZERO), "center": position, "radius": 1.0, "found": false, "source": "none", "particles": false}
+
+
+## Where an emitter's particles can be, in its own space: the emission
+## shape (point, sphere, box, ring; other shapes count as a point) grown by
+## the starting speed times the lifetime, plus half the drawn size, and
+## clipped to the visibility AABB of GPU particles.
+static func emitter_aabb(emitter: GeometryInstance3D) -> AABB:
+	var source: Object = emitter
+	var lifetime: float = Params.num(emitter.get("lifetime"))
+	if emitter is GPUParticles3D:
+		source = (emitter as GPUParticles3D).process_material
+	var half: Vector3 = Vector3.ZERO
+	var offset: Vector3 = Vector3.ZERO
+	var speed: float = 0.0
+	if source is ParticleProcessMaterial or source is CPUParticles3D:
+		var shape: int = Params.whole(source.get("emission_shape"))
+		if source is ParticleProcessMaterial:
+			offset = source.get("emission_shape_offset")
+		match shape:
+			ParticleProcessMaterial.EMISSION_SHAPE_SPHERE, ParticleProcessMaterial.EMISSION_SHAPE_SPHERE_SURFACE:
+				var radius: float = Params.num(source.get("emission_sphere_radius"))
+				half = Vector3(radius, radius, radius)
+			ParticleProcessMaterial.EMISSION_SHAPE_BOX:
+				half = source.get("emission_box_extents")
+			ParticleProcessMaterial.EMISSION_SHAPE_RING:
+				var ring: float = Params.num(source.get("emission_ring_radius"))
+				var height: float = Params.num(source.get("emission_ring_height")) / 2.0
+				half = Vector3(ring, maxf(ring, height), ring)
+		var velocity: Variant = source.get("initial_velocity_max")
+		speed = Params.num(velocity) if velocity != null else 0.0
+	var travel: float = speed * lifetime
+	var size: float = 0.0
+	if emitter is GPUParticles3D:
+		var mesh: Mesh = (emitter as GPUParticles3D).draw_pass_1
+		if mesh != null:
+			size = mesh.get_aabb().size.length() / 2.0
+	var grow: float = travel + size
+	var reach: AABB = AABB(offset - half - Vector3(grow, grow, grow), (half + Vector3(grow, grow, grow)) * 2.0)
+	if emitter is GPUParticles3D:
+		var culled: AABB = (emitter as GPUParticles3D).visibility_aabb
+		if culled.size != Vector3.ZERO:
+			var clipped: AABB = reach.intersection(culled)
+			if clipped.size != Vector3.ZERO:
+				reach = clipped
+	return reach
 
 
 ## The centre of a bounds() result.
@@ -171,6 +225,7 @@ static func bounds_json(info: Dictionary) -> Dictionary:
 		"size": [box.size.x, box.size.y, box.size.z],
 		"radius": info["radius"],
 		"found": info["found"],
+		"source": info.get("source", "geometry"),
 	}
 
 

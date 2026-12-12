@@ -27,7 +27,7 @@
 			"role": "core",
 			"kind": "particles",
 			"area": true,
-			"amount": 70,
+			"amount": 140,
 			"lifetime": 8.0,
 			"preprocess": 8.0,
 			"settings": {
@@ -55,7 +55,7 @@
 					]
 				},
 				"scale": [
-					0.5,
+					0.6,
 					1.0
 				],
 				"turbulence": {
@@ -67,14 +67,14 @@
 			},
 			"colors": [
 				"#fff4dc00",
-				"#fff4dcff",
-				"#fff4dcff",
+				"#fff8e8ff",
+				"#fff8e8ff",
 				"#fff4dc00"
 			],
 			"alpha_fade": "",
 			"draw": {
 				"shape": "glow",
-				"size": 0.04,
+				"size": 0.07,
 				"blend": "add"
 			},
 			"position": [

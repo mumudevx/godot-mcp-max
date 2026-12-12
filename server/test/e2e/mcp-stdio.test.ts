@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { ToolListChangedNotificationSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import os from "node:os";
 import path from "node:path";
@@ -65,12 +65,18 @@ async function connectClient(
   return client;
 }
 
+/** Listed whatever toolsets are on (toolset core). */
+const ALWAYS_ON = ["enable_toolsets", "list_toolsets"];
+const withAlwaysOn = (names: string[]): string[] => [...new Set([...names, ...ALWAYS_ON])].sort();
+
 const CORE_TOOLS = [
   "add_autoload",
+  "enable_toolsets",
   "get_filesystem_tree",
   "get_input_actions",
   "get_project_info",
   "get_project_settings",
+  "list_toolsets",
   "project_path_to_uid",
   "remove_autoload",
   "search_files",
@@ -250,13 +256,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the two hundred and six stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the two hundred and eight stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
       [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES, ...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES, ...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES, ...BATCH_TOOL_NAMES, ...ANALYSIS_TOOL_NAMES, ...HEADLESS_TOOL_NAMES, ...EXPORT_TOOL_NAMES, ...LOOKDEV_TOOL_NAMES, ...VFX_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(206);
+    expect(tools).toHaveLength(208);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -303,48 +309,77 @@ describe("MCP over stdio against a real editor", () => {
     expect(Object.keys(info?.inputSchema.properties ?? {})).toEqual([]);
   });
 
-  it("--toolsets with an unknown toolset registers nothing", async () => {
+  it("--toolsets with an unknown toolset lists only the two always-on tools", async () => {
     const client = await connectClient(["--toolsets", "no_such_toolset"]);
-    expect((await client.listTools()).tools).toEqual([]);
+    expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(ALWAYS_ON);
+  });
+
+  it("enable_toolsets over stdio: the client gets tools/list_changed and the list changes; a tool that is off is refused", async () => {
+    const client = await connectClient(["--profile", "minimal"]);
+    let changed = 0;
+    client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+      changed++;
+    });
+    const before = (await client.listTools()).tools.map((t) => t.name);
+    expect(before).toHaveLength(68);
+    expect(before).not.toContain("create_vfx");
+    const refused = (await client.callTool({ name: "create_vfx", arguments: { recipe: "torch" } })) as CallToolResult;
+    expect(refused.isError).toBe(true);
+    expect(JSON.parse(errorText(refused)).error).toMatchObject({ code: "toolset_disabled", hint: expect.stringContaining("enable_toolsets") });
+    const enabled = (await client.callTool({ name: "enable_toolsets", arguments: { enable: ["vfx"] } })) as CallToolResult;
+    expect(enabled.structuredContent).toMatchObject({ enabled: ["vfx"], tools_before: 68, tools_after: 74 });
+    await expect.poll(() => changed).toBe(1);
+    const after = (await client.listTools()).tools.map((t) => t.name);
+    expect(after.sort()).toEqual(withAlwaysOn([...before, ...VFX_TOOL_NAMES]));
+    const listed = (await client.callTool({ name: "list_toolsets", arguments: {} })) as CallToolResult;
+    expect(listed.structuredContent).toMatchObject({ profile: "minimal", enabled_tools: 74, total_tools: 208 });
+  });
+
+  it("--profile ci lists the headless, export, testing and analysis tools; an unknown profile stops the server", async () => {
+    const ci = await connectClient(["--profile", "ci"]);
+    expect((await ci.listTools()).tools.map((t) => t.name).sort()).toEqual(
+      withAlwaysOn([...HEADLESS_TOOL_NAMES, ...EXPORT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANALYSIS_TOOL_NAMES]),
+    );
+    await expect(connectClient(["--profile", "tiny"])).rejects.toThrow();
   });
 
   it("--toolsets core hides the scene tools, and --toolsets scene lists only them", async () => {
     const core = await connectClient(["--toolsets", "core"]);
-    expect((await core.listTools()).tools.map((t) => t.name).sort()).toEqual(CORE_TOOLS);
+    expect((await core.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(CORE_TOOLS));
     const scene = await connectClient(["--toolsets", "scene"]);
-    expect((await scene.listTools()).tools.map((t) => t.name).sort()).toEqual(SCENE_TOOL_NAMES);
+    expect((await scene.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(SCENE_TOOL_NAMES));
     const script = await connectClient(["--toolsets", "script"]);
-    expect((await script.listTools()).tools.map((t) => t.name).sort()).toEqual(SCRIPT_TOOL_NAMES);
+    expect((await script.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(SCRIPT_TOOL_NAMES));
     const editor = await connectClient(["--toolsets", "editor"]);
-    expect((await editor.listTools()).tools.map((t) => t.name).sort()).toEqual(EDITOR_TOOL_NAMES);
+    expect((await editor.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(EDITOR_TOOL_NAMES));
     const runtime = await connectClient(["--toolsets", "runtime"]);
-    expect((await runtime.listTools()).tools.map((t) => t.name).sort()).toEqual(RUNTIME_TOOL_NAMES);
+    expect((await runtime.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(RUNTIME_TOOL_NAMES));
     const resource = await connectClient(["--toolsets", "resource"]);
-    expect((await resource.listTools()).tools.map((t) => t.name).sort()).toEqual(RESOURCE_TOOL_NAMES);
+    expect((await resource.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(RESOURCE_TOOL_NAMES));
     const shader = await connectClient(["--toolsets", "shader"]);
-    expect((await shader.listTools()).tools.map((t) => t.name).sort()).toEqual(SHADER_TOOL_NAMES);
+    expect((await shader.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(SHADER_TOOL_NAMES));
     const visual = await connectClient(["--toolsets", "visual"]);
-    expect((await visual.listTools()).tools.map((t) => t.name).sort()).toEqual(VISUAL_TOOL_NAMES);
+    expect((await visual.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(VISUAL_TOOL_NAMES));
     const input = await connectClient(["--toolsets", "input"]);
-    expect((await input.listTools()).tools.map((t) => t.name).sort()).toEqual(INPUT_TOOL_NAMES);
+    expect((await input.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(INPUT_TOOL_NAMES));
     const both = await connectClient(["--toolsets", "input,runtime"]);
-    expect((await both.listTools()).tools.map((t) => t.name).sort()).toEqual([...INPUT_TOOL_NAMES, ...RUNTIME_TOOL_NAMES].sort());
+    expect((await both.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn([...INPUT_TOOL_NAMES, ...RUNTIME_TOOL_NAMES].sort()));
     const testing = await connectClient(["--toolsets", "testing"]);
-    expect((await testing.listTools()).tools.map((t) => t.name).sort()).toEqual(TESTING_TOOL_NAMES);
+    expect((await testing.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(TESTING_TOOL_NAMES));
     const animation = await connectClient(["--toolsets", "animation"]);
-    expect((await animation.listTools()).tools.map((t) => t.name).sort()).toEqual(ANIMATION_TOOL_NAMES);
+    expect((await animation.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(ANIMATION_TOOL_NAMES));
     const systems = await connectClient(["--toolsets", "physics,navigation,audio"]);
-    expect((await systems.listTools()).tools.map((t) => t.name).sort()).toEqual([...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES].sort());
+    expect((await systems.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn([...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES].sort()));
     const twoD = await connectClient(["--toolsets", "tilemap,ui"]);
-    expect((await twoD.listTools()).tools.map((t) => t.name).sort()).toEqual([...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES].sort());
+    expect((await twoD.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn([...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES].sort()));
     const refactoring = await connectClient(["--toolsets", "batch,analysis"]);
-    expect((await refactoring.listTools()).tools.map((t) => t.name).sort()).toEqual([...BATCH_TOOL_NAMES, ...ANALYSIS_TOOL_NAMES].sort());
+    expect((await refactoring.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn([...BATCH_TOOL_NAMES, ...ANALYSIS_TOOL_NAMES].sort()));
     const headless = await connectClient(["--toolsets", "headless,export"]);
-    expect((await headless.listTools()).tools.map((t) => t.name).sort()).toEqual([...HEADLESS_TOOL_NAMES, ...EXPORT_TOOL_NAMES].sort());
+    expect((await headless.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn([...HEADLESS_TOOL_NAMES, ...EXPORT_TOOL_NAMES].sort()));
     const lookdev = await connectClient(["--toolsets", "lookdev"]);
-    expect((await lookdev.listTools()).tools.map((t) => t.name).sort()).toEqual(LOOKDEV_TOOL_NAMES);
+    expect((await lookdev.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(LOOKDEV_TOOL_NAMES));
     const vfx = await connectClient(["--toolsets", "vfx"]);
-    expect((await vfx.listTools()).tools.map((t) => t.name).sort()).toEqual(VFX_TOOL_NAMES);
+    expect((await vfx.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn(VFX_TOOL_NAMES));
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {

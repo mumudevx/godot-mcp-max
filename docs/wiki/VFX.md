@@ -88,7 +88,7 @@ Effect parameters are the same for every recipe, plus a few of a recipe's own (`
 
 | Name | Default | Effect |
 |---|---|---|
-| `scale` | 1 | Size factor: particle sizes, speeds, gravity and emission shapes, light ranges, mesh and decal sizes. |
+| `scale` | 1 (2 for `hit_spark_2d`, `sparkle_2d`, `dust_2d`, `confetti_2d` and `explosion_2d`) | Size factor: particle sizes, speeds, gravity and emission shapes, light ranges, mesh and decal sizes. The 2D effects measure 40 pixels to the metre; those five are sized for a 1280 x 720 game by their own default (`default_scale` in the recipe file), which `list_vfx_recipes` shows as the parameter's default. The 2D weather (`rain_2d`, `snow_2d`) keeps 1: `area` sets its width. |
 | `color` | the recipe's main colour | A new main colour: every layer turns by the same hue step, so the effect keeps its own spread of colours; greys and whites (smoke, white-hot cores) stay. |
 | `colors` | the recipe's palette | The palette in order instead (`list_vfx_recipes` shows it); `color` and `colors` together are refused. |
 | `intensity` | 1 | Brightness factor: light energy, glow and emission, additive particles. |
@@ -409,7 +409,7 @@ Every template is a file in `addons/godot_mcp_max/vfx/shaders/` with a short `@t
 | Template | What it is | Parameters | Renderers |
 |---|---|---|---|
 | `dissolve` | Burns the surface away along a noise pattern as progress goes from 0 to 1, with a glowing edge where it burns. | `tint`, `albedo_texture`, `progress`, `edge_color`, `intensity`, `edge_width`, `scale`, `noise_texture` | all |
-| `distortion` | Bends what is behind the surface: heat haze over fire and exhausts, shimmer around magic, the air ripple of a shockwave. The surface itself is invisible. | `strength`, `speed`, `scale`, `edge_fade`, `tint`, `noise_texture` | all |
+| `distortion` | Bends what is behind the surface: heat haze over fire and exhausts, shimmer around magic, the air ripple of a shockwave. The surface itself is invisible. | `strength`, `speed`, `scale`, `waviness`, `edge_fade`, `tint`, `noise_texture` | all |
 | `energy_scroll` | Glowing energy that flows along the surface: noise scrolling in one direction, bright where it bunches up, fading at the ends. For beams, lasers, sword trails, pipes, auras and portal rims. | `tint`, `edge_color`, `intensity`, `speed`, `scale`, `end_fade`, `coverage`, `noise_texture` | all |
 | `force_field` | An energy shield for a sphere or dome: a bright rim, a slowly moving pattern, and a glowing line where it cuts into the ground and other objects. | `tint`, `intensity`, `rim_power`, `edge_width`, `pattern_scale`, `speed`, `pattern_strength`, `noise_texture` | all |
 | `hit_flash` | Flashes the object a solid colour when it takes damage: animate flash from 1 back to 0 over a tenth of a second. | `tint`, `albedo_texture`, `flash_color`, `flash`, `roughness` | all |
@@ -450,6 +450,8 @@ Every template is a file in `addons/godot_mcp_max/vfx/shaders/` with a short `@t
 | `pixelate` | Turns the image into big square pixels, with optional colour steps: retro looks, transitions, censoring and low-resolution menus. | `pixel_size`, `color_levels` | all |
 | `underwater` | Puts the camera under water: a wavy wobble, a blue-green tint that thickens towards the edges, softened detail and moving caustic light. | `tint`, `tint_strength`, `wobble`, `speed`, `softness`, `caustics` | all |
 | `vignette` | Darkens the corners and edges of the screen, which pulls the eye to the centre. | `strength`, `radius`, `softness`, `tint`, `roundness` | all |
+
+Every post effect is visible at its defaults, so adding one shows what it does: `chromatic_aberration` splits colours by up to 10 pixels at the edges, half of that near the centre (`edge_only` 0.5), `color_grade` is a gentle warm grade (contrast 1.15, saturation 1.2, temperature 0.5, bluish lift, warm gain; the neutral values in its `notes` leave the image unchanged), and `edge_outline` draws 2-pixel lines from a depth step of 0.04. The `distortion` template likewise bends what is behind it visibly at its defaults (strength 0.03, a mix of noise haze and regular waves set by `waviness`).
 ### Effect recipes
 
 Every recipe is a JSON file in `addons/godot_mcp_max/vfx/recipes/`: its layers (particle systems with ParticleProcessMaterial settings, lights, meshes with a library shader, sprites, a decal or a fog volume), a palette and an animation. Particle layers use the same settings as [`create_particles`](Visual.md#create_particles). Every recipe builds, saves and reloads with the same result in a fresh editor on every renderer. One-shot durations are the recipe's; `create_vfx` reports the duration of the built effect.
@@ -458,15 +460,15 @@ Every recipe is a JSON file in `addons/godot_mcp_max/vfx/recipes/`: its layers (
 |---|---|---|---|---|---|
 | `aura` | magic | loop, 1.6 s | A glowing column of energy around a character's feet with motes rising through it: buffs, power-ups, a chosen one, a boss charging up. Sized for a person standing at the node. | Column (mesh energy_scroll), Ring (mesh shockwave), Motes (particles), Light (light) + animation | — |
 | `campfire` | fire | loop, 1.0 s | A steady fire for a camp, a hearth or a burning wreck: licking flames, embers drifting up and away, a column of thin smoke and a warm, flickering light. | Flames (particles), Embers (particles), Smoke (particles), Light (light) + animation | — |
-| `confetti_2d` | 2d | one-shot, 2.6 s | A burst of coloured paper that flies up, tumbles and flutters down: wins, level ups, birthdays and celebrations. | Paper (particles) | — |
+| `confetti_2d` | 2d | one-shot, 2.6 s | A burst of coloured paper that flies up, tumbles and flutters down: wins, level ups, birthdays and celebrations. The pieces are spinning paper strips in many colours. | Paper (particles) | — |
 | `dust_2d` | 2d | one-shot, 0.9 s | A puff of dust thrown out along the ground to both sides: landings, dashes, skids and things falling on the floor in a side view. Sits on the ground at the node. | Left (particles), Right (particles) | — |
 | `dust_motes` | ambient | loop, 8.0 s | Tiny specks of dust hanging and drifting in the air, catching the light: old rooms, attics, sunbeams and caves. Fills a box around the node. | Motes (particles) | `area` |
 | `dust_puff` | impact | one-shot, 1.3 s | A ring of dust kicked up from the ground with a few bits of grit: landings, footsteps of heavy things, bodies hitting the floor, and bullets hitting dirt. | Dust (particles), Grit (particles) | — |
 | `energy_orb` | magic | loop, 1.0 s | A ball of crackling energy that hums with light: a hot core, a shell of flowing energy and sparks circling it. For magic projectiles, power cells, wisps and boss weak points. | Core (mesh soft_glow), Shell (mesh energy_scroll), Sparks (particles), Light (light) + animation | — |
-| `explosion` | impact | one-shot, 2.4 s | A fireball with a blinding flash, a ball of fire that rolls up into dark smoke, sparks thrown out on arcs, a shockwave ring along the ground and a scorch mark left behind. For grenades, barrels, rockets and destroyed things. | Flash (mesh soft_glow), Fire (particles), Smoke (particles), Sparks (particles), Shockwave (mesh shockwave), Scorch (decal), Light (light) + animation | `scorch` |
+| `explosion` | impact | one-shot, 2.4 s | A fireball with a blinding flash, a ball of fire that rolls up into a billowing column of dark smoke, sparks thrown out on arcs, a shockwave ring along the ground and a scorch mark left behind. For grenades, barrels, rockets and destroyed things. | Flash (mesh soft_glow), Fire (particles), Smoke (particles), Base (particles), Sparks (particles), Shockwave (mesh shockwave), Scorch (decal), Light (light) + animation | `scorch` |
 | `explosion_2d` | 2d | one-shot, 1.6 s | A 2D blast: a flash, a ring that bursts out, a ball of fire, sparks and smoke that rises and fades, with a light on the surroundings (shows on lit 2D scenes). | Smoke (particles), Fire (particles), Sparks (particles), Ring (sprite), Flash (sprite), Light (light) + animation | — |
 | `falling_leaves` | ambient | loop, 7.0 s | Leaves tumbling down from above and swaying in the air: autumn forests, under trees, courtyards. Fills a box around the node; area sets its width. | Leaves (particles) | `area` |
-| `fire_trail` | fire | loop, 0.7 s | Fire that streams behind a moving object: flaming arrows, fireballs, burning comets, a speeding car on fire. The particles stay where they were born, so moving the node draws the trail; standing still it burns in place. | Fire (particles), Smoke (particles), Light (light) | — |
+| `fire_trail` | fire | loop, 0.7 s | Fire that streams behind a moving object: flaming arrows, fireballs, burning comets, a speeding car on fire. The particles stay where they were born (world space), so the trail only appears while the node moves; standing still it is a small upright flame with a wisp of smoke. | Fire (particles), Smoke (particles), Light (light) | — |
 | `fireflies` | ambient | loop, 5.0 s | Fireflies wandering over grass at dusk, each glowing up and fading at its own pace: gardens, forests, night meadows. Fills a box around the node. | Flies (particles), Light (light) | `area` |
 | `fog_bank` | weather | loop, 12.0 s | A low bank of fog lying over the ground, thick at the bottom and thinning upwards, with slow drifting patches: swamps, graveyards, valleys at dawn. On Forward+ a FogVolume (needs volumetric fog in the WorldEnvironment); elsewhere large soft particles. | Fog (fog_volume) | `area` |
 | `god_rays` | ambient | loop, 8.0 s | Shafts of light slanting down through a gap, with dust glinting in them: windows in dark halls, holes in a cave roof, a forest canopy. The beams start at the node and fall towards -Y and +X. | Beam (mesh light_shaft), Beam2 (mesh light_shaft), Beam3 (mesh light_shaft), Dust (particles) | — |
@@ -534,8 +536,8 @@ Each example is one run of the calls in a windowed editor (Godot 4.7.2, Forward+
 
 ## Limits
 
-- Effects are judged by eye; the checks measure that pixels appear and go, not that an explosion looks good. Small effects (`hit_spark_2d`, `sparkle_2d`, `dust_motes`) are subtle at a distance by design; raise `scale` or `intensity`.
-- `fire_trail` only trails when its node moves; standing still it is a small fire.
+- Effects are judged by eye; the checks measure that pixels appear and go, not that an explosion looks good. Small effects (`hit_spark_2d`, `sparkle_2d`, `dust_motes`) are small by design; raise `scale` or `intensity` for a bigger or more distant view.
+- `fire_trail` only trails when its node moves (its particles stay in world space where they were born); standing still it is a small upright flame with a wisp of smoke.
 - Post effects on canvas layers show only in the running game (and `edge_outline`, a 3D quad, also in the editor's 3D view). They also draw over 2D game UI on lower layers (the default canvas, or a CanvasLayer below the stack's 100 to 109): put the UI's CanvasLayer above the stack, or the stack lower with `order`.
 - `set_vfx_params` on an effect scene switches the editor to that scene and back, and saves it; its undo lives in that scene's history.
 - Particle colours set by `color` follow the recipe's palette roles: a hand-made gradient on a particle system is reported as a conflict and kept.

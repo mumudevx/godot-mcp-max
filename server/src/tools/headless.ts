@@ -58,10 +58,7 @@ const userArgs = z
   .describe("Arguments passed after --, read with OS.get_cmdline_user_args().");
 
 const BASE_DOC =
-  "Every run result has exit_code, signal?, timed_out, duration_ms, command (argv, secrets masked), output {stdout, " +
-  "stderr, truncated: long output keeps its start and end}, errors [{severity, message, file?, line?, function?}] " +
-  "(engine errors and warnings parsed from the output), warnings (count), godot {path, version}, editor " +
-  "{connected, rescanned}.";
+  "Run results have exit_code, signal?, timed_out, duration_ms, command (secrets masked), output {stdout, stderr, truncated (start and end kept)}, errors [{severity, message, file?, line?, function?}] parsed from the output, warnings (count), godot {path, version}, editor {connected, rescanned}.";
 
 function headlessArgs(project: string): string[] {
   return ["--headless", "--audio-driver", "Dummy", "--path", project];

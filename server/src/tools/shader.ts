@@ -19,14 +19,10 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const CHECK =
-  "Every result checks the shader by compiling it in the editor (headless editors too): valid (null for a " +
-  ".gdshaderinc, which is not compiled alone), checked, errors [{line, message, file?, include_line?}] (file " +
-  "and include_line when the error is in an included file), shader_type, and uniforms [{name, type, " +
-  "value_type, hint?, group?, default, array_size?, instance?, global?, line, file?}]. The shader is written " +
-  "even when it does not compile.";
+  "Every result compiles the shader in the editor: valid (null for .gdshaderinc), checked, errors [{line, message, file?, include_line?}], shader_type, uniforms [{name, type, value_type, hint?, group?, default, array_size?, instance?, global?, line, file?}]. The file is written even when it does not compile.";
 
 const MATERIAL_TARGETS =
   "target names where the material is: material (CanvasItem, FogVolume), material_override or " +

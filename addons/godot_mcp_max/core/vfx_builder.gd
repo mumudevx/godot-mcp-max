@@ -11,7 +11,8 @@ extends RefCounted
 ##
 ## Parameters every recipe takes:
 ## - scale: sizes, distances, speeds, emission shapes, light ranges and
-##   mesh scales together (a factor, default 1);
+##   mesh scales together (a factor; default 1, or the recipe's
+##   default_scale: the 2D recipes are sized for a 1280 x 720 game with it);
 ## - color: a new main colour; every layer's colours turn by the hue step
 ##   from the recipe's first palette colour to this one (greys and whites
 ##   stay), saturation follows in proportion;
@@ -65,7 +66,7 @@ static func _first_palette(recipe: Dictionary) -> String:
 
 static func param_list(recipe: Dictionary) -> Array:
 	var out: Array = [
-		{"name": "scale", "type": "float", "default": 1.0, "description": "Size factor of the whole effect: sizes, distances, speeds, light ranges."},
+		{"name": "scale", "type": "float", "default": Params.num(recipe.get("default_scale", 1.0)), "description": "Size factor of the whole effect: sizes, distances, speeds, light ranges."},
 		{"name": "color", "type": "color", "default": _first_palette(recipe), "description": "Main colour; every layer turns by the same hue step (greys and whites stay)."},
 		{"name": "colors", "type": "color[]", "default": recipe.get("palette", []), "description": "Palette colours in order; each layer follows its palette entry."},
 		{"name": "intensity", "type": "float", "default": 1.0, "description": "Brightness factor: light energy, glow and additive particles."},
@@ -445,6 +446,10 @@ static func _particles(layer: Dictionary, context: Dictionary) -> Variant:
 		settings["color"] = [intensity, intensity, intensity, 1.0]
 	var streak: bool = draw.get("streak", false) == true
 	draw.erase("streak")
+	# "rect": a 2:1 paper strip (confetti); built as a square, then given its texture.
+	var rect: bool = str(draw.get("shape", "")) == "rect"
+	if rect:
+		draw["shape"] = "square"
 	var data: Dictionary = ParticlePresets.for_dimension(entry, dimension, s, null)
 	var node: Node = null
 	if dimension == 2:
@@ -472,6 +477,8 @@ static func _particles(layer: Dictionary, context: Dictionary) -> Variant:
 			(mesh.material as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 		else:
 			node.set("texture", streak_texture())
+	if rect and dimension == 2:
+		node.set("texture", rect_texture())
 	var raw_material: Dictionary = layer.get("material", {})
 	for key: Variant in raw_material:
 		var raw_value: Variant = raw_material[key]
@@ -514,6 +521,18 @@ static func streak_texture() -> GradientTexture2D:
 	var gradient: Gradient = Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
 	gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
+	texture.gradient = gradient
+	return texture
+
+
+## A solid white strip twice as wide as high, for 2D confetti ("rect").
+static func rect_texture() -> GradientTexture2D:
+	var texture: GradientTexture2D = GradientTexture2D.new()
+	texture.width = 64
+	texture.height = 32
+	var gradient: Gradient = Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 1.0])
+	gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 1)])
 	texture.gradient = gradient
 	return texture
 

@@ -23,9 +23,9 @@ uniform sampler2D normal_roughness_texture : hint_normal_roughness_texture, filt
 /** Colour of the lines. */
 uniform vec4 edge_color : source_color = vec4(0.05, 0.05, 0.07, 1.0);
 /** Thickness of the lines in pixels. */
-uniform float edge_width : hint_range(0.5, 4.0) = 1.0;
+uniform float edge_width : hint_range(0.5, 4.0) = 2.0;
 /** Depth jump (relative to the distance) that makes a silhouette line. */
-uniform float depth_threshold : hint_range(0.001, 1.0) = 0.06;
+uniform float depth_threshold : hint_range(0.001, 1.0) = 0.04;
 /** Change of surface direction that makes a crease line (Forward+). */
 uniform float normal_threshold : hint_range(0.01, 2.0) = 0.4;
 /** Distance in metres beyond which lines fade out. */

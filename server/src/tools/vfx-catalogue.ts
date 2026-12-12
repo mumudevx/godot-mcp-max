@@ -179,7 +179,12 @@ function docComment(lines: string[], index: number): string {
 const COMMON_PARAMS = (recipe: Record<string, unknown>): Array<Record<string, unknown>> => {
   const palette = (recipe.palette ?? ["#ffffff"]) as string[];
   return [
-    { name: "scale", type: "float", default: 1, description: "Size factor of the whole effect: sizes, distances, speeds, light ranges." },
+    {
+      name: "scale",
+      type: "float",
+      default: recipe.default_scale ?? 1,
+      description: "Size factor of the whole effect: sizes, distances, speeds, light ranges.",
+    },
     { name: "color", type: "color", default: palette[0], description: "Main colour; every layer turns by the same hue step (greys and whites stay)." },
     { name: "colors", type: "color[]", default: palette, description: "Palette colours in order; each layer follows its palette entry." },
     { name: "intensity", type: "float", default: 1, description: "Brightness factor: light energy, glow and additive particles." },

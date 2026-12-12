@@ -57,8 +57,7 @@ const selector = z
   .strict();
 
 const EDIT_RESULT =
-  "The whole call is one undo step and the result carries scene, unsaved and undo_action (null when nothing changed). " +
-  "A call that fails changes nothing.";
+  "The whole call is one undo step (scene, unsaved, undo_action in the result; null if nothing changed). A failed call changes nothing.";
 
 export const findNodesByType = defineTool({
   name: "find_nodes_by_type",

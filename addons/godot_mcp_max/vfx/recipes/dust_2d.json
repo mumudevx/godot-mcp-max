@@ -5,6 +5,7 @@
 	"description": "A puff of dust thrown out along the ground to both sides: landings, dashes, skids and things falling on the floor in a side view. Sits on the ground at the node.",
 	"one_shot": true,
 	"duration": 0.9,
+	"default_scale": 2.0,
 	"palette": [
 		"#c8b494"
 	],
@@ -18,7 +19,7 @@
 			"name": "Left",
 			"role": "core",
 			"kind": "particles",
-			"amount": 8,
+			"amount": 10,
 			"lifetime": 0.8,
 			"explosiveness": 0.9,
 			"settings": {
@@ -69,13 +70,13 @@
 				]
 			},
 			"colors": [
-				"#b8a484",
-				"#d0c0a4"
+				"#b8a484e0",
+				"#d0c0a4c0"
 			],
 			"alpha_fade": "in_out",
 			"draw": {
 				"shape": "soft",
-				"size": 0.7,
+				"size": 0.85,
 				"blend": "mix"
 			},
 			"position": [
@@ -88,7 +89,7 @@
 			"name": "Right",
 			"role": "core",
 			"kind": "particles",
-			"amount": 8,
+			"amount": 10,
 			"lifetime": 0.8,
 			"explosiveness": 0.9,
 			"seed": 2,
@@ -140,13 +141,13 @@
 				]
 			},
 			"colors": [
-				"#b8a484",
-				"#d0c0a4"
+				"#b8a484e0",
+				"#d0c0a4c0"
 			],
 			"alpha_fade": "in_out",
 			"draw": {
 				"shape": "soft",
-				"size": 0.7,
+				"size": 0.85,
 				"blend": "mix"
 			},
 			"position": [

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { EditorClient } from "../bridge/editor-client.js";
 import type { ServerConfig } from "../config.js";
 import type { RichResult } from "./results.js";
+import type { ToolsetSwitch } from "./toolsets.js";
 
 export type ToolStatus = "wip" | "stable" | "deferred";
 
@@ -10,6 +11,8 @@ export interface ToolContext {
   config: ServerConfig;
   /** Aborted when the client cancels the call. */
   signal?: AbortSignal;
+  /** The session's toolset switch (list_toolsets, enable_toolsets). */
+  toolsets?: ToolsetSwitch;
 }
 
 export type ToolInputSchema = z.ZodObject<z.ZodRawShape>;

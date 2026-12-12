@@ -1,15 +1,81 @@
 # godot-mcp-max
 
-An [MCP](https://modelcontextprotocol.io) server for the Godot 4 editor. It lets an MCP client inspect and, in later milestones, build, run and test a Godot project through the live editor.
+An [MCP](https://modelcontextprotocol.io) server for the Godot 4 editor: 208 tools that let an MCP client read, build, run, test, look at and export a Godot project through the live editor.
+An editor addon (`addons/godot_mcp_max/`) runs a local, token-protected WebSocket server inside the editor; the MCP server (`server/`, Node.js) talks to it over stdio for the client.
+The `headless` and `export` tools need no editor: the server starts a headless Godot itself.
 
-It has two parts:
+## Requirements
 
-- **`addons/godot_mcp_max/`**: a Godot editor plugin (GDScript). It runs a WebSocket server on `127.0.0.1` inside the editor, protected by a per-session token, and executes requests.
-- **`server/`**: the MCP server (TypeScript, Node.js). MCP clients start it over stdio; it finds the open editor through a file the plugin writes into the project and forwards tool calls to it. The `headless` and `export` tools need no editor: the server starts a headless Godot itself (see [Without an editor](#without-an-editor)).
+- Godot 4.5 or newer (developed and tested on 4.7.2 stable, standard build).
+- Node.js 22 or newer.
+- Optional: Godot's export templates (for `export_project` and `export_patch_pck`), and [GUT](https://github.com/bitwes/Gut) in `res://addons/gut` (for `run_gut_tests`).
+
+## Quick start
+
+```sh
+npx -y godot-mcp-max install /path/to/your/game    # copies and enables the addon, prints the client configuration
+npx -y godot-mcp-max doctor --project /path/to/your/game
+```
+
+(Before the npm package is published, use a clone instead: `cd server && npm ci && npm run build`, then `node server/dist/index.js install /path/to/your/game`.)
+
+Put the printed configuration into your MCP client, for example:
+
+```json
+{
+  "mcpServers": {
+    "godot": {
+      "command": "npx",
+      "args": ["-y", "godot-mcp-max", "--project", "/path/to/your/game", "--profile", "2d"]
+    }
+  }
+}
+```
+
+Then open the project in the Godot editor. Details, every `doctor` check and updating: [docs/wiki/Install.md](docs/wiki/Install.md).
+
+## Toolsets and profiles
+
+The tools are grouped into toolsets; a profile picks the toolsets a session starts with (`--profile`, or `GODOT_MCP_MAX_PROFILE`). A client can change them during a session with `list_toolsets` and `enable_toolsets`, which are always listed. Sizes are the server's `tools/list` answer.
+
+| Profile | Toolsets | Tools | About |
+|---|---|---|---|
+| `minimal` | `core`, `scene`, `script`, `editor` | 68 | 22k tokens |
+| `2d` | minimal + `runtime`, `input`, `animation`, `physics`, `tilemap`, `ui`, `vfx` | 139 | 65k tokens |
+| `3d` | minimal + `runtime`, `input`, `animation`, `physics`, `visual`, `shader`, `lookdev`, `vfx` | 151 | 72k tokens |
+| `ci` | `headless`, `export`, `testing`, `analysis` | 21 | 9.5k tokens |
+| `full` (default) | all 22 | 208 | 102k tokens |
+
+| Toolset | Tools | What it covers | Profiles |
+|---|---|---|---|
+| `core` | 15 | Connection, project info and settings, files, autoloads, the input map, and these toolset switches. | minimal, 2d, 3d, full |
+| `scene` | 27 | Scenes and nodes: read, create, open, save, play and stop scenes; add, edit, move and wire nodes. | minimal, 2d, 3d, full |
+| `script` | 11 | GDScript files: read, write, edit, attach, check and lint; the class reference; script editor tabs. | minimal, 2d, 3d, full |
+| `editor` | 15 | The editor itself: logs and errors, editor scripts, saving, reloading, dialogs, docks, camera, screenshots. | minimal, 2d, 3d, full |
+| `runtime` | 21 | The running game: its node tree and properties, game scripts, performance, pictures, UI and world helpers. | 2d, 3d, full |
+| `resource` | 5 | Resource files: read, create, edit, preview and wait for imports. | full |
+| `shader` | 6 | Shader files and shader materials: create, read, edit, assign, set and get parameters. | 3d, full |
+| `visual` | 13 | 3D scene helpers (meshes, materials, lights, environment, camera, GridMap) and particles. | 3d, full |
+| `input` | 8 | Simulated keys, mouse and actions in the running game; recording and replaying input. | 2d, 3d, full |
+| `testing` | 5 | Assertions, scripted playtests, stress tests and test reports against the running game. | ci, full |
+| `animation` | 15 | AnimationPlayer animations and tracks, AnimationTree state machines and blend trees, skeleton IK. | 2d, 3d, full |
+| `physics` | 6 | Collision shapes, physics layers, ray casts, body types and contacts. | 2d, 3d, full |
+| `navigation` | 5 | Navigation regions, baking, agents, layers and paths. | full |
+| `audio` | 6 | The audio bus layout, bus effects and audio players. | full |
+| `tilemap` | 7 | TileMapLayer cells and TileSets made from a PNG. | 2d, full |
+| `ui` | 8 | Themes, control layout and an on-screen joystick. | 2d, full |
+| `batch` | 7 | Finding and changing many nodes, references and dependencies, edits across scene files. | full |
+| `analysis` | 6 | Read-only project analysis: unused files, signal flow, complexity, references, cycles, statistics. | ci, full |
+| `headless` | 4 | Scenes, GDScript and GUT tests in a headless Godot the server starts; no editor needed. | ci, full |
+| `export` | 4 | Export presets, release, debug, pack and patch exports; no editor needed. | ci, full |
+| `lookdev` | 8 | Look development: view sets, turntables, effects over time, comparisons, image measurements, light rigs. | 3d, full |
+| `vfx` | 6 | The shader and effect library: shader templates, post effects and ready effects built as scenes. | 2d, 3d, full |
+
+More: [docs/wiki/Toolsets.md](docs/wiki/Toolsets.md).
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics) M8 (without an editor: headless scene, script and GUT test runs, export presets, release, debug, pack and patch exports), M9a (look development: rendering what the game draws from several views, over time and before and after, measuring images, checking shaders, light rigs and look presets) and M9b (a shader and effect library: shader templates, full-screen post effects and ready effects built as scenes). Two hundred and six tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics) M8 (without an editor: headless scene, script and GUT test runs, export presets, release, debug, pack and patch exports), M9a (look development: rendering what the game draws from several views, over time and before and after, measuring images, checking shaders, light rigs and look presets), M9b (a shader and effect library: shader templates, full-screen post effects and ready effects built as scenes) and M9c (polish and packaging: toolset profiles, `install` and `doctor`, the npm package). Two hundred and eight tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -26,6 +92,8 @@ Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools,
 | `remove_autoload` | Removes an autoload. |
 | `get_input_actions` | Lists the input map: actions with deadzones and events, in the project or the running game. |
 | `set_input_action` | Creates, changes or removes an input action; saved at once, shown in the Input Map tab and sent to running games. |
+| `list_toolsets` | Lists the toolsets with their purpose and tool count, which are on in this session, and the profiles. Always listed. |
+| `enable_toolsets` | Turns toolsets on or off, or switches to a profile, for this session; the client is told the tool list changed. Always listed. |
 
 In the `scene` toolset:
 
@@ -331,18 +399,15 @@ In the `vfx` toolset, a library of shaders and effects (see [docs/wiki/VFX.md](d
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept; `{"$new": "Class", "properties": {...}}` creates a new resource wherever a resource is accepted.
 
-The full plan is in [docs/PLAN.md](docs/PLAN.md); the per-tool tracker is [docs/TOOLS.md](docs/TOOLS.md). Tool documentation lives in [docs/wiki](docs/wiki/Home.md).
-
-## Requirements
-
-- Godot 4.5 or newer (developed and tested on 4.7.2 stable, standard build).
-- Node.js 22 or newer.
+The full plan is in [docs/PLAN.md](docs/PLAN.md); the per-tool tracker is [docs/TOOLS.md](docs/TOOLS.md). Tool documentation lives in [docs/wiki](docs/wiki/Home.md). Changes are in [CHANGELOG.md](CHANGELOG.md); the release steps (none run yet) in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Install
 
+`godot-mcp-max install <project>` does both steps below for you (see [Quick start](#quick-start)); this section is what it does, and how to do it by hand.
+
 ### 1. The editor plugin
 
-Copy `addons/godot_mcp_max` into your project's `addons/` folder, open the project in Godot, and enable **Godot MCP Max** under Project > Project Settings > Plugins.
+Copy `addons/godot_mcp_max` into your project's `addons/` folder, open the project in Godot, and enable **Godot MCP Max** under Project > Project Settings > Plugins. (`install` copies the addon that comes with the server and enables the plugin with a minimal edit of `project.godot`, with the editor closed.)
 
 On start the Godot output shows a line like:
 
@@ -366,10 +431,12 @@ or disable the plugin before exporting. Excluding the whole folder while the aut
 
 ### 2. The MCP server
 
+From npm: `npx -y godot-mcp-max` (once published). From a clone:
+
 ```sh
 cd server
-npm install
-npm run build
+npm ci
+npm run build    # compiles to dist/ and copies ../addons/godot_mcp_max into server/addons/ for install and the package
 ```
 
 Register it with your MCP client as a stdio server. Most clients take a JSON entry like this:
@@ -392,19 +459,22 @@ Register it with your MCP client as a stdio server. Most clients take a JSON ent
 | Option / variable | Meaning |
 |---|---|
 | `--project <dir>` / `GODOT_PROJECT` | Project folder, or the path to its `project.godot`. |
-| `--toolsets a,b` / `GODOT_MCP_MAX_TOOLSETS` | Register only these toolsets. Default: all. |
+| `--profile <name>` / `GODOT_MCP_MAX_PROFILE` | The toolsets a session starts with: `minimal`, `2d`, `3d`, `ci` or `full`. Default: `full`. See [Toolsets](docs/wiki/Toolsets.md). |
+| `--toolsets a,b` / `GODOT_MCP_MAX_TOOLSETS` | Alone: list only these toolsets. With a profile: these toolsets in addition to the profile's. |
 | `GODOT_MCP_MAX_INCLUDE_WIP=1` | Also register tools that are still in progress. |
 | `GODOT_MCP_MAX_TIMEOUT_MS` | Default timeout for one editor request (30000). |
 | `--godot <path>` / `GODOT_BIN` or `GODOT` | The Godot executable the `headless` and `export` tools run. Default: the connected editor's own executable, then `godot` on `PATH`, then the usual install places. |
+
+Subcommands: `godot-mcp-max install <project> [--force] [--no-enable]` and `godot-mcp-max doctor [--project <dir>] [--godot <path>]` ([docs/wiki/Install.md](docs/wiki/Install.md)); `--help` and `--version`.
 
 The server writes nothing but MCP messages to stdout; diagnostics go to stderr.
 
 ### Without an editor
 
-The `headless` and `export` tools do not use the editor. With no editor open (or in CI) they still work: the server starts Godot with `--headless` on the project, waits for it, and returns its output and results. Every other tool answers that no editor is connected. To use only these tools:
+The `headless` and `export` tools do not use the editor. With no editor open (or in CI) they still work: the server starts Godot with `--headless` on the project, waits for it, and returns its output and results. Every other tool answers that no editor is connected. The `ci` profile lists these tools with `testing` and `analysis` (which need an editor or a game):
 
 ```sh
-node server/dist/index.js --project /path/to/game --godot /path/to/godot --toolsets headless,export
+node server/dist/index.js --project /path/to/game --godot /path/to/godot --profile ci
 ```
 
 Runs are stopped by process id at their timeout and when the server stops; a Godot you started yourself is never touched. Beside an open editor a run does not touch the editor's endpoint file or its open scenes, and the editor is asked to rescan when a run wrote files into the project. Details: [docs/wiki/Headless.md](docs/wiki/Headless.md).
@@ -428,7 +498,8 @@ test/fixtures/scenes/      scenes and scripts the scene tests add to it
 test/fixtures/nodes/       scenes, scripts and resources the node tests add to it
 test/fixtures/scripts/     scripts and scenes the script and log tests add to it
 test/fixtures/runtime/     the game the runtime tests run
-docs/                      analysis, plan, tool tracker, wiki
+server/scripts/            build steps (copy-addon.mjs) and the GUT download
+docs/                      analysis, plan, tool tracker, wiki, releasing, a CI example (not run)
 ```
 
 ### Running the tests

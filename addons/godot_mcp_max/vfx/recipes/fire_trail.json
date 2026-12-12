@@ -2,7 +2,7 @@
 	"title": "Fire trail",
 	"category": "fire",
 	"dimension": "3d",
-	"description": "Fire that streams behind a moving object: flaming arrows, fireballs, burning comets, a speeding car on fire. The particles stay where they were born, so moving the node draws the trail; standing still it burns in place.",
+	"description": "Fire that streams behind a moving object: flaming arrows, fireballs, burning comets, a speeding car on fire. The particles stay where they were born (world space), so the trail only appears while the node moves; standing still it is a small upright flame with a wisp of smoke.",
 	"one_shot": false,
 	"duration": 0.7,
 	"palette": [
@@ -30,23 +30,23 @@
 					1,
 					0
 				],
-				"spread": 180,
+				"spread": 14,
 				"velocity": [
-					0.1,
-					0.4
+					0.5,
+					0.9
 				],
 				"gravity": [
 					0,
-					1.0,
+					1.6,
 					0
 				],
 				"damping": [
-					0.5,
-					1.0
+					0.3,
+					0.6
 				],
 				"emission_shape": {
 					"shape": "sphere",
-					"radius": 0.12
+					"radius": 0.1
 				},
 				"scale": [
 					0.7,
@@ -55,6 +55,10 @@
 				"scale_curve": [
 					[
 						0,
+						0.6
+					],
+					[
+						0.25,
 						1.0
 					],
 					[
@@ -68,15 +72,15 @@
 				]
 			},
 			"colors": [
-				"#ffd88a90",
-				"#ff983888",
-				"#ff481470",
+				"#fff0b0c0",
+				"#ffa040b0",
+				"#ff501890",
 				"#30100800"
 			],
 			"alpha_fade": "",
 			"draw": {
 				"shape": "soft",
-				"size": 0.45,
+				"size": 0.4,
 				"blend": "add"
 			},
 			"node": {
@@ -98,14 +102,14 @@
 					1,
 					0
 				],
-				"spread": 180,
+				"spread": 12,
 				"velocity": [
-					0.1,
-					0.3
+					0.4,
+					0.7
 				],
 				"gravity": [
 					0,
-					0.6,
+					0.8,
 					0
 				],
 				"emission_shape": {
@@ -125,8 +129,8 @@
 			},
 			"colors": [
 				"#40383400",
-				"#4a4440",
-				"#6a645e"
+				"#4a444090",
+				"#6a645e00"
 			],
 			"alpha_fade": "out",
 			"draw": {

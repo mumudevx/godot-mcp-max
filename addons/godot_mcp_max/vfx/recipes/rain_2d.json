@@ -60,13 +60,13 @@
 				]
 			},
 			"colors": [
-				"#c8d8f0a0",
-				"#b8c8e080"
+				"#d0e0f8d0",
+				"#c0d0ecb0"
 			],
 			"alpha_fade": "",
 			"draw": {
 				"shape": "glow",
-				"size": 0.5,
+				"size": 1.1,
 				"blend": "mix",
 				"streak": true
 			},
@@ -114,13 +114,13 @@
 				]
 			},
 			"colors": [
-				"#e0ecf8c0",
+				"#e8f0fae0",
 				"#e0ecf800"
 			],
 			"alpha_fade": "",
 			"draw": {
 				"shape": "glow",
-				"size": 0.15,
+				"size": 0.3,
 				"blend": "mix"
 			},
 			"bounds": 18.0

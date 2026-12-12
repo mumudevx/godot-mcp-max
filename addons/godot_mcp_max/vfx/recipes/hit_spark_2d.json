@@ -5,6 +5,7 @@
 	"description": "A sharp 2D impact: a white flash and sparks shooting out and falling. For hits in platformers, fighting games and shooters.",
 	"one_shot": true,
 	"duration": 0.5,
+	"default_scale": 2.0,
 	"palette": [
 		"#ffb040"
 	],
@@ -18,7 +19,7 @@
 			"name": "Flash",
 			"role": "core",
 			"kind": "sprite",
-			"size": 1.6,
+			"size": 1.8,
 			"color": "#fff0c0",
 			"blend": "add",
 			"palette": 0,
@@ -51,7 +52,7 @@
 			"name": "Sparks",
 			"role": "secondary",
 			"kind": "particles",
-			"amount": 20,
+			"amount": 26,
 			"lifetime": 0.4,
 			"explosiveness": 1.0,
 			"settings": {
@@ -76,8 +77,8 @@
 				],
 				"emission_shape": "point",
 				"scale": [
-					0.6,
-					1.0
+					0.7,
+					1.1
 				],
 				"scale_curve": [
 					[
@@ -98,7 +99,7 @@
 			"alpha_fade": "out",
 			"draw": {
 				"shape": "glow",
-				"size": 0.3,
+				"size": 0.55,
 				"blend": "add",
 				"streak": true
 			},

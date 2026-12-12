@@ -30,15 +30,14 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const LAYER_LIST =
   'A layer list is an array of layer numbers (1-32) and layer names, or {"add": [...], "remove": [...]} to change ' +
   "the current bits.";
 
 const EDIT_RESULT =
-  "Every call is one undo step and the result carries scene, unsaved and undo_action (null when nothing changed). " +
-  "A call that fails changes nothing.";
+  "One undo step (scene, unsaved, undo_action in the result; null if nothing changed). A failed call changes nothing.";
 
 const gameInstance = z.number().int().min(0).max(63).optional().describe("With game: which running game (0 = the first).");
 const timeout = z

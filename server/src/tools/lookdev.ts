@@ -26,8 +26,7 @@ const HEADLESS =
   "Captures need a windowed editor: a headless editor draws nothing, so they fail with headless_editor.";
 
 const UNCHANGED =
-  "The capture renders off screen with its own camera: the scene, the selection, the editor's view camera and " +
-  "the undo history are left as they were, and nothing is added to the scene.";
+  "Renders off screen with its own camera; the scene, selection, editor camera and undo history are left as they were.";
 
 const viewName = z.enum(["front", "back", "left", "right", "top", "bottom", "three_quarter", "three_quarter_back"]);
 const customView = z.object({
@@ -169,7 +168,7 @@ export const captureViewSet = defineTool({
     UNCHANGED +
     " " +
     HEADLESS +
-    " Result: images plus {views: [{name, yaw, pitch, distance}], bounds: {center, size, radius, found}, target, " +
+    " Result: images plus {views: [{name, yaw, pitch, distance}], bounds: {center, size, radius, found, source: geometry|emitters|none}, target, " +
     "environment, orthogonal, layout: {kind, count, columns?, rows?, cell_size?}, image_size, images: [{path, " +
     "width, height, label}], saved?, notes}.",
   input: z.object({
@@ -237,7 +236,8 @@ export const captureTimeSequence = defineTool({
     " " +
     HEADLESS +
     " Result: images plus {frames: [{time, particles_alive? (an estimate from amount, lifetime and explosiveness), " +
-    "actual_time? (game)}], targets: [{path, kind, animation?}], camera, source, layout, image_size, images, " +
+    "actual_time? (game)}], targets: [{path, kind, animation?}], camera, framing? (geometry or emitters), source, layout, " +
+    "image_size, images, " +
     "saved?, notes}.",
   input: z.object({
     target,
@@ -530,11 +530,10 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const EDIT_RESULT =
-  "The call is one undo step in the scene's history and marks the scene unsaved; the result carries scene, " +
-  "unsaved and undo_action (null when nothing changed). A call that fails changes nothing.";
+  "One undo step (scene, unsaved, undo_action in the result; null if nothing changed). A failed call changes nothing.";
 
 export const validateShader = defineTool({
   name: "validate_shader",

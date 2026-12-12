@@ -18,7 +18,7 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const themeFile = z.string().min(1).describe("res:// path of a theme file (.tres).");
 const controlPath = z.string().min(1).describe("Path of a Control in the scene, relative to the root.");

@@ -15,14 +15,13 @@ const instance = z
   .min(0)
   .max(63)
   .optional()
-  .describe("With Debug > Run Multiple Instances: which running game (0 = the first). Default 0.");
+  .describe("Which running game with Run Multiple Instances (0 = the first, default).");
 
 const GAME_ERRORS =
-  "Errors: game_not_running (no game, or a game without the bridge autoload), game_paused (the game is stopped " +
-  "in the Godot debugger), game_exited (the game ended during the call), timeout.";
+  "Errors: game_not_running (no game, or no bridge autoload), game_paused (stopped in the debugger; data has the stack), game_exited, timeout.";
 
 const GAME_PATHS =
-  "Node paths are absolute from the root (\"/root/Main/Player\") or relative to the current scene (\"Player\").";
+  "Node paths: absolute (\"/root/Main/Player\") or relative to the current scene (\"Player\").";
 
 const waitMs = z
   .number()

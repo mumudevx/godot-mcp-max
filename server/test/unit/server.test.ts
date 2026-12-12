@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the two hundred and six stable tools with input schemas", async () => {
+  it("lists the two hundred and eight stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -78,6 +78,8 @@ describe("MCP server over the fake editor", () => {
       "remove_autoload",
       "get_input_actions",
       "set_input_action",
+      "list_toolsets",
+      "enable_toolsets",
       "get_scene_tree",
       "get_scene_file_content",
       "create_scene",

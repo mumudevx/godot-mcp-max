@@ -17,7 +17,7 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const nodePath = (what: string): z.ZodString =>
   z.string().min(1).describe(`${what}, relative to the scene root ("." is the root).`);
@@ -29,10 +29,7 @@ const vector3 = (what: string): z.ZodType =>
 const value = (what: string): z.ZodType => z.unknown().optional().describe(what);
 
 const EDIT_RESULT =
-  "Every call is one undo step in the scene's history and marks the scene unsaved; the result carries scene, " +
-  "unsaved and undo_action (null when nothing changed). A call that fails changes nothing. changes lists " +
-  "[{property, old_value, value, unchanged?}] for properties of objects that were already there (old_value " +
-  "null for objects the call made).";
+  "One undo step in the scene's history; the result carries scene, unsaved, undo_action (null if nothing changed) and changes [{property, old_value, value, unchanged?}] (old_value null for objects the call made). A failed call changes nothing.";
 
 const VALUES =
   "Values are parsed like update_property values (colours \"red\", \"#ff8800\", [1, 0, 0]; vectors [x, y, z]; " +

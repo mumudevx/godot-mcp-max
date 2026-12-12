@@ -17,7 +17,7 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const layerPath = z.string().min(1).describe("Path of a TileMapLayer in the scene, relative to the root.");
 
@@ -45,8 +45,7 @@ const terrainMode = z
   .describe("For terrain tiles: connect (default, set_cells_terrain_connect) or path (set_cells_terrain_path: cells in order form a line).");
 
 const EDIT_RESULT =
-  "One step in the scene's undo history (none when nothing changed); the result carries scene, unsaved and undo_action. " +
-  "A call that fails changes nothing.";
+  "One undo step (none if nothing changed; scene, unsaved, undo_action in the result). A failed call changes nothing.";
 
 const NO_TILESET =
   "A layer without a TileSet is refused with the recipe: tilemap_setup_tileset with add_atlas makes one from a PNG.";

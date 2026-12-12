@@ -287,6 +287,12 @@ export class EditorClient {
           closed: false,
         };
         this.attach(session);
+        if (session.hello.plugin_version !== SERVER_VERSION) {
+          this.options.log(
+            `the editor plugin is version ${session.hello.plugin_version || "unknown"}, this server is ${SERVER_VERSION}; ` +
+              "install the addon of the same version (godot-mcp-max install <project> --force).",
+          );
+        }
         resolve(session);
       });
     });

@@ -6,8 +6,7 @@ const sceneTarget = z
   .min(1)
   .optional()
   .describe(
-    "Scene to work on (res:// path). Default: the scene currently edited. A scene open in another tab is " +
-      "switched to (scene_switched: true in the result); a scene that is not open is opened (scene_opened: true).",
+    "Scene (res:// path). Default: the edited scene; another is switched to (scene_switched) or opened (scene_opened).",
   );
 
 const nodePath = (what: string): z.ZodString =>
@@ -19,8 +18,7 @@ const NODE_PATHS =
   "paths in data.suggestions. Results name nodes by their path after the edit.";
 
 const EDIT_RESULT =
-  "Every edit is one undo step in the scene's history (Ctrl+Z in the editor undoes it) and marks the scene " +
-  "unsaved; the result carries scene, unsaved and undo_action. A call that fails changes nothing.";
+  "Each edit is one undo step in the scene's history and marks it unsaved (scene, unsaved, undo_action in the result); a failed call changes nothing.";
 
 const INSTANCE_RULES =
   "Nodes inside an instanced sub-scene can only be reached when the instance has editable children; their " +

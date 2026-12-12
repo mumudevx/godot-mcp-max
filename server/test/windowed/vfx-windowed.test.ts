@@ -227,6 +227,45 @@ script = ExtResource("1")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 4)
 `;
 
+// Swings a fire_trail from side to side across the view (or holds it still) in the game.
+const MOVER = `extends Node3D
+
+@export var swing: float = 0.0
+
+var _time: float = 0.0
+
+
+func _ready() -> void:
+	var effect: Node = (load("res://vfx/trail.tscn") as PackedScene).instantiate()
+	add_child(effect)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	position.x = swing * sin(_time * 2.0)
+`;
+
+const TRAIL_SCENE = (swing: number): string => `[gd_scene format=3]
+
+[ext_resource type="Script" path="res://range/mover.gd" id="1"]
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 1
+background_color = Color(0, 0, 0, 1)
+
+[node name="Trail" type="Node3D"]
+
+[node name="Env" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Mover" type="Node3D" parent="."]
+script = ExtResource("1")
+swing = ${swing}
+
+[node name="Camera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 7)
+`;
+
 /** Where each 3D template goes, with values that make it show. */
 const TARGETS: Record<string, [string, Record<string, unknown>?]> = {
   vertex_wind: ["Pillar"],
@@ -289,6 +328,9 @@ describe.skipIf(!WINDOWED)("the shader and effect library in a windowed editor",
         fs.writeFileSync(path.join(dir, "range", "r2.tscn"), RANGE_2D);
         fs.writeFileSync(path.join(dir, "range", "spawner.gd"), SPAWNER);
         fs.writeFileSync(path.join(dir, "range", "spawn.tscn"), SPAWN_SCENE);
+        fs.writeFileSync(path.join(dir, "range", "mover.gd"), MOVER);
+        fs.writeFileSync(path.join(dir, "range", "trail_still.tscn"), TRAIL_SCENE(0));
+        fs.writeFileSync(path.join(dir, "range", "trail_moving.tscn"), TRAIL_SCENE(3));
       },
     });
   });
@@ -299,11 +341,20 @@ describe.skipIf(!WINDOWED)("the shader and effect library in a windowed editor",
   });
 
   const capture = async (node: string): Promise<Image> => {
-    // The editor may still switch to the project's main scene just after it starts.
+    // The editor may still switch to the project's main scene just after it
+    // starts, even after this open_scene: then the node is not found, and the
+    // scene is opened again once.
+    const args = { target: node, views: [{ ...VIEWS[node]! }], size: [240, 180], layout: "separate", environment: "scene" };
     await session.ok("open_scene", { path: "res://stage/s3.tscn" });
-    const result = await retryNotDrawing("capture_view_set", () =>
-      session.ok<{ images: Image[] }>("capture_view_set", { target: node, views: [{ ...VIEWS[node]! }], size: [240, 180], layout: "separate", environment: "scene" }),
-    );
+    const first = await session.raw("capture_view_set", args);
+    if (!first.ok && (first.error as { code?: string } | undefined)?.code === "not_found") {
+      console.log(`[windowed retry] ${node} not found: the editor had switched scenes; opening s3 again`);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await session.ok("open_scene", { path: "res://stage/s3.tscn" });
+    } else if (first.ok) {
+      return (first.result as { images: Image[] }).images[0]!;
+    }
+    const result = await retryNotDrawing("capture_view_set", () => session.ok<{ images: Image[] }>("capture_view_set", args));
     return result.images[0]!;
   };
   const grid = async (image: Image): Promise<Rgb[]> => (await readPixels(session, image.path, GRID_POINTS)).pixels;
@@ -358,6 +409,21 @@ describe.skipIf(!WINDOWED)("the shader and effect library in a windowed editor",
     await session.ok("create_shader_from_template", { template: "outline", assign_to: "Ball", params: { edge_width: 0.06 }, overwrite: true });
     const after = await dark();
     expect(after, `dark pixels ${before} -> ${after}`).toBeGreaterThan(before + 300);
+    await session.ok("internal.undo");
+
+    // Distortion at its defaults bends the stripes behind the panel visibly; at strength 0 it is a clear pane.
+    await session.ok("create_shader_from_template", { template: "distortion", assign_to: "Panel", params: { strength: 0 }, overwrite: true });
+    const clear = await grid(await capture("Panel"));
+    await session.ok("internal.undo");
+    // The defaults bend far more than the faint 0.012 the template had before.
+    await session.ok("create_shader_from_template", { template: "distortion", assign_to: "Panel", params: { strength: 0.012 }, overwrite: true });
+    const faint = meanDiff(await grid(await capture("Panel")), clear);
+    await session.ok("internal.undo");
+    await session.ok("create_shader_from_template", { template: "distortion", assign_to: "Panel", overwrite: true });
+    const bent = meanDiff(await grid(await capture("Panel")), clear);
+    console.log(`distortion, mean difference from strength 0: ${faint.toFixed(2)} at 0.012, ${bent.toFixed(2)} at its defaults`);
+    expect(bent, "distortion at its defaults against strength 0").toBeGreaterThan(2);
+    expect(bent, "distortion at its defaults against strength 0.012").toBeGreaterThan(faint * 1.8);
     await session.ok("internal.undo");
   }, 300_000);
 
@@ -437,8 +503,10 @@ describe.skipIf(!WINDOWED)("the shader and effect library in a windowed editor",
     const weak: string[] = [];
     const diffs: string[] = [];
     // Effects that act on edges and fine detail change less of the frame.
-    // Pixelate is checked by its blocks below.
-    const subtle = new Set(["chromatic_aberration", "edge_outline", "blur", "film_grain", "pixelate"]);
+    // Pixelate is checked by its blocks below. Chromatic aberration and the
+    // edge outline have defaults meant to be seen: 3.1 to 3.5 and 1.6 to 2.5
+    // here, where their faint old defaults gave 0.8 and 0.5.
+    const floor: Record<string, number> = { blur: 0.3, film_grain: 0.3, pixelate: 0.3, chromatic_aberration: 1.6, edge_outline: 1.0 };
     for (const template of TEMPLATES.filter((t) => t.for === "post")) {
       await session.ok("open_scene", { path: "res://stage/s3.tscn" });
       const params: Record<string, unknown> = template.name === "pixelate" ? { pixel_size: 8 } : {};
@@ -448,7 +516,7 @@ describe.skipIf(!WINDOWED)("the shader and effect library in a windowed editor",
       const shot = await shoot(scene);
       const diff = meanDiff((await readPixels(session, shot, GRID_POINTS)).pixels, plain);
       diffs.push(`${template.name} ${diff.toFixed(2)}`);
-      if (diff < (subtle.has(template.name) ? 0.3 : 2)) weak.push(`${template.name} (${diff.toFixed(2)})`);
+      if (diff < (floor[template.name] ?? 2)) weak.push(`${template.name} (${diff.toFixed(2)})`);
       if (template.name === "vignette") {
         const darkened = (await readPixels(session, shot, corners)).pixels;
         const before = (await readPixels(session, plainShot, corners)).pixels;
@@ -529,6 +597,40 @@ describe.skipIf(!WINDOWED)("the shader and effect library in a windowed editor",
     }
     console.log(report.join("\n"));
   }, 600_000);
+
+  it("fire_trail is a small flame when still and draws a trail behind it when its node moves", async () => {
+    await session.ok("open_scene", { path: "res://range/r3.tscn" });
+    await session.ok("create_vfx", { recipe: "fire_trail", scene_path: "res://vfx/trail.tscn" });
+    await session.ok("internal.undo");
+    // Columns of a 128 x 72 grid over the game frame that hold fire (bright pixels).
+    const points: Array<[number, number]> = [];
+    for (let y = 0; y < 72; y++) for (let x = 0; x < 128; x++) points.push([(x + 0.5) / 128, (y + 0.5) / 72]);
+    const widths: Record<string, number> = {};
+    for (const name of ["still", "moving"]) {
+      await playGame(session, `res://range/trail_${name}.tscn`);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        // Three frames a little apart: the widest (a swinging node slows at the ends of its swing).
+        widths[name] = 0;
+        for (let i = 0; i < 3; i++) {
+          if (i > 0) await new Promise((resolve) => setTimeout(resolve, 400));
+          const shot = await retryNotDrawing("get_game_screenshot", () => session.ok<{ absolute_path: string }>("get_game_screenshot", {}));
+          const pixels = (await readPixels(session, shot.absolute_path, points)).pixels;
+          const columns = new Set<number>();
+          pixels.forEach((pixel, j) => {
+            if (brightness(pixel) > 25) columns.add(j % 128);
+          });
+          widths[name] = Math.max(widths[name]!, columns.size);
+        }
+      } finally {
+        await session.ok("stop_scene");
+      }
+    }
+    console.log(`fire_trail, columns of fire out of 128: still ${widths.still}, moving ${widths.moving}`);
+    expect(widths.still, "a still fire_trail shows a flame").toBeGreaterThan(1);
+    expect(widths.still, "a still fire_trail is a small flame").toBeLessThan(20);
+    expect(widths.moving, "a moving fire_trail draws a trail").toBeGreaterThan(widths.still! * 2);
+  }, 120_000);
 
   it("a one-shot effect spawned in the game emits finished and frees itself", async () => {
     await session.ok("open_scene", { path: "res://range/r3.tscn" });

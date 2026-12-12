@@ -19,7 +19,7 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const nodePath = (what: string): z.ZodString =>
   z.string().min(1).describe(`${what}, relative to the scene root ("." is the root).`);
@@ -39,10 +39,7 @@ const gameInstance = z.number().int().min(0).max(63).optional().describe("With g
 const position2 = z.unknown().optional().describe('Position in the graph editor: [x, y] or "Vector2(x, y)". Default: right of the rightmost node.');
 
 const EDIT_RESULT =
-  "Every call is one undo step and the result carries scene, unsaved and undo_action (null when nothing " +
-  "changed); when the edited animation, library or tree root is saved in its own .tres the step is in the " +
-  "editor's global history, the file is saved and the result carries resource, saved and undo_action " +
-  "instead. A call that fails changes nothing.";
+  "One undo step (scene, unsaved, undo_action in the result; null if nothing changed); when the animation, library or tree root is its own .tres, the step is in the global history, the file is saved and the result carries resource, saved, undo_action. A failed call changes nothing.";
 
 const KEYS =
   'Keys per track type: value {time, value, transition?} (value parsed for the property type: colours "red" ' +

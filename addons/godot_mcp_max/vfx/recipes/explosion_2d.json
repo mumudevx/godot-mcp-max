@@ -5,6 +5,7 @@
 	"description": "A 2D blast: a flash, a ring that bursts out, a ball of fire, sparks and smoke that rises and fades, with a light on the surroundings (shows on lit 2D scenes).",
 	"one_shot": true,
 	"duration": 1.6,
+	"default_scale": 2.0,
 	"palette": [
 		"#ff8a2a",
 		"#5a524c"
@@ -151,7 +152,7 @@
 			"name": "Sparks",
 			"role": "sparks",
 			"kind": "particles",
-			"amount": 24,
+			"amount": 30,
 			"lifetime": 0.9,
 			"explosiveness": 1.0,
 			"settings": {
@@ -191,7 +192,7 @@
 			"alpha_fade": "out",
 			"draw": {
 				"shape": "glow",
-				"size": 0.35,
+				"size": 0.55,
 				"blend": "add",
 				"streak": true
 			},

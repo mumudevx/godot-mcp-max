@@ -160,6 +160,32 @@ libraries = {"": SubResource("Library")}
     expect((await generated.fail("capture_view_set", { target: "Nope" })).code).toBe("not_found");
   });
 
+  it("frames particles with no geometry by their emitters, not their visibility box, and says so", async () => {
+    await generated.ok("open_scene", { path: "res://look/effects.tscn" });
+    const view = (await captureViewSet.handler(
+      { target: "Sparks", views: ["front"], size: [80, 60], layout: "separate", orthogonal: false, overlays: false, environment: "scene", max_size: 1024 } as never,
+      gctx,
+    )) as RichResult;
+    const result = view.structured as { bounds: { size: number[]; found: boolean; source: string }; notes: string[] };
+    // A point emitter, 2 m/s for 1 s, a 1 m quad: about 2.5 m each way; the visibility box is 8 m.
+    expect(result.bounds.found).toBe(true);
+    expect(result.bounds.source).toBe("emitters");
+    for (const side of result.bounds.size) {
+      expect(side).toBeGreaterThan(4);
+      expect(side).toBeLessThan(6);
+    }
+    expect(result.notes.join(" ")).toContain("Framed to the particle emitters");
+    // A node with a mesh is framed to the mesh, without the note.
+    const box = (await captureViewSet.handler(
+      { target: "Box", views: ["front"], size: [80, 60], layout: "separate", orthogonal: false, overlays: false, environment: "scene", max_size: 1024 } as never,
+      gctx,
+    )) as RichResult;
+    const boxResult = box.structured as { bounds: { size: number[]; source: string }; notes: string[] };
+    expect(boxResult.bounds.source).toBe("geometry");
+    expect(boxResult.bounds.size).toEqual([1, 1, 1]);
+    expect(boxResult.notes.join(" ")).not.toContain("particle emitters");
+  });
+
   it("capture_turntable: angles per frame; rotate light needs a light or sky in scene mode", async () => {
     await generated.ok("open_scene", { path: "res://look/prop.tscn" });
     const turned = (await unchanged("turntable", () =>

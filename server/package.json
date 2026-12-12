@@ -1,19 +1,20 @@
 {
   "name": "godot-mcp-max",
   "version": "0.1.0",
-  "description": "MCP server that connects MCP clients to a live Godot 4 editor.",
+  "description": "MCP server that connects MCP clients to a live Godot 4 editor, with the editor addon it talks to.",
   "type": "module",
   "bin": {
     "godot-mcp-max": "dist/index.js"
   },
   "files": [
-    "dist"
+    "dist/**/*.js",
+    "addons"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-addon.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
@@ -32,5 +33,12 @@
     "@types/ws": "^8.18.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "keywords": [
+    "godot",
+    "godot4",
+    "mcp",
+    "model-context-protocol",
+    "gamedev"
+  ]
 }

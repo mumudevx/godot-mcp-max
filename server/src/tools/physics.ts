@@ -18,7 +18,7 @@ const sceneTarget = z
   .string()
   .min(1)
   .optional()
-  .describe("Scene to work on (res:// path). Default: the scene currently edited; another scene is switched to or opened.");
+  .describe("Scene (res:// path). Default: the edited scene; another is switched to or opened.");
 
 const nodePath = (what: string): z.ZodString =>
   z.string().min(1).describe(`${what}, relative to the scene root ("." is the root).`);
@@ -33,8 +33,7 @@ const LAYER_LIST =
 const layerList = (what: string): z.ZodOptional<z.ZodUnknown> => z.unknown().optional().describe(`${what}. ${LAYER_LIST}`);
 
 const EDIT_RESULT =
-  "Every call is one undo step and the result carries scene, unsaved and undo_action (null when nothing changed). " +
-  "A call that fails changes nothing.";
+  "One undo step (scene, unsaved, undo_action in the result; null if nothing changed). A failed call changes nothing.";
 
 const gameInstance = z.number().int().min(0).max(63).optional().describe("With game: which running game (0 = the first).");
 
@@ -196,13 +195,7 @@ export const setupPhysicsBody = defineTool({
     "setup_collision would (none: no shape; or a shape name). NodePaths and animation tracks that addressed the " +
     "node now reach the body, except tracks of properties the body lacks (or scale) and method tracks, which " +
     "follow the visual. Result for a wrap: {path, class, converted_from, wrapped: {visual, class, kept}, body: " +
-    "{transform, groups, unique_name}, collision, changes, updated_references, stale_references, warnings}. Settings: mass, gravity_scale, friction, bounce (a PhysicsMaterial " +
-    "is made or updated), linear_damp, angular_damp, freeze, freeze_mode, continuous_cd, lock_rotation, " +
-    "axis_lock_linear_x/y/z and axis_lock_angular_x/y/z (3D), contact_monitor, max_contacts, can_sleep, " +
-    "motion_mode, floor_max_angle_degrees, floor_snap_length, up_direction, platform {on_leave?, floor_layers?, " +
-    "wall_layers?}, sync_to_physics, monitoring, monitorable, priority, gravity, gravity_space_override, " +
-    "gravity_direction, gravity_point, gravity_point_center, gravity_point_unit_distance, " +
-    "linear_damp_space_override, angular_damp_space_override; properties for anything else. A setting the class " +
+    "{transform, groups, unique_name}, collision, changes, updated_references, stale_references, warnings}. Settings are the inputs below (bounce and friction make or update a PhysicsMaterial); properties for anything else. A setting the class " +
     "does not have is refused naming the classes that do. Result: {path, class, converted_from?, changes: " +
     "[{property, old_value, value}], kept?, not_kept?, warnings}. " +
     EDIT_RESULT,

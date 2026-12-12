@@ -16,17 +16,13 @@ const instance = z
   .min(0)
   .max(63)
   .optional()
-  .describe("With Debug > Run Multiple Instances: which running game (0 = the first). Default 0.");
+  .describe("Which running game with Run Multiple Instances (0 = the first, default).");
 
 const GAME_ERRORS =
-  "Errors: game_not_running (no game, or a game without the bridge autoload), game_paused (the game is stopped " +
-  "in the Godot debugger at a script error or breakpoint: data has reason, stack and the error; it cannot answer " +
-  "until it is continued from the editor or stopped), game_exited (the game ended during the call), timeout.";
+  "Errors: game_not_running (no game, or no bridge autoload), game_paused (stopped in the debugger; data has the stack), game_exited, timeout.";
 
 const GAME_PATHS =
-  "Node paths are absolute from the root (\"/root/Main/Player\") or relative to the current scene (\"Player\", " +
-  "\".\"); results report absolute paths. A path that does not resolve is not_found with close paths in " +
-  "data.suggestions.";
+  "Node paths: absolute (\"/root/Main/Player\") or relative to the current scene (\"Player\", \".\"); results use absolute paths; not_found carries data.suggestions.";
 
 /** Margin over the plugin's own wait, so the plugin's timeout error wins. */
 const MARGIN_MS = 10_000;
@@ -344,10 +340,7 @@ async function withImage(result: Record<string, unknown>): Promise<RichResult> {
 }
 
 const HEADLESS_NOTE =
-  "Needs a windowed game: a game run with --headless draws nothing, so the call fails with headless_game " +
-  "(remove --headless from Project Settings > Editor > Run > Main Run Args and play again). A game window that " +
-  "draws no frame (minimised, or fully covered on macOS, where the engine skips drawing it) fails within about " +
-  "2 s with game_not_drawing instead of waiting.";
+  "Needs a windowed game: a --headless game fails with headless_game (remove --headless from Project Settings > Editor > Run > Main Run Args); a window that draws nothing (minimised, or covered on macOS) fails within about 2 s with game_not_drawing.";
 
 export const getGameScreenshot = defineTool({
   name: "get_game_screenshot",
@@ -580,16 +573,7 @@ export const setGameSpeed = defineTool({
 // --- UI and world interaction --------------------------------------------------
 
 const UI_WALK =
-  "The UI walk covers every Control of the game (also inside embedded popups and windows and inside SubViewports " +
-  "shown by a SubViewportContainer), PopupMenu items and Label3D nodes. Text comes from Label (as drawn: " +
-  "uppercase, visible_characters), RichTextLabel (parsed text, no BBCode), buttons, OptionButton (selected " +
-  "item), LineEdit and TextEdit (placeholder when empty, flagged), SpinBox, ProgressBar (percentage), ItemList, " +
-  "Tree and TabBar / TabContainer items (each with its own rect), tooltip_text (reported apart: not drawn until " +
-  "hovered) and Label3D (through the current camera). Text drawn by scripts (draw_string in _draw) or inside " +
-  "textures cannot be found. Rects are [x, y, width, height] in viewport coordinates. on_screen means some part " +
-  "is inside the viewport and not clipped by a clip_contents parent; covered_by names the Control a click at the " +
-  "element's centre would reach instead (the engine's own GUI picking rules: a transparent Control that stops " +
-  "the mouse covers too).";
+  "Covers every Control (also in embedded popups, windows and SubViewports), PopupMenu items and Label3D. Text is as drawn (Label, RichTextLabel without BBCode, buttons, OptionButton, LineEdit/TextEdit with placeholder flagged, SpinBox, ProgressBar %, ItemList, Tree and tab items with their own rects); tooltip_text is reported apart; text drawn by _draw or in textures is not found. Rects are [x, y, w, h] in viewport coordinates; on_screen: partly inside the viewport and not clipped; covered_by: the Control a click at the centre would reach instead (engine GUI picking).";
 
 export const findUiElements = defineTool({
   name: "find_ui_elements",
@@ -705,13 +689,7 @@ const movementActions = z
   );
 
 const NAVIGATION =
-  "The character moves only by simulated input: the movement actions are held and released like a player's " +
-  "keys (eight directions; an axis is let go within half the arrive distance), so the game's own movement code, " +
-  "physics and collisions decide where it goes. In 3D, directions are relative to the current camera " +
-  "(relative_to camera, the default when there is one) or to the world axes (-Z is forward). Without up and down " +
-  "actions in 2D (a platformer) only the horizontal distance counts (horizontal_only). A timeout or a character " +
-  "that stops getting closer for stuck_ms is a normal result with arrived false (stuck says where); everything " +
-  "held is released at the end. A game that stops or pauses ends the call with the last position and ended_by.";
+  "Moves only by simulated input: movement actions are held and released like a player's keys (eight directions), so the game's own movement code and physics decide the path. In 3D directions follow the current camera (relative_to camera, default when there is one) or world axes (-Z forward); a 2D game without up/down actions counts only horizontal distance (horizontal_only). Timeout, or no progress for stuck_ms, returns arrived false (stuck says where); everything held is released at the end; a game that stops or pauses ends the call with the last position and ended_by.";
 
 export const navigateTo = defineTool({
   name: "navigate_to",

@@ -85,9 +85,15 @@ export async function createTestProject(options: CreateProjectOptions = {}): Pro
   fs.cpSync(FIXTURE_PROJECT, dir, { recursive: true });
   fs.cpSync(ADDON_DIR, path.join(dir, "addons", "godot_mcp_max"), { recursive: true });
   options.mutate?.(dir);
-  const result = await runGodot(["--headless", "--path", dir, "--import"], { timeoutMs: IMPORT_TIMEOUT_MS, projectDir: dir });
+  const importArgs = ["--headless", "--path", dir, "--import"];
+  let result = await runGodot(importArgs, { timeoutMs: IMPORT_TIMEOUT_MS, projectDir: dir });
+  if (result.code === null) {
+    // The import ended on a signal (the engine crashed, which it does now and then while importing under load). Once more.
+    console.warn(`godot --import of ${dir} ended on signal ${result.signal ?? "unknown"}; running it again.`);
+    result = await runGodot(importArgs, { timeoutMs: IMPORT_TIMEOUT_MS, projectDir: dir });
+  }
   if (result.code !== 0) {
-    throw new Error(`godot --import failed with code ${result.code}:\n${result.output}`);
+    throw new Error(`godot --import failed with code ${result.code} (signal ${result.signal ?? "none"}):\n${result.output}`);
   }
   return dir;
 }
@@ -101,6 +107,8 @@ export function removeTestProject(dir: string): void {
 
 export interface RunResult {
   code: number | null;
+  /** The signal that ended the process, when `code` is null. */
+  signal?: NodeJS.Signals | null;
   output: string;
 }
 
@@ -118,14 +126,20 @@ export async function runGodot(
   let output = "";
   child.stdout?.on("data", (d: Buffer) => (output += d.toString()));
   child.stderr?.on("data", (d: Buffer) => (output += d.toString()));
-  const exited = new Promise<number | null>((resolve) => child.once("exit", (code) => resolve(code)));
+  let signal: NodeJS.Signals | null = null;
+  const exited = new Promise<number | null>((resolve) =>
+    child.once("exit", (code, sig) => {
+      signal = sig;
+      resolve(code);
+    }),
+  );
   const timeoutMs = options.timeoutMs ?? IMPORT_TIMEOUT_MS;
   const winner = await Promise.race([exited, sleep(timeoutMs).then(() => "timeout" as const)]);
   if (winner === "timeout") {
     await endByPid(pid, exited);
     throw new Error(`godot ${args.join(" ")} did not finish within ${timeoutMs} ms:\n${output}`);
   }
-  return { code: winner, output };
+  return { code: winner, signal, output };
 }
 
 function track(child: ChildProcess, projectDir: string): number {

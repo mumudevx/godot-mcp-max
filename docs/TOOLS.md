@@ -223,6 +223,8 @@ Tools the parity list does not have.
 | `list_vfx_recipes` | VFX | M9b | stable | [wiki](wiki/VFX.md); works without an editor |
 | `create_vfx` | VFX | M9b | stable | [wiki](wiki/VFX.md) |
 | `set_vfx_params` | VFX | M9b | stable | [wiki](wiki/VFX.md) |
+| `list_toolsets` | Toolsets | M9c | stable | [wiki](wiki/Toolsets.md); listed in every session; works without an editor |
+| `enable_toolsets` | Toolsets | M9c | stable | [wiki](wiki/Toolsets.md); listed in every session; works without an editor |
 
 ## Count by milestone
 
@@ -239,4 +241,4 @@ Tools the parity list does not have.
 | M8 | 14 |
 | Total | 197 |
 
-Beyond parity: 15 tools (M7a: 1, M9a: 8, M9b: 6). Stable tools the server lists: 206 (the parity list's 197 less its 6 deferred tools, plus the 15 beyond parity).
+Beyond parity: 17 tools (M7a: 1, M9a: 8, M9b: 6, M9c: 2). Stable tools the server lists with the `full` profile: 208 (the parity list's 197 less its 6 deferred tools, plus the 17 beyond parity).
