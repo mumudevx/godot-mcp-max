@@ -1,0 +1,221 @@
+{
+	"title": "Shockwave",
+	"category": "impact",
+	"dimension": "3d",
+	"description": "A ring of force that races out along the ground with a flash and a skirt of dust: stomps, landings from high, spell impacts and the push of a blast.",
+	"one_shot": true,
+	"duration": 0.9,
+	"palette": [
+		"#90c8ff",
+		"#a89474"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Ring",
+			"role": "core",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1,
+					1
+				],
+				"orientation": "y"
+			},
+			"shader": "shockwave",
+			"scale": 6.0,
+			"position": [
+				0,
+				0.04,
+				0
+			],
+			"params": {
+				"tint": "#a0d0ff",
+				"intensity": 2.2,
+				"progress": 1.0,
+				"edge_width": 0.07,
+				"breakup": 0.3
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			]
+		},
+		{
+			"name": "Dust",
+			"role": "secondary",
+			"kind": "particles",
+			"palette": 1,
+			"amount": 28,
+			"lifetime": 0.8,
+			"explosiveness": 1.0,
+			"settings": {
+				"direction": [
+					1,
+					0,
+					0
+				],
+				"spread": 180,
+				"flatness": 1.0,
+				"velocity": [
+					4.0,
+					5.0
+				],
+				"damping": [
+					3.0,
+					4.0
+				],
+				"gravity": [
+					0,
+					0.3,
+					0
+				],
+				"emission_shape": {
+					"shape": "ring",
+					"radius": 0.3,
+					"inner_radius": 0.25,
+					"height": 0.02,
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				"scale": [
+					0.8,
+					1.2
+				],
+				"scale_curve": [
+					[
+						0,
+						0.5
+					],
+					[
+						1,
+						1.4
+					]
+				]
+			},
+			"colors": [
+				"#b0a084",
+				"#c8bca4"
+			],
+			"alpha_fade": "in_out",
+			"draw": {
+				"shape": "soft",
+				"size": 0.5,
+				"blend": "mix"
+			},
+			"soft": true,
+			"lit": true,
+			"position": [
+				0,
+				0.15,
+				0
+			],
+			"bounds": 4.0
+		},
+		{
+			"name": "Flash",
+			"role": "flash",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1.6,
+					1.6
+				]
+			},
+			"shader": "soft_glow",
+			"params": {
+				"tint": "#c0e0ff",
+				"intensity": 0.0,
+				"falloff": 2.0,
+				"core_size": 0.0
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"palette": 0,
+			"cull_margin": 1.6,
+			"position": [
+				0,
+				0.3,
+				0
+			]
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#a8d0ff",
+			"energy": 0.0,
+			"range": 5.0,
+			"position": [
+				0,
+				0.5,
+				0
+			]
+		}
+	],
+	"animation": {
+		"length": 0.9,
+		"tracks": [
+			{
+				"layer": "Ring",
+				"property": "shader:progress",
+				"keys": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.6,
+						1.0
+					]
+				],
+				"rest": 1.0
+			},
+			{
+				"layer": "Flash",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						2.5
+					],
+					[
+						0.12,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						4.0
+					],
+					[
+						0.25,
+						0.0
+					]
+				]
+			}
+		]
+	}
+}

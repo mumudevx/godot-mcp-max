@@ -86,6 +86,8 @@ describe("GDScript analyzer", () => {
       "core/pixel_font.gd", "core/image_sheet.gd", "core/lookdev_view.gd", "core/lookdev_render.gd",
       "core/effect_time.gd", "core/lookdev_presets.gd", "runtime/game_lookdev.gd",
       "commands/lookdev_capture_commands.gd", "commands/lookdev_commands.gd",
+      "core/vfx_catalogue.gd", "core/vfx_textures.gd", "core/vfx_builder.gd", "commands/vfx_commands.gd",
+      "commands/vfx_recipe_commands.gd", "templates/vfx_effect.gd", "templates/vfx_post_process.gd",
     ]) {
       expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
     }

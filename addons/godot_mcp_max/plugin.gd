@@ -65,6 +65,8 @@ const BatchCommands := preload("res://addons/godot_mcp_max/commands/batch_comman
 const AnalysisCommands := preload("res://addons/godot_mcp_max/commands/analysis_commands.gd")
 const LookdevCommands := preload("res://addons/godot_mcp_max/commands/lookdev_commands.gd")
 const LookdevCaptureCommands := preload("res://addons/godot_mcp_max/commands/lookdev_capture_commands.gd")
+const VfxCommands := preload("res://addons/godot_mcp_max/commands/vfx_commands.gd")
+const VfxRecipeCommands := preload("res://addons/godot_mcp_max/commands/vfx_recipe_commands.gd")
 const ProjectIndex := preload("res://addons/godot_mcp_max/core/project_index.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
@@ -240,6 +242,12 @@ func _enter_tree() -> void:
 	var lookdev_capture_commands: LookdevCaptureCommands = LookdevCaptureCommands.new(_log_buffer, _game_session)
 	lookdev_capture_commands.register(_router)
 	_command_sets.append(lookdev_capture_commands)
+	var vfx_commands: VfxCommands = VfxCommands.new(_log_buffer)
+	vfx_commands.register(_router)
+	_command_sets.append(vfx_commands)
+	var vfx_recipe_commands: VfxRecipeCommands = VfxRecipeCommands.new(_log_buffer, vfx_commands)
+	vfx_recipe_commands.register(_router)
+	_command_sets.append(vfx_recipe_commands)
 	_one_shot_guard = OneShotGuard.new()
 	_one_shot_guard.start()
 	_game_log_timer = Timer.new()

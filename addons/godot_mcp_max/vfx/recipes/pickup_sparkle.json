@@ -1,0 +1,223 @@
+{
+	"title": "Pickup sparkle",
+	"category": "magic",
+	"dimension": "3d",
+	"description": "The pop when something is collected: a quick bright flash, a ring that opens out and a burst of glinting stars that drift and fade. For coins, gems, power-ups and keys.",
+	"one_shot": true,
+	"duration": 0.9,
+	"palette": [
+		"#ffd84a"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Flash",
+			"role": "core",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1.2,
+					1.2
+				]
+			},
+			"shader": "soft_glow",
+			"params": {
+				"tint": "#fff0a0",
+				"intensity": 0.0,
+				"falloff": 2.2,
+				"core_size": 0.12
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"palette": 0,
+			"cull_margin": 1.2
+		},
+		{
+			"name": "Ring",
+			"role": "ring",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1,
+					1
+				]
+			},
+			"shader": "shockwave",
+			"scale": 1.6,
+			"params": {
+				"tint": "#ffe070",
+				"intensity": 2.0,
+				"progress": 1.0,
+				"edge_width": 0.1,
+				"breakup": 0.0
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			]
+		},
+		{
+			"name": "Stars",
+			"role": "secondary",
+			"kind": "particles",
+			"amount": 18,
+			"lifetime": 0.8,
+			"explosiveness": 1.0,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					1.5,
+					3.0
+				],
+				"damping": [
+					3.0,
+					5.0
+				],
+				"gravity": [
+					0,
+					-0.6,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.1
+				},
+				"scale": [
+					0.5,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.1,
+						1.0
+					],
+					[
+						0.6,
+						0.7
+					],
+					[
+						1,
+						0.0
+					]
+				],
+				"angular_velocity": [
+					-180,
+					180
+				]
+			},
+			"colors": [
+				"#ffffff",
+				"#fff0a0",
+				"#ffc030"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": 0.16,
+				"blend": "add"
+			},
+			"bounds": 2.0
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#ffe080",
+			"energy": 0.0,
+			"range": 2.5
+		}
+	],
+	"animation": {
+		"length": 0.6,
+		"tracks": [
+			{
+				"layer": "Flash",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						2.5
+					],
+					[
+						0.05,
+						2.0
+					],
+					[
+						0.25,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Flash",
+				"property": "scale",
+				"keys": [
+					[
+						0,
+						0.3
+					],
+					[
+						0.08,
+						1.0
+					],
+					[
+						0.25,
+						0.6
+					]
+				]
+			},
+			{
+				"layer": "Ring",
+				"property": "shader:progress",
+				"keys": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.45,
+						1.0
+					]
+				],
+				"rest": 1.0
+			},
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						3.0
+					],
+					[
+						0.3,
+						0.0
+					]
+				]
+			}
+		]
+	}
+}

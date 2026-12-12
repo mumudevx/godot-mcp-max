@@ -263,6 +263,12 @@ describe("the shipped manifest", () => {
       ["validate_shader", "lookdev", "stable"],
       ["setup_light_rig", "lookdev", "stable"],
       ["apply_look_preset", "lookdev", "stable"],
+      ["list_shader_templates", "vfx", "stable"],
+      ["create_shader_from_template", "vfx", "stable"],
+      ["add_post_process", "vfx", "stable"],
+      ["list_vfx_recipes", "vfx", "stable"],
+      ["create_vfx", "vfx", "stable"],
+      ["set_vfx_params", "vfx", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

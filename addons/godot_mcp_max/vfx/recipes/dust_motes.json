@@ -1,0 +1,88 @@
+{
+	"title": "Dust motes",
+	"category": "ambient",
+	"dimension": "3d",
+	"description": "Tiny specks of dust hanging and drifting in the air, catching the light: old rooms, attics, sunbeams and caves. Fills a box around the node.",
+	"one_shot": false,
+	"duration": 8.0,
+	"palette": [
+		"#fff0d0"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"params": [
+		{
+			"name": "area",
+			"type": "float",
+			"default": 4.0,
+			"description": "Width of the box filled with dust, in metres."
+		}
+	],
+	"layers": [
+		{
+			"name": "Motes",
+			"role": "core",
+			"kind": "particles",
+			"area": true,
+			"amount": 70,
+			"lifetime": 8.0,
+			"preprocess": 8.0,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					0.02,
+					0.06
+				],
+				"gravity": [
+					0,
+					-0.005,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						2,
+						1.2,
+						2
+					]
+				},
+				"scale": [
+					0.5,
+					1.0
+				],
+				"turbulence": {
+					"enabled": true,
+					"strength": 0.15,
+					"scale": 2.0,
+					"speed": 0.1
+				}
+			},
+			"colors": [
+				"#fff4dc00",
+				"#fff4dcff",
+				"#fff4dcff",
+				"#fff4dc00"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "glow",
+				"size": 0.04,
+				"blend": "add"
+			},
+			"position": [
+				0,
+				1.4,
+				0
+			],
+			"bounds": 4.0
+		}
+	]
+}

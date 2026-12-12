@@ -458,7 +458,7 @@ export const analyzeImage = defineTool({
   title: "Measure an image",
   description:
     "Measures an image and names what stands out: luminance (mean, median, 5th and 95th percentile, 16-bin " +
-    "histogram), clipped black and white, contrast (p95 - p5), saturation, average and dominant colours, a grid " +
+    "histogram), clipped black and white, contrast (p95 - p5), saturation (over pixels whose brightest channel is at least 0.1; measured is their share), average and dominant colours, a grid " +
     "of mean luminance per cell, sharpness and noise, and findings such as too dark (mean under 0.12), flat " +
     "(contrast under 0.25), more than 2% clipped white, or a blown-out cell, each with its threshold and a " +
     "suggestion. image is a path (res:// or a file in .godot/mcp_max/); source editor renders the editor's view " +

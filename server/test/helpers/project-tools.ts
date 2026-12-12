@@ -175,11 +175,16 @@ export function addonListing(relative = ""): { dirs: string[]; files: string[] }
   };
 }
 
-/** Case-insensitive, then by code point: the plugin's order. */
+/**
+ * Case-insensitive, then by code point: the order of the plugin
+ * (String.nocasecmp_to) and of the editor file system. Both compare
+ * upper-cased text, so "_" sorts after letters ("fireflies" before
+ * "fire_trail") and "." before them.
+ */
 export function sortNames(names: string[]): string[] {
   return [...names].sort((a, b) => {
-    const la = a.toLowerCase();
-    const lb = b.toLowerCase();
+    const la = a.toUpperCase();
+    const lb = b.toUpperCase();
     if (la !== lb) return la < lb ? -1 : 1;
     return a < b ? -1 : a > b ? 1 : 0;
   });
@@ -189,6 +194,8 @@ export function sortNames(names: string[]): string[] {
 export function addonFileType(name: string): string {
   if (name.endsWith(".gd")) return "GDScript";
   if (name.endsWith(".cfg")) return "TextFile";
+  if (name.endsWith(".gdshader")) return "Shader";
+  if (name.endsWith(".json")) return "JSON";
   return "";
 }
 

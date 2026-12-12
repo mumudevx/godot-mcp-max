@@ -28,7 +28,7 @@ export interface ImageAnalysis {
   luminance: { mean: number; median: number; p5: number; p95: number; histogram: number[] };
   clipped: { black: number; white: number };
   contrast: number;
-  saturation: { mean: number; p95: number };
+  saturation: { mean: number; p95: number; measured: number; min_value: number };
   average_color: string;
   dominant_colors: { color: string; share: number }[];
   grid: number[][];
@@ -53,6 +53,14 @@ export const THRESHOLDS = {
   soft: 0.004,
 } as const;
 
+/**
+ * Saturation is measured only over pixels whose brightest channel is at least
+ * this (of 255, about 0.1): the hue of a nearly black pixel is noise, and its
+ * HSV saturation swings between 0 and 1 on a step of one level.
+ */
+export const SATURATION_MIN_VALUE = 26;
+/** Saturation findings need at least this share of measured pixels. */
+const SATURATION_MIN_SHARE = 0.02;
 /** A pixel is clipped black when every channel is at most this (of 255). */
 const BLACK_LEVEL = 2;
 /** A pixel is clipped white when every channel is at least this. */
@@ -115,6 +123,7 @@ export function analyzePixels(
   const bucketSum = new Float64Array(4096 * 3);
   let sumLuma = 0;
   let sumSaturation = 0;
+  let saturationCount = 0;
   let sumR = 0;
   let sumG = 0;
   let sumB = 0;
@@ -134,9 +143,12 @@ export function analyzePixels(
       histogram[Math.min(HISTOGRAM_BINS - 1, Math.floor(l * HISTOGRAM_BINS))]! += 1;
       const max = Math.max(r, g, b);
       const min = Math.min(r, g, b);
-      const saturation = max === 0 ? 0 : (max - min) / max;
-      sumSaturation += saturation;
-      saturationBins[Math.round(saturation * 255)]! += 1;
+      if (max >= SATURATION_MIN_VALUE) {
+        const saturation = (max - min) / max;
+        sumSaturation += saturation;
+        saturationCount++;
+        saturationBins[Math.round(saturation * 255)]! += 1;
+      }
       sumR += r;
       sumG += g;
       sumB += b;
@@ -207,7 +219,12 @@ export function analyzePixels(
     },
     clipped: { black: round(black / total), white: round(white / total) },
     contrast: round(p95 - p5),
-    saturation: { mean: round(sumSaturation / total), p95: round(percentile(saturationBins, total, 0.95)) },
+    saturation: {
+      mean: saturationCount > 0 ? round(sumSaturation / saturationCount) : 0,
+      p95: saturationCount > 0 ? round(percentile(saturationBins, saturationCount, 0.95)) : 0,
+      measured: round(saturationCount / total),
+      min_value: round(SATURATION_MIN_VALUE / 255, 3),
+    },
     average_color: hex(sumR / total, sumG / total, sumB / total),
     dominant_colors: dominant,
     grid,
@@ -271,16 +288,18 @@ export function findings(a: ImageAnalysis): Finding[] {
       suggestion: "Give the key light more weight against the fill and ambient light, add a rim light, or raise contrast in the environment's adjustments.",
     });
   }
-  if (a.saturation.mean < t.lowSaturation) {
+  if (a.saturation.measured < SATURATION_MIN_SHARE) {
+    // Too few pixels bright enough to carry a colour: no saturation finding.
+  } else if (a.saturation.mean < t.lowSaturation) {
     out.push({
-      what: `The image is almost grey: mean saturation ${a.saturation.mean} (under ${t.lowSaturation}).`,
+      what: `The image is almost grey: mean saturation ${a.saturation.mean} (under ${t.lowSaturation}; over the ${round(a.saturation.measured * 100, 1)}% of pixels bright enough to have a colour).`,
       value: a.saturation.mean,
       threshold: t.lowSaturation,
       suggestion: "If colour is wanted, check material albedo colours, light colours and the environment's saturation adjustment.",
     });
   } else if (a.saturation.mean > t.highSaturation) {
     out.push({
-      what: `Colours are very saturated: mean saturation ${a.saturation.mean} (above ${t.highSaturation}).`,
+      what: `Colours are very saturated: mean saturation ${a.saturation.mean} (above ${t.highSaturation}; over the ${round(a.saturation.measured * 100, 1)}% of pixels bright enough to have a colour).`,
       value: a.saturation.mean,
       threshold: t.highSaturation,
       suggestion: "Lower the environment's saturation adjustment or the albedo and light colour saturation.",

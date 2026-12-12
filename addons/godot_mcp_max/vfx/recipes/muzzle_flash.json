@@ -1,0 +1,224 @@
+{
+	"title": "Muzzle flash",
+	"category": "impact",
+	"dimension": "3d",
+	"description": "The burst at the end of a gun barrel: a star of flame thrown forward, a bright flash of light and a wisp of smoke. Fires along -Z, the forward direction of a Godot node: put it at the barrel's tip as a child of the gun.",
+	"one_shot": true,
+	"duration": 0.7,
+	"palette": [
+		"#ffb04a",
+		"#8a8682"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Flash",
+			"role": "core",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					0.7,
+					0.7
+				]
+			},
+			"shader": "soft_glow",
+			"params": {
+				"tint": "#ffd890",
+				"intensity": 0.0,
+				"falloff": 2.0,
+				"core_size": 0.15
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"palette": 0,
+			"cull_margin": 0.7,
+			"position": [
+				0,
+				0,
+				-0.15
+			]
+		},
+		{
+			"name": "Flame",
+			"role": "secondary",
+			"kind": "particles",
+			"amount": 10,
+			"lifetime": 0.07,
+			"explosiveness": 1.0,
+			"settings": {
+				"direction": [
+					0,
+					0,
+					-1
+				],
+				"spread": 14,
+				"velocity": [
+					5.0,
+					9.0
+				],
+				"gravity": [
+					0,
+					0,
+					0
+				],
+				"emission_shape": "point",
+				"scale": [
+					0.6,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						1.0
+					],
+					[
+						1,
+						0.4
+					]
+				]
+			},
+			"colors": [
+				"#ffffff",
+				"#ffd070",
+				"#ff7a20"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": 0.3,
+				"blend": "add"
+			},
+			"bounds": 1.0
+		},
+		{
+			"name": "Smoke",
+			"role": "smoke",
+			"kind": "particles",
+			"palette": 1,
+			"amount": 6,
+			"lifetime": 0.7,
+			"explosiveness": 0.9,
+			"settings": {
+				"direction": [
+					0,
+					0,
+					-1
+				],
+				"spread": 20,
+				"velocity": [
+					0.6,
+					1.2
+				],
+				"damping": [
+					1.0,
+					1.5
+				],
+				"gravity": [
+					0,
+					0.4,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.03
+				},
+				"scale": [
+					0.7,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						0.4
+					],
+					[
+						1,
+						1.5
+					]
+				]
+			},
+			"colors": [
+				"#8a8682",
+				"#a8a4a0"
+			],
+			"alpha_fade": "in_out",
+			"draw": {
+				"shape": "soft",
+				"size": 0.35,
+				"blend": "mix"
+			},
+			"lit": true,
+			"position": [
+				0,
+				0,
+				-0.1
+			],
+			"bounds": 1.5
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#ffb060",
+			"energy": 0.0,
+			"range": 4.0,
+			"position": [
+				0,
+				0,
+				-0.2
+			]
+		}
+	],
+	"animation": {
+		"length": 0.12,
+		"tracks": [
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						7.0
+					],
+					[
+						0.04,
+						3.0
+					],
+					[
+						0.1,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Flash",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						3.5
+					],
+					[
+						0.03,
+						2.0
+					],
+					[
+						0.07,
+						0.0
+					]
+				]
+			}
+		]
+	}
+}

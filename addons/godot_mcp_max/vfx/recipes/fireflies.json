@@ -1,0 +1,107 @@
+{
+	"title": "Fireflies",
+	"category": "ambient",
+	"dimension": "3d",
+	"description": "Fireflies wandering over grass at dusk, each glowing up and fading at its own pace: gardens, forests, night meadows. Fills a box around the node.",
+	"one_shot": false,
+	"duration": 5.0,
+	"palette": [
+		"#c8ff50"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"params": [
+		{
+			"name": "area",
+			"type": "float",
+			"default": 6.0,
+			"description": "Width of the area they wander over, in metres."
+		}
+	],
+	"layers": [
+		{
+			"name": "Flies",
+			"role": "core",
+			"kind": "particles",
+			"area": true,
+			"amount": 24,
+			"lifetime": 5.0,
+			"preprocess": 5.0,
+			"settings": {
+				"direction": [
+					1,
+					0,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					0.1,
+					0.3
+				],
+				"gravity": [
+					0,
+					0,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						3,
+						0.6,
+						3
+					]
+				},
+				"scale": [
+					0.7,
+					1.0
+				],
+				"turbulence": {
+					"enabled": true,
+					"strength": 1.2,
+					"scale": 1.5,
+					"speed": 0.3,
+					"influence": [
+						0.2,
+						0.3
+					]
+				},
+				"lifetime_randomness": 0.4
+			},
+			"colors": [
+				"#e0ff8000",
+				"#e0ff80ff",
+				"#d0ff6020",
+				"#e0ff80ff",
+				"#e0ff8000"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "glow",
+				"size": 0.12,
+				"blend": "add"
+			},
+			"position": [
+				0,
+				0.9,
+				0
+			],
+			"bounds": 5.0
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#c8ff60",
+			"energy": 0.3,
+			"range": 4.0,
+			"position": [
+				0,
+				1.0,
+				0
+			]
+		}
+	]
+}

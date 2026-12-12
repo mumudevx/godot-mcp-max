@@ -519,8 +519,10 @@ func capture_time_sequence(params: Dictionary) -> Variant:
 	var target: Node3D = common["target"]
 	var holder: Node = common["holder"]
 	var targets: Array[Node] = []
+	# Particles and players inside an instanced scene count too (an effect
+	# saved as its own scene): their values are put back like the rest.
 	for found: Node in EffectTime.collect(holder):
-		if found == root or SceneAccess.belongs_to_scene(root, found):
+		if found == root or root.is_ancestor_of(found):
 			targets.append(found)
 	if targets.is_empty():
 		return Errors.invalid_params(

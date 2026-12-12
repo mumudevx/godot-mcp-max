@@ -1,0 +1,159 @@
+{
+	"title": "Dust 2D",
+	"category": "2d",
+	"dimension": "2d",
+	"description": "A puff of dust thrown out along the ground to both sides: landings, dashes, skids and things falling on the floor in a side view. Sits on the ground at the node.",
+	"one_shot": true,
+	"duration": 0.9,
+	"palette": [
+		"#c8b494"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Left",
+			"role": "core",
+			"kind": "particles",
+			"amount": 8,
+			"lifetime": 0.8,
+			"explosiveness": 0.9,
+			"settings": {
+				"direction": [
+					-1,
+					0.25,
+					0
+				],
+				"spread": 18,
+				"velocity": [
+					1.5,
+					3.0
+				],
+				"damping": [
+					3.0,
+					4.0
+				],
+				"gravity": [
+					0,
+					0.5,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.1
+				},
+				"scale": [
+					0.7,
+					1.1
+				],
+				"scale_curve": [
+					[
+						0,
+						0.4
+					],
+					[
+						0.3,
+						1.0
+					],
+					[
+						1,
+						1.3
+					]
+				],
+				"angular_velocity": [
+					-60,
+					60
+				]
+			},
+			"colors": [
+				"#b8a484",
+				"#d0c0a4"
+			],
+			"alpha_fade": "in_out",
+			"draw": {
+				"shape": "soft",
+				"size": 0.7,
+				"blend": "mix"
+			},
+			"position": [
+				0,
+				0.2
+			],
+			"bounds": 3.0
+		},
+		{
+			"name": "Right",
+			"role": "core",
+			"kind": "particles",
+			"amount": 8,
+			"lifetime": 0.8,
+			"explosiveness": 0.9,
+			"seed": 2,
+			"settings": {
+				"direction": [
+					1,
+					0.25,
+					0
+				],
+				"spread": 18,
+				"velocity": [
+					1.5,
+					3.0
+				],
+				"damping": [
+					3.0,
+					4.0
+				],
+				"gravity": [
+					0,
+					0.5,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.1
+				},
+				"scale": [
+					0.7,
+					1.1
+				],
+				"scale_curve": [
+					[
+						0,
+						0.4
+					],
+					[
+						0.3,
+						1.0
+					],
+					[
+						1,
+						1.3
+					]
+				],
+				"angular_velocity": [
+					-60,
+					60
+				]
+			},
+			"colors": [
+				"#b8a484",
+				"#d0c0a4"
+			],
+			"alpha_fade": "in_out",
+			"draw": {
+				"shape": "soft",
+				"size": 0.7,
+				"blend": "mix"
+			},
+			"position": [
+				0,
+				0.2
+			],
+			"bounds": 3.0
+		}
+	]
+}

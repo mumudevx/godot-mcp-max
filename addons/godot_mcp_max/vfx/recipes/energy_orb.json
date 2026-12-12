@@ -1,0 +1,203 @@
+{
+	"title": "Energy orb",
+	"category": "magic",
+	"dimension": "3d",
+	"description": "A ball of crackling energy that hums with light: a hot core, a shell of flowing energy and sparks circling it. For magic projectiles, power cells, wisps and boss weak points.",
+	"one_shot": false,
+	"duration": 1.0,
+	"palette": [
+		"#40a0ff"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Core",
+			"role": "core",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1.6,
+					1.6
+				]
+			},
+			"shader": "soft_glow",
+			"params": {
+				"tint": "#70c0ff",
+				"intensity": 1.4,
+				"falloff": 2.6,
+				"core_size": 0.14
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"palette": 0,
+			"cull_margin": 1.6
+		},
+		{
+			"name": "Shell",
+			"role": "shell",
+			"kind": "mesh",
+			"mesh": {
+				"type": "sphere",
+				"radius": 0.35,
+				"segments": 32,
+				"rings": 16
+			},
+			"shader": "energy_scroll",
+			"params": {
+				"tint": "#3090ff",
+				"edge_color": "#e0f0ff",
+				"intensity": 1.3,
+				"speed": [
+					0.25,
+					-0.35
+				],
+				"scale": [
+					2.0,
+					1.0
+				],
+				"end_fade": 0.0,
+				"coverage": 0.5
+			},
+			"color_params": [
+				"tint",
+				"edge_color"
+			],
+			"intensity_params": [
+				"intensity"
+			]
+		},
+		{
+			"name": "Sparks",
+			"role": "secondary",
+			"kind": "particles",
+			"amount": 16,
+			"lifetime": 0.8,
+			"preprocess": 1.0,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					0.2,
+					0.5
+				],
+				"gravity": [
+					0,
+					0,
+					0
+				],
+				"tangential_accel": [
+					3.0,
+					5.0
+				],
+				"radial_accel": [
+					-1.0,
+					-0.5
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.45
+				},
+				"scale": [
+					0.5,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.2,
+						1.0
+					],
+					[
+						1,
+						0.0
+					]
+				]
+			},
+			"colors": [
+				"#ffffff",
+				"#80c8ff",
+				"#2060ff"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": 0.07,
+				"blend": "add"
+			},
+			"node": {
+				"local_coords": true
+			},
+			"bounds": 1.5
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#60b0ff",
+			"energy": 1.5,
+			"range": 3.0
+		}
+	],
+	"animation": {
+		"length": 0.5,
+		"loop": true,
+		"tracks": [
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"smooth": true,
+				"keys": [
+					[
+						0,
+						1.5
+					],
+					[
+						0.25,
+						1.9
+					],
+					[
+						0.5,
+						1.5
+					]
+				]
+			},
+			{
+				"layer": "Core",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"smooth": true,
+				"keys": [
+					[
+						0,
+						1.4
+					],
+					[
+						0.25,
+						1.7
+					],
+					[
+						0.5,
+						1.4
+					]
+				]
+			}
+		]
+	}
+}

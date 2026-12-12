@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics) M8 (without an editor: headless scene, script and GUT test runs, export presets, release, debug, pack and patch exports) and M9a (look development: rendering what the game draws from several views, over time and before and after, measuring images, checking shaders, light rigs and look presets). Two hundred tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics) M8 (without an editor: headless scene, script and GUT test runs, export presets, release, debug, pack and patch exports), M9a (look development: rendering what the game draws from several views, over time and before and after, measuring images, checking shaders, light rigs and look presets) and M9b (a shader and effect library: shader templates, full-screen post effects and ready effects built as scenes). Two hundred and six tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -317,6 +317,17 @@ In the `lookdev` toolset, seeing and changing how a 3D scene looks (see [docs/wi
 | `validate_shader` | Compiles a shader, material or inline code without the shader editor (headless too): errors with lines and included files, unused declarations, uniforms, varyings, functions. |
 | `setup_light_rig` | Adds a three-point, studio, outdoor, rim or moonlight rig placed and scaled around a node; one undo step. |
 | `apply_look_preset` | Applies one of seven looks (environment and sun) at a strength, skipping and naming what the renderer cannot draw; one undo step. |
+
+In the `vfx` toolset, a library of shaders and effects (see [docs/wiki/VFX.md](docs/wiki/VFX.md)). What it writes into the project is plain Godot content (commented shaders, effect scenes with a small controller script, textures made by code) that needs nothing from the addon when the game runs:
+
+| Tool | What it does |
+|---|---|
+| `list_shader_templates` | Lists 38 shader templates (surfaces, stylized, effects, water, 2D sprites, post effects) with their parameters and renderer support; no editor needed. |
+| `create_shader_from_template` | Writes a template as a `.gdshader`, optionally with a material saved or put on a node (override, overlay, next pass, a surface, a 2D node); one undo step. |
+| `add_post_process` | Adds vignette, chromatic aberration, film grain, pixelate, color grade, CRT, blur, edge outline or underwater to one ordered full-screen stack; one undo step. |
+| `list_vfx_recipes` | Lists 28 effect recipes (impacts, fire, magic, weather, ambience, 2D) with their parts and parameters; no editor needed. |
+| `create_vfx` | Builds a recipe as its own scene with a controller (`play()`, `finished`, auto-free) and places it, replacing what the renderer cannot draw; one undo step. |
+| `set_vfx_params` | Changes an effect's size, colour, brightness, duration or particle count across all its layers, keeping values changed by hand. |
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept; `{"$new": "Class", "properties": {...}}` creates a new resource wherever a resource is accepted.
 

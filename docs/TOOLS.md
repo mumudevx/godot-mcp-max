@@ -217,6 +217,12 @@ Tools the parity list does not have.
 | `validate_shader` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md) |
 | `setup_light_rig` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md) |
 | `apply_look_preset` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md) |
+| `list_shader_templates` | VFX | M9b | stable | [wiki](wiki/VFX.md); works without an editor |
+| `create_shader_from_template` | VFX | M9b | stable | [wiki](wiki/VFX.md) |
+| `add_post_process` | VFX | M9b | stable | [wiki](wiki/VFX.md); the effects show in the running game |
+| `list_vfx_recipes` | VFX | M9b | stable | [wiki](wiki/VFX.md); works without an editor |
+| `create_vfx` | VFX | M9b | stable | [wiki](wiki/VFX.md) |
+| `set_vfx_params` | VFX | M9b | stable | [wiki](wiki/VFX.md) |
 
 ## Count by milestone
 
@@ -233,4 +239,4 @@ Tools the parity list does not have.
 | M8 | 14 |
 | Total | 197 |
 
-Beyond parity: 9 tools (M7a: 1, M9a: 8). Stable tools the server lists: 200 (the parity list's 197 less its 6 deferred tools, plus the 9 beyond parity).
+Beyond parity: 15 tools (M7a: 1, M9a: 8, M9b: 6). Stable tools the server lists: 206 (the parity list's 197 less its 6 deferred tools, plus the 15 beyond parity).

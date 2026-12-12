@@ -116,7 +116,8 @@ func time_capture(params: Dictionary) -> Variant:
 		var alive: int = 0
 		var has_particles: bool = false
 		for target: Node in targets:
-			if EffectTime.is_particles(target):
+			# A one-shot effect may free itself while it is captured.
+			if is_instance_valid(target) and EffectTime.is_particles(target):
 				has_particles = true
 				alive += EffectTime.estimate_alive(target, actual)
 		if has_particles:

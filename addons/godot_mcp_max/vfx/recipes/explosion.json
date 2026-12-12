@@ -1,0 +1,464 @@
+{
+	"title": "Explosion",
+	"category": "impact",
+	"dimension": "3d",
+	"description": "A fireball with a blinding flash, a ball of fire that rolls up into dark smoke, sparks thrown out on arcs, a shockwave ring along the ground and a scorch mark left behind. For grenades, barrels, rockets and destroyed things.",
+	"one_shot": true,
+	"duration": 2.4,
+	"palette": [
+		"#ff8a2a",
+		"#5a524c"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "partial"
+	},
+	"renderer_notes": "Compatibility draws no decals, so the scorch mark is left out there.",
+	"params": [
+		{
+			"name": "scorch",
+			"type": "bool",
+			"default": true,
+			"description": "Leave a scorch mark on the ground (a Decal; not drawn on Compatibility)."
+		}
+	],
+	"layers": [
+		{
+			"name": "Flash",
+			"role": "flash",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					4.0,
+					4.0
+				]
+			},
+			"shader": "soft_glow",
+			"params": {
+				"tint": "#ffc070",
+				"intensity": 0.0,
+				"falloff": 1.8,
+				"core_size": 0.12
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"palette": 0,
+			"cull_margin": 4.0,
+			"position": [
+				0,
+				0.6,
+				0
+			]
+		},
+		{
+			"name": "Fire",
+			"role": "core",
+			"kind": "particles",
+			"amount": 30,
+			"lifetime": 1.0,
+			"explosiveness": 0.92,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					2.0,
+					4.5
+				],
+				"damping": [
+					4.0,
+					6.0
+				],
+				"gravity": [
+					0,
+					1.8,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.35
+				},
+				"scale": [
+					0.7,
+					1.3
+				],
+				"scale_curve": [
+					[
+						0,
+						0.5
+					],
+					[
+						0.15,
+						1.0
+					],
+					[
+						1,
+						0.7
+					]
+				],
+				"angular_velocity": [
+					-60,
+					60
+				],
+				"lifetime_randomness": 0.3
+			},
+			"colors": [
+				"#ffeec0d8",
+				"#ffb040c8",
+				"#ff5a18a0",
+				"#30140c00"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "soft",
+				"size": 1.4,
+				"blend": "add"
+			},
+			"soft": true,
+			"position": [
+				0,
+				0.6,
+				0
+			],
+			"bounds": 3.5
+		},
+		{
+			"name": "Smoke",
+			"role": "smoke",
+			"kind": "particles",
+			"palette": 1,
+			"amount": 26,
+			"lifetime": 2.3,
+			"explosiveness": 0.7,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					1.2,
+					2.6
+				],
+				"damping": [
+					2.0,
+					3.0
+				],
+				"gravity": [
+					0,
+					1.0,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.45
+				},
+				"scale": [
+					0.8,
+					1.3
+				],
+				"scale_curve": [
+					[
+						0,
+						0.5
+					],
+					[
+						0.3,
+						1.0
+					],
+					[
+						1,
+						1.8
+					]
+				],
+				"angular_velocity": [
+					-20,
+					20
+				],
+				"turbulence": {
+					"enabled": true,
+					"strength": 0.4,
+					"scale": 2.0,
+					"speed": 0.3
+				}
+			},
+			"colors": [
+				"#1e1b1a00",
+				"#2a2624e8",
+				"#3e3936c0",
+				"#5a545000"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "soft",
+				"size": 2.0,
+				"blend": "mix"
+			},
+			"soft": true,
+			"lit": true,
+			"position": [
+				0,
+				0.8,
+				0
+			],
+			"bounds": 5.0
+		},
+		{
+			"name": "Sparks",
+			"role": "sparks",
+			"kind": "particles",
+			"amount": 32,
+			"lifetime": 1.1,
+			"explosiveness": 1.0,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 100,
+				"velocity": [
+					6.0,
+					12.0
+				],
+				"damping": [
+					1.0,
+					2.0
+				],
+				"gravity": [
+					0,
+					-9.8,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.2
+				},
+				"scale": [
+					0.6,
+					1.0
+				],
+				"lifetime_randomness": 0.5
+			},
+			"colors": [
+				"#ffffff",
+				"#ffd27a",
+				"#ff7a1a"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": [
+					0.06,
+					0.45
+				],
+				"blend": "add",
+				"streak": true
+			},
+			"position": [
+				0,
+				0.6,
+				0
+			],
+			"bounds": 8.0
+		},
+		{
+			"name": "Shockwave",
+			"role": "shockwave",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1,
+					1
+				],
+				"orientation": "y"
+			},
+			"shader": "shockwave",
+			"scale": 7.0,
+			"position": [
+				0,
+				0.05,
+				0
+			],
+			"params": {
+				"tint": "#ffb060",
+				"intensity": 1.6,
+				"progress": 1.0,
+				"edge_width": 0.06,
+				"breakup": 0.5
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			]
+		},
+		{
+			"name": "Scorch",
+			"role": "scorch",
+			"kind": "decal",
+			"if": "scorch",
+			"size": [
+				3.2,
+				1.2,
+				3.2
+			],
+			"palette": 1,
+			"color": "#ffffff00",
+			"texture": {
+				"type": "gradient",
+				"fill": "radial",
+				"from": [
+					0.5,
+					0.5
+				],
+				"to": [
+					1.0,
+					0.5
+				],
+				"width": 128,
+				"height": 128,
+				"colors": [
+					"#0a0806f0",
+					"#14100cc0",
+					"#1a140e00"
+				],
+				"offsets": [
+					0.0,
+					0.45,
+					1.0
+				]
+			},
+			"renderers": {
+				"compatibility": "skip"
+			},
+			"renderer_reason": "Compatibility does not draw decals."
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#ffa050",
+			"energy": 0.0,
+			"range": 9.0,
+			"position": [
+				0,
+				1.0,
+				0
+			]
+		}
+	],
+	"animation": {
+		"length": 2.4,
+		"tracks": [
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						14.0
+					],
+					[
+						0.08,
+						8.0
+					],
+					[
+						0.35,
+						2.5
+					],
+					[
+						0.9,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Flash",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						4.0
+					],
+					[
+						0.06,
+						3.0
+					],
+					[
+						0.25,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Flash",
+				"property": "scale",
+				"keys": [
+					[
+						0,
+						0.6
+					],
+					[
+						0.1,
+						1.0
+					],
+					[
+						0.25,
+						1.2
+					]
+				]
+			},
+			{
+				"layer": "Shockwave",
+				"property": "shader:progress",
+				"keys": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.7,
+						1.0
+					]
+				]
+			},
+			{
+				"layer": "Scorch",
+				"property": "modulate",
+				"keys": [
+					[
+						0,
+						"#ffffff00"
+					],
+					[
+						0.15,
+						"#ffffffff"
+					],
+					[
+						1.8,
+						"#ffffffff"
+					],
+					[
+						2.4,
+						"#ffffff00"
+					]
+				]
+			}
+		]
+	}
+}

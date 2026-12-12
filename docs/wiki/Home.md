@@ -2,7 +2,7 @@
 
 godot-mcp-max connects MCP clients to a live Godot 4 editor: an editor plugin (`addons/godot_mcp_max`) and an MCP server (`server/`) that talk over a local, token-protected WebSocket.
 
-Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b, M6a, M6b, M7a, M7b, M8 and M9a. Two hundred tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing`, `animation`, `physics`, `navigation`, `audio`, `tilemap`, `ui`, `batch`, `analysis`, `headless`, `export` and `lookdev` toolsets. The `headless` and `export` tools need no editor: the server runs Godot itself (see [Headless](Headless.md#no-editor-needed)). The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames` and the look-dev captures) need a windowed editor or game: a headless one draws nothing.
+Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b, M6a, M6b, M7a, M7b, M8, M9a and M9b. Two hundred and six tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing`, `animation`, `physics`, `navigation`, `audio`, `tilemap`, `ui`, `batch`, `analysis`, `headless`, `export`, `lookdev` and `vfx` toolsets. The `headless` and `export` tools need no editor: the server runs Godot itself (see [Headless](Headless.md#no-editor-needed)). The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames` and the look-dev captures) need a windowed editor or game: a headless one draws nothing.
 
 ## Pages
 
@@ -29,6 +29,7 @@ Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b
 - [Headless](Headless.md): running Godot without an editor (how the server finds Godot and the export templates, timeouts, stopping by process id, parsed errors, what an open editor sees), then the tools `get_godot_executable`, `run_headless_scene`, `run_headless_script` and `run_gut_tests`.
 - [Export](Export.md): export presets, templates and masked credentials, then the tools `list_export_presets`, `get_export_info`, `export_project` and `export_patch_pck`, and a CI example (import, run tests, export a pack).
 - [Lookdev](Lookdev.md): how the captures render what the game draws (no editor overlays, no preview sun or sky, a neutral studio on request, nothing left changed), then the capture tools `capture_view_set`, `capture_turntable`, `capture_time_sequence` and `capture_comparison`, the measuring tool `analyze_image` (display values, thresholds of its findings), `validate_shader`, `setup_light_rig` and `apply_look_preset`, and a worked example from a dark scene to a lit, compared one.
+- [VFX](VFX.md): the shader and effect library: what the tools write into the project (plain shaders, effect scenes with a small controller, post effects), renderer support and fallbacks, the parameter names, then `list_shader_templates`, `create_shader_from_template`, `add_post_process`, `list_vfx_recipes`, `create_vfx` and `set_vfx_params`, the catalogue of 38 templates and 28 recipes, and three worked examples.
 - [Values](Values.md): how Godot values (vectors, colors, resources, nodes, ...) appear in results, and how tools read the values you send, including new resources with `$new`.
 
 ## Toolsets
@@ -58,5 +59,6 @@ Tools are grouped into toolsets so a client sees only the groups it needs. Pick 
 | `headless` | `get_godot_executable`, `run_headless_scene`, `run_headless_script`, `run_gut_tests` | Scenes, GDScript and GUT tests in a headless Godot the server starts, no editor needed (M8) |
 | `export` | `list_export_presets`, `get_export_info`, `export_project`, `export_patch_pck` | Export presets, release, debug, pack and patch exports, no editor needed (M8) |
 | `lookdev` | `capture_view_set`, `capture_turntable`, `capture_time_sequence`, `capture_comparison`, `analyze_image`, `validate_shader`, `setup_light_rig`, `apply_look_preset` | Seeing, measuring and changing how a 3D scene looks: view sets, turntables, effects over time, comparisons, image measurements, shader checks, light rigs and look presets (M9a) |
+| `vfx` | `list_shader_templates`, `create_shader_from_template`, `add_post_process`, `list_vfx_recipes`, `create_vfx`, `set_vfx_params` | The shader and effect library: shader templates for surfaces, stylized looks, effects, water and 2D sprites, full-screen post effects, and ready effects (impacts, fire, magic, weather, ambience, 2D) built as scenes and tuned as a whole (M9b) |
 
 Only tools whose status is `stable` are listed by the server. See [docs/TOOLS.md](../TOOLS.md) for the full tracker.

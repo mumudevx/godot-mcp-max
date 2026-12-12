@@ -89,6 +89,21 @@ describe("analyzePixels", () => {
     expect(blown.map((f) => f.where)).toEqual(["row 4, column 4 (bottom right)"]);
   });
 
+  it("saturation ignores pixels too dark to have a colour, and says how many it measured", () => {
+    // Nearly black with a faint colour cast: HSV saturation of such pixels is
+    // high (1/3 = 0.67, 0/6 = 1) but meaningless.
+    const dark = analyzePixels(image(32, 32, (x) => (x % 2 === 0 ? [6, 0, 0, 255] : [3, 1, 0, 255])), 32, 32);
+    expect(dark.saturation).toMatchObject({ mean: 0, p95: 0, measured: 0, min_value: 0.102 });
+    expect(whats(dark.findings)).not.toContain("saturated");
+    expect(whats(dark.findings)).not.toContain("almost grey");
+    expect(whats(dark.findings)).toContain("too dark");
+    // A dark frame with a small, bright, saturated object: only the object is measured.
+    const mixed = analyzePixels(image(10, 10, (x, y) => (x < 5 && y < 2 ? [255, 0, 0, 255] : [4, 0, 1, 255])), 10, 10);
+    expect(mixed.saturation).toMatchObject({ mean: 1, p95: 1, measured: 0.1 });
+    expect(whats(mixed.findings)).toContain("very saturated");
+    expect(whats(mixed.findings)).toContain("10% of pixels bright enough");
+  });
+
   it("measures only the region when one is given", () => {
     const pixels = image(20, 20, (x) => (x < 10 ? [0, 0, 0, 255] : [255, 255, 255, 255]));
     const a = analyzePixels(pixels, 20, 20, { region: { x: 10, y: 0, width: 10, height: 20 } });

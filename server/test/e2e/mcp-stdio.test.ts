@@ -220,6 +220,7 @@ const LOOKDEV_TOOL_NAMES = [
   "setup_light_rig",
   "validate_shader",
 ];
+const VFX_TOOL_NAMES = ["add_post_process", "create_shader_from_template", "create_vfx", "list_shader_templates", "list_vfx_recipes", "set_vfx_params"];
 const UI_TOOL_NAMES = ["add_virtual_joystick", "create_theme", "get_theme_info", "set_theme_color", "set_theme_constant", "set_theme_font_size", "set_theme_stylebox", "setup_control"];
 
 const RESOURCE_TOOL_NAMES = ["create_resource", "edit_resource", "get_resource_preview", "read_resource", "wait_for_import"];
@@ -249,13 +250,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the two hundred stable tools, with input schemas", async () => {
+  it("tools/list returns exactly the two hundred and six stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES, ...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES, ...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES, ...BATCH_TOOL_NAMES, ...ANALYSIS_TOOL_NAMES, ...HEADLESS_TOOL_NAMES, ...EXPORT_TOOL_NAMES, ...LOOKDEV_TOOL_NAMES].sort(),
+      [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES, ...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES, ...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES, ...BATCH_TOOL_NAMES, ...ANALYSIS_TOOL_NAMES, ...HEADLESS_TOOL_NAMES, ...EXPORT_TOOL_NAMES, ...LOOKDEV_TOOL_NAMES, ...VFX_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(200);
+    expect(tools).toHaveLength(206);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -342,6 +343,8 @@ describe("MCP over stdio against a real editor", () => {
     expect((await headless.listTools()).tools.map((t) => t.name).sort()).toEqual([...HEADLESS_TOOL_NAMES, ...EXPORT_TOOL_NAMES].sort());
     const lookdev = await connectClient(["--toolsets", "lookdev"]);
     expect((await lookdev.listTools()).tools.map((t) => t.name).sort()).toEqual(LOOKDEV_TOOL_NAMES);
+    const vfx = await connectClient(["--toolsets", "vfx"]);
+    expect((await vfx.listTools()).tools.map((t) => t.name).sort()).toEqual(VFX_TOOL_NAMES);
   });
 
   it("wait_for_editor with a 2 s timeout and no editor names the missing endpoint file", async () => {

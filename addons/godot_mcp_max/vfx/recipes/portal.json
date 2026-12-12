@@ -1,0 +1,174 @@
+{
+	"title": "Portal",
+	"category": "magic",
+	"dimension": "3d",
+	"description": "A standing doorway of swirling energy with sparks pulled into it and a glow on its surroundings: teleporters, rifts, level exits and summoning gates. Faces +Z, 2.4 m across.",
+	"one_shot": false,
+	"duration": 1.2,
+	"palette": [
+		"#9a50ff"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Swirl",
+			"role": "core",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					2.4,
+					2.4
+				]
+			},
+			"shader": "portal_swirl",
+			"position": [
+				0,
+				1.3,
+				0
+			],
+			"params": {
+				"tint": "#8a40ff",
+				"edge_color": "#e0c8ff",
+				"core_color": "#0a0216",
+				"intensity": 1.6,
+				"speed": 0.2,
+				"twist": 3.5,
+				"edge_width": 0.1
+			},
+			"color_params": [
+				"tint",
+				"edge_color",
+				"core_color"
+			],
+			"intensity_params": [
+				"intensity"
+			]
+		},
+		{
+			"name": "Inflow",
+			"role": "secondary",
+			"kind": "particles",
+			"amount": 40,
+			"lifetime": 1.2,
+			"preprocess": 1.2,
+			"settings": {
+				"direction": [
+					0,
+					0,
+					1
+				],
+				"spread": 10,
+				"velocity": [
+					0.0,
+					0.1
+				],
+				"gravity": [
+					0,
+					0,
+					0
+				],
+				"radial_accel": [
+					-2.2,
+					-1.6
+				],
+				"tangential_accel": [
+					1.0,
+					1.5
+				],
+				"emission_shape": {
+					"shape": "ring",
+					"radius": 1.25,
+					"inner_radius": 1.1,
+					"height": 0.02,
+					"axis": [
+						0,
+						0,
+						1
+					]
+				},
+				"scale": [
+					0.6,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.2,
+						1.0
+					],
+					[
+						1,
+						0.2
+					]
+				]
+			},
+			"colors": [
+				"#ffffff",
+				"#c8a0ff",
+				"#7a30ff"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": 0.08,
+				"blend": "add"
+			},
+			"position": [
+				0,
+				1.3,
+				0.05
+			],
+			"node": {
+				"local_coords": true
+			},
+			"bounds": 2.0
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#a060ff",
+			"energy": 2.0,
+			"range": 5.0,
+			"position": [
+				0,
+				1.3,
+				0.5
+			]
+		}
+	],
+	"animation": {
+		"length": 2.4,
+		"loop": true,
+		"tracks": [
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"smooth": true,
+				"keys": [
+					[
+						0,
+						2.0
+					],
+					[
+						1.2,
+						2.6
+					],
+					[
+						2.4,
+						2.0
+					]
+				]
+			}
+		]
+	}
+}

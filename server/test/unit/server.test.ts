@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the two hundred stable tools with input schemas", async () => {
+  it("lists the two hundred and six stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -265,6 +265,12 @@ describe("MCP server over the fake editor", () => {
       "validate_shader",
       "setup_light_rig",
       "apply_look_preset",
+      "list_shader_templates",
+      "create_shader_from_template",
+      "add_post_process",
+      "list_vfx_recipes",
+      "create_vfx",
+      "set_vfx_params",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);
@@ -700,5 +706,33 @@ describe("MCP server over the fake editor", () => {
     const dup = defineTool({ name: "get_project_info", toolset: "core", status: "stable", title: "d", description: "d", input: z.object({}), handler: async () => ({}) });
     const editor = new EditorClient({ locateProject: () => "/nowhere" });
     expect(() => createServer(config(), { editor, tools: [dup, dup] })).toThrow(/Duplicate tool name/);
+  });
+});
+
+describe("the VFX library tools without an editor call", () => {
+  it("list_shader_templates and list_vfx_recipes filter the library; the create tools forward their defaults", async () => {
+    const { client, fake } = await connect();
+    const structured = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
+      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+      expect(result.isError, JSON.stringify(result)).toBeFalsy();
+      return result.structuredContent as Record<string, unknown>;
+    };
+    const post = (await structured("list_shader_templates", { for: "post" })) as { templates: Array<{ name: string; category: string }>; total: number };
+    expect(post.total).toBe(9);
+    expect(post.templates.every((t) => t.category === "post")).toBe(true);
+    const water = (await structured("list_shader_templates", { query: "water" })) as { templates: Array<{ name: string }> };
+    expect(water.templates.map((t) => t.name)).toEqual(expect.arrayContaining(["water_simple", "water_stylized"]));
+    const twoD = (await structured("list_vfx_recipes", { for: "2d" })) as { recipes: Array<{ name: string; dimension: string }>; total: number };
+    expect(twoD.total).toBe(7);
+    expect(twoD.recipes.every((r) => r.dimension === "2d")).toBe(true);
+    const fire = (await structured("list_vfx_recipes", { category: "fire" })) as { recipes: Array<{ name: string }> };
+    expect(fire.recipes.map((r) => r.name).sort()).toEqual(["campfire", "fire_trail", "torch"]);
+    expect(fake.requests.filter((r) => r.method.startsWith("list_"))).toEqual([]);
+    for (const method of ["create_shader_from_template", "create_vfx"]) fake.on(method, (params) => ({ result: { echoed: params } }));
+    expect((await structured("create_shader_from_template", { template: "toon" })).echoed).toEqual({ template: "toon", overwrite: false });
+    expect((await structured("create_vfx", { recipe: "torch" })).echoed).toEqual({ recipe: "torch", overwrite: false });
+    const bad = (await client.callTool({ name: "list_vfx_recipes", arguments: { category: "ui_2d" } })) as CallToolResult;
+    expect(bad.isError).toBe(true);
+    expect(JSON.stringify(bad.content)).toContain("category");
   });
 });

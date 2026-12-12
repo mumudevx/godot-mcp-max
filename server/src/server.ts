@@ -40,6 +40,7 @@ import { ANALYSIS_TOOLS } from "./tools/analysis.js";
 import { HEADLESS_TOOLS } from "./tools/headless.js";
 import { EXPORT_TOOLS } from "./tools/export.js";
 import { LOOKDEV_TOOLS } from "./tools/lookdev.js";
+import { VFX_TOOLS } from "./tools/vfx.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -77,6 +78,7 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   ...HEADLESS_TOOLS,
   ...EXPORT_TOOLS,
   ...LOOKDEV_TOOLS,
+  ...VFX_TOOLS,
 ];
 
 export interface CreateServerOptions {

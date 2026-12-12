@@ -1,0 +1,129 @@
+{
+	"title": "Rain 2D",
+	"category": "2d",
+	"dimension": "2d",
+	"description": "Rain slanting across a 2D scene with splashes along the ground line: put the node at the ground under the middle of the view; area sets the width covered.",
+	"one_shot": false,
+	"duration": 0.8,
+	"palette": [
+		"#b8c8e0"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"params": [
+		{
+			"name": "area",
+			"type": "float",
+			"default": 32.0,
+			"description": "Width covered, in metres (40 pixels each)."
+		}
+	],
+	"layers": [
+		{
+			"name": "Drops",
+			"role": "core",
+			"kind": "particles",
+			"area": true,
+			"amount": 260,
+			"lifetime": 0.8,
+			"preprocess": 1.0,
+			"settings": {
+				"direction": [
+					0.15,
+					-1,
+					0
+				],
+				"spread": 2,
+				"velocity": [
+					16.0,
+					20.0
+				],
+				"gravity": [
+					0,
+					-6.0,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						16,
+						0.1,
+						0.1
+					]
+				},
+				"scale": [
+					0.7,
+					1.0
+				]
+			},
+			"colors": [
+				"#c8d8f0a0",
+				"#b8c8e080"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "glow",
+				"size": 0.5,
+				"blend": "mix",
+				"streak": true
+			},
+			"position": [
+				-1.5,
+				15.0
+			],
+			"bounds": 20.0
+		},
+		{
+			"name": "Splashes",
+			"role": "splashes",
+			"kind": "particles",
+			"area": true,
+			"amount": 90,
+			"lifetime": 0.25,
+			"preprocess": 0.5,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 40,
+				"velocity": [
+					1.5,
+					3.0
+				],
+				"gravity": [
+					0,
+					-12.0,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						16,
+						0.01,
+						0.01
+					]
+				},
+				"scale": [
+					0.5,
+					1.0
+				]
+			},
+			"colors": [
+				"#e0ecf8c0",
+				"#e0ecf800"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "glow",
+				"size": 0.15,
+				"blend": "mix"
+			},
+			"bounds": 18.0
+		}
+	]
+}

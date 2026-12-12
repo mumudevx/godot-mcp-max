@@ -1,0 +1,146 @@
+{
+	"title": "Snow",
+	"category": "weather",
+	"dimension": "3d",
+	"description": "Snow drifting down over an area, small flakes and a few larger ones swaying on the air. Put the node on the ground in the middle of the area; area sets its width.",
+	"one_shot": false,
+	"duration": 7.0,
+	"palette": [
+		"#ffffff"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"params": [
+		{
+			"name": "area",
+			"type": "float",
+			"default": 12.0,
+			"description": "Width of the square area it snows on, in metres."
+		}
+	],
+	"layers": [
+		{
+			"name": "Flakes",
+			"role": "core",
+			"kind": "particles",
+			"area": true,
+			"amount": 300,
+			"lifetime": 7.0,
+			"preprocess": 7.0,
+			"settings": {
+				"direction": [
+					0,
+					-1,
+					0
+				],
+				"spread": 10,
+				"velocity": [
+					0.8,
+					1.2
+				],
+				"gravity": [
+					0,
+					-0.15,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						6,
+						0.3,
+						6
+					]
+				},
+				"scale": [
+					0.6,
+					1.0
+				],
+				"turbulence": {
+					"enabled": true,
+					"strength": 0.4,
+					"scale": 4.0,
+					"speed": 0.3
+				}
+			},
+			"colors": [
+				"#ffffffe0",
+				"#ffffffe0"
+			],
+			"alpha_fade": "in_out",
+			"draw": {
+				"shape": "round",
+				"size": 0.05,
+				"blend": "mix"
+			},
+			"position": [
+				0,
+				7.0,
+				0
+			],
+			"bounds": 12.0
+		},
+		{
+			"name": "LargeFlakes",
+			"role": "secondary",
+			"kind": "particles",
+			"area": true,
+			"amount": 60,
+			"lifetime": 9.0,
+			"preprocess": 9.0,
+			"settings": {
+				"direction": [
+					0,
+					-1,
+					0
+				],
+				"spread": 10,
+				"velocity": [
+					0.5,
+					0.8
+				],
+				"gravity": [
+					0,
+					-0.1,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						6,
+						0.3,
+						6
+					]
+				},
+				"scale": [
+					0.8,
+					1.2
+				],
+				"turbulence": {
+					"enabled": true,
+					"strength": 0.7,
+					"scale": 3.0,
+					"speed": 0.25
+				}
+			},
+			"colors": [
+				"#ffffffd0",
+				"#ffffffd0"
+			],
+			"alpha_fade": "in_out",
+			"draw": {
+				"shape": "soft",
+				"size": 0.11,
+				"blend": "mix"
+			},
+			"position": [
+				0,
+				7.0,
+				0
+			],
+			"bounds": 12.0
+		}
+	]
+}

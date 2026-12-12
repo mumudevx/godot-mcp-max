@@ -91,10 +91,17 @@ static func file_written(res_path: String) -> void:
 	if efs != null:
 		if efs.get_filesystem_path(res_path.get_base_dir()) == null:
 			# update_file() ignores files in folders the index does not know
-			# yet; a scan adds the new folders.
+			# yet; a scan adds the new folders and the file in them. No
+			# update_file() after it: the end of a scan updates the script
+			# classes and their documentation in steps that run the main loop,
+			# and update_file() from a coroutine resumed in such a step starts
+			# the same task again, which the engine logs as "Task
+			# 'update_scripts_classes' already exists" (seen in a windowed
+			# editor on Godot 4.7.2).
 			efs.scan()
 			await wait_until_ready()
-		efs.update_file(res_path)
+		else:
+			efs.update_file(res_path)
 	var uid: int = ResourceLoader.get_resource_uid(res_path)
 	if uid == ResourceUID.INVALID_ID:
 		return

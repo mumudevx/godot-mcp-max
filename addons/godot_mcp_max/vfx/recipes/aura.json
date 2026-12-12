@@ -1,0 +1,200 @@
+{
+	"title": "Aura",
+	"category": "magic",
+	"dimension": "3d",
+	"description": "A glowing column of energy around a character's feet with motes rising through it: buffs, power-ups, a chosen one, a boss charging up. Sized for a person standing at the node.",
+	"one_shot": false,
+	"duration": 1.6,
+	"palette": [
+		"#40c8ff"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Column",
+			"role": "core",
+			"kind": "mesh",
+			"mesh": {
+				"type": "cylinder",
+				"top_radius": 0.7,
+				"bottom_radius": 0.55,
+				"height": 1.6,
+				"caps": false,
+				"segments": 48
+			},
+			"shader": "energy_scroll",
+			"position": [
+				0,
+				0.8,
+				0
+			],
+			"params": {
+				"tint": "#40b8ff",
+				"edge_color": "#d0f4ff",
+				"intensity": 1.4,
+				"speed": [
+					0.05,
+					-0.5
+				],
+				"scale": [
+					3.0,
+					1.0
+				],
+				"end_fade": 0.45,
+				"coverage": 0.45
+			},
+			"color_params": [
+				"tint",
+				"edge_color"
+			],
+			"intensity_params": [
+				"intensity"
+			]
+		},
+		{
+			"name": "Ring",
+			"role": "ground",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1,
+					1
+				],
+				"orientation": "y"
+			},
+			"shader": "shockwave",
+			"scale": 1.6,
+			"position": [
+				0,
+				0.03,
+				0
+			],
+			"params": {
+				"tint": "#50c0ff",
+				"intensity": 1.5,
+				"progress": 0.62,
+				"edge_width": 0.15,
+				"breakup": 0.6
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			]
+		},
+		{
+			"name": "Motes",
+			"role": "secondary",
+			"kind": "particles",
+			"amount": 24,
+			"lifetime": 1.6,
+			"preprocess": 1.6,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 5,
+				"velocity": [
+					0.6,
+					1.2
+				],
+				"gravity": [
+					0,
+					0.2,
+					0
+				],
+				"emission_shape": {
+					"shape": "ring",
+					"radius": 0.6,
+					"inner_radius": 0.3,
+					"height": 0.1,
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				"scale": [
+					0.5,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						0.3
+					],
+					[
+						0.3,
+						1.0
+					],
+					[
+						1,
+						0.0
+					]
+				]
+			},
+			"colors": [
+				"#e0f8ff",
+				"#60c8ff",
+				"#2060ff"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": 0.09,
+				"blend": "add"
+			},
+			"node": {
+				"local_coords": true
+			},
+			"bounds": 2.5
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#60c0ff",
+			"energy": 1.2,
+			"range": 3.0,
+			"position": [
+				0,
+				0.5,
+				0
+			]
+		}
+	],
+	"animation": {
+		"length": 2.0,
+		"loop": true,
+		"tracks": [
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"smooth": true,
+				"keys": [
+					[
+						0,
+						1.2
+					],
+					[
+						1.0,
+						1.6
+					],
+					[
+						2.0,
+						1.2
+					]
+				]
+			}
+		]
+	}
+}

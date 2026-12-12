@@ -1,0 +1,79 @@
+{
+	"title": "Snow 2D",
+	"category": "2d",
+	"dimension": "2d",
+	"description": "Snow drifting down across a 2D scene: put the node above the middle of the view; area sets the width covered.",
+	"one_shot": false,
+	"duration": 8.0,
+	"palette": [
+		"#ffffff"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"params": [
+		{
+			"name": "area",
+			"type": "float",
+			"default": 32.0,
+			"description": "Width covered, in metres (40 pixels each)."
+		}
+	],
+	"layers": [
+		{
+			"name": "Flakes",
+			"role": "core",
+			"kind": "particles",
+			"area": true,
+			"amount": 120,
+			"lifetime": 8.0,
+			"preprocess": 8.0,
+			"settings": {
+				"direction": [
+					0,
+					-1,
+					0
+				],
+				"spread": 20,
+				"velocity": [
+					1.2,
+					2.2
+				],
+				"gravity": [
+					0,
+					-0.2,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						16,
+						0.1,
+						0.1
+					]
+				},
+				"scale": [
+					0.5,
+					1.0
+				],
+				"angular_velocity": [
+					-40,
+					40
+				]
+			},
+			"colors": [
+				"#ffffffe0",
+				"#ffffffe0"
+			],
+			"alpha_fade": "in_out",
+			"draw": {
+				"shape": "round",
+				"size": 0.2,
+				"blend": "mix"
+			},
+			"bounds": 20.0
+		}
+	]
+}

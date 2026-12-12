@@ -1,0 +1,82 @@
+{
+	"title": "Confetti 2D",
+	"category": "2d",
+	"dimension": "2d",
+	"description": "A burst of coloured paper that flies up, tumbles and flutters down: wins, level ups, birthdays and celebrations.",
+	"one_shot": true,
+	"duration": 2.6,
+	"palette": [
+		"#ff4060"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"notes": [
+		"Pieces take every hue around the main colour; color shifts where the spread starts."
+	],
+	"layers": [
+		{
+			"name": "Paper",
+			"role": "core",
+			"kind": "particles",
+			"amount": 60,
+			"lifetime": 2.5,
+			"explosiveness": 0.95,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 50,
+				"velocity": [
+					6.0,
+					11.0
+				],
+				"damping": [
+					4.0,
+					6.0
+				],
+				"gravity": [
+					0,
+					-3.0,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.2
+				},
+				"scale": [
+					0.7,
+					1.2
+				],
+				"angular_velocity": [
+					-360,
+					360
+				],
+				"hue_variation": [
+					-0.5,
+					0.5
+				]
+			},
+			"colors": [
+				"#ff4060ff",
+				"#ff4060ff",
+				"#ff406000"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "square",
+				"size": 0.25,
+				"blend": "mix"
+			},
+			"material": {
+				"angle_min": -180.0,
+				"angle_max": 180.0
+			},
+			"bounds": 10.0
+		}
+	]
+}

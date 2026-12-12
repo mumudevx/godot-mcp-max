@@ -1,0 +1,146 @@
+{
+	"title": "Hit spark 2D",
+	"category": "2d",
+	"dimension": "2d",
+	"description": "A sharp 2D impact: a white flash and sparks shooting out and falling. For hits in platformers, fighting games and shooters.",
+	"one_shot": true,
+	"duration": 0.5,
+	"palette": [
+		"#ffb040"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Flash",
+			"role": "core",
+			"kind": "sprite",
+			"size": 1.6,
+			"color": "#fff0c0",
+			"blend": "add",
+			"palette": 0,
+			"texture": {
+				"type": "gradient",
+				"fill": "radial",
+				"from": [
+					0.5,
+					0.5
+				],
+				"to": [
+					1.0,
+					0.5
+				],
+				"width": 128,
+				"height": 128,
+				"colors": [
+					"#ffffffff",
+					"#ffffff80",
+					"#ffffff00"
+				],
+				"offsets": [
+					0.0,
+					0.3,
+					1.0
+				]
+			}
+		},
+		{
+			"name": "Sparks",
+			"role": "secondary",
+			"kind": "particles",
+			"amount": 20,
+			"lifetime": 0.4,
+			"explosiveness": 1.0,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					4.0,
+					9.0
+				],
+				"damping": [
+					4.0,
+					8.0
+				],
+				"gravity": [
+					0,
+					-6.0,
+					0
+				],
+				"emission_shape": "point",
+				"scale": [
+					0.6,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						1.0
+					],
+					[
+						1,
+						0.3
+					]
+				]
+			},
+			"colors": [
+				"#ffffff",
+				"#ffe080",
+				"#ff8a20"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": 0.3,
+				"blend": "add",
+				"streak": true
+			},
+			"bounds": 4.0
+		}
+	],
+	"animation": {
+		"length": 0.2,
+		"tracks": [
+			{
+				"layer": "Flash",
+				"property": "scale",
+				"keys": [
+					[
+						0,
+						0.4
+					],
+					[
+						0.05,
+						1.0
+					],
+					[
+						0.15,
+						0.6
+					]
+				],
+				"rest": 0.6
+			},
+			{
+				"layer": "Flash",
+				"property": "self_modulate",
+				"keys": [
+					[
+						0,
+						"#fff0c0ff"
+					],
+					[
+						0.15,
+						"#fff0c000"
+					]
+				]
+			}
+		]
+	}
+}

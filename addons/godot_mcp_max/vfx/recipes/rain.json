@@ -1,0 +1,151 @@
+{
+	"title": "Rain",
+	"category": "weather",
+	"dimension": "3d",
+	"description": "Steady rain over an area: falling streaks and splashes on the ground. Put the node on the ground in the middle of the area; area sets its width.",
+	"one_shot": false,
+	"duration": 0.9,
+	"palette": [
+		"#b8c8d8"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"params": [
+		{
+			"name": "area",
+			"type": "float",
+			"default": 12.0,
+			"description": "Width of the square area it rains on, in metres."
+		}
+	],
+	"notes": [
+		"Splashes are their own emitter on the ground plane (no collision), so they work on every renderer but appear at the node's height, not on uneven ground."
+	],
+	"layers": [
+		{
+			"name": "Drops",
+			"role": "core",
+			"kind": "particles",
+			"area": true,
+			"amount": 500,
+			"lifetime": 0.9,
+			"preprocess": 1.0,
+			"settings": {
+				"direction": [
+					0.05,
+					-1,
+					0
+				],
+				"spread": 2,
+				"velocity": [
+					11.0,
+					13.0
+				],
+				"gravity": [
+					0,
+					-4.0,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						6,
+						0.2,
+						6
+					]
+				},
+				"scale": [
+					0.7,
+					1.0
+				]
+			},
+			"colors": [
+				"#c8d8e8a0",
+				"#b8c8d880"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "glow",
+				"size": [
+					0.025,
+					0.6
+				],
+				"blend": "mix",
+				"streak": true
+			},
+			"position": [
+				0,
+				10.0,
+				0
+			],
+			"bounds": 12.0
+		},
+		{
+			"name": "Splashes",
+			"role": "splashes",
+			"kind": "particles",
+			"area": true,
+			"amount": 220,
+			"lifetime": 0.25,
+			"preprocess": 0.5,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 35,
+				"velocity": [
+					0.8,
+					1.6
+				],
+				"gravity": [
+					0,
+					-9.8,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						6,
+						0.01,
+						6
+					]
+				},
+				"scale": [
+					0.5,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						1.0
+					],
+					[
+						1,
+						0.3
+					]
+				]
+			},
+			"colors": [
+				"#e0ecf8c0",
+				"#e0ecf800"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "glow",
+				"size": 0.07,
+				"blend": "mix"
+			},
+			"position": [
+				0,
+				0.02,
+				0
+			],
+			"bounds": 9.0
+		}
+	]
+}

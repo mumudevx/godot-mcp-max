@@ -1,0 +1,183 @@
+{
+	"title": "Hit spark",
+	"category": "impact",
+	"dimension": "3d",
+	"description": "A sharp impact: a white-hot flash, streaking sparks that arc down and a short burst of light. For bullets hitting metal, sword clashes and hits.",
+	"one_shot": true,
+	"duration": 0.6,
+	"palette": [
+		"#ffb040"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Flash",
+			"role": "core",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1.2,
+					1.2
+				]
+			},
+			"shader": "soft_glow",
+			"params": {
+				"tint": "#ffe0a0",
+				"intensity": 0.0,
+				"falloff": 2.2,
+				"core_size": 0.1
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"palette": 0,
+			"cull_margin": 1.2
+		},
+		{
+			"name": "Sparks",
+			"role": "secondary",
+			"kind": "particles",
+			"amount": 28,
+			"lifetime": 0.45,
+			"explosiveness": 0.95,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 75,
+				"velocity": [
+					4.0,
+					9.0
+				],
+				"gravity": [
+					0,
+					-9.8,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.04
+				},
+				"scale": [
+					0.6,
+					1.0
+				],
+				"damping": [
+					2.0,
+					4.0
+				],
+				"scale_curve": [
+					[
+						0,
+						1.0
+					],
+					[
+						1,
+						0.3
+					]
+				],
+				"lifetime_randomness": 0.4
+			},
+			"colors": [
+				"#ffffff",
+				"#ffe080",
+				"#ff8a20"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": [
+					0.04,
+					0.32
+				],
+				"blend": "add",
+				"streak": true
+			},
+			"bounds": 4.0
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#ffc070",
+			"energy": 0.0,
+			"range": 3.0,
+			"position": [
+				0,
+				0.1,
+				0
+			]
+		}
+	],
+	"animation": {
+		"length": 0.3,
+		"tracks": [
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						5.0
+					],
+					[
+						0.05,
+						3.0
+					],
+					[
+						0.25,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Flash",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						3.0
+					],
+					[
+						0.04,
+						2.0
+					],
+					[
+						0.14,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Flash",
+				"property": "scale",
+				"keys": [
+					[
+						0,
+						0.5
+					],
+					[
+						0.06,
+						1.0
+					],
+					[
+						0.14,
+						0.7
+					]
+				]
+			}
+		]
+	}
+}

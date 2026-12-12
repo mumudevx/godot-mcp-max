@@ -1,0 +1,199 @@
+{
+	"title": "Heal",
+	"category": "magic",
+	"dimension": "3d",
+	"description": "A soft wash of healing over a character: a column of green light rising and fading, sparkles floating up around them and a gentle glow. Sized for a person standing at the node.",
+	"one_shot": true,
+	"duration": 1.8,
+	"palette": [
+		"#50ff90"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Column",
+			"role": "core",
+			"kind": "mesh",
+			"mesh": {
+				"type": "cylinder",
+				"top_radius": 0.75,
+				"bottom_radius": 0.6,
+				"height": 2.0,
+				"caps": false,
+				"segments": 48
+			},
+			"shader": "energy_scroll",
+			"position": [
+				0,
+				1.0,
+				0
+			],
+			"params": {
+				"tint": "#40ff88",
+				"edge_color": "#e8ffe8",
+				"intensity": 0.0,
+				"speed": [
+					0.0,
+					-0.8
+				],
+				"scale": [
+					2.0,
+					1.0
+				],
+				"end_fade": 0.4,
+				"coverage": 0.6
+			},
+			"color_params": [
+				"tint",
+				"edge_color"
+			],
+			"intensity_params": [
+				"intensity"
+			]
+		},
+		{
+			"name": "Sparkles",
+			"role": "secondary",
+			"kind": "particles",
+			"amount": 30,
+			"lifetime": 1.3,
+			"explosiveness": 0.4,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 10,
+				"velocity": [
+					0.8,
+					1.6
+				],
+				"damping": [
+					0.5,
+					1.0
+				],
+				"gravity": [
+					0,
+					0,
+					0
+				],
+				"emission_shape": {
+					"shape": "ring",
+					"radius": 0.65,
+					"inner_radius": 0.2,
+					"height": 0.6,
+					"axis": [
+						0,
+						1,
+						0
+					]
+				},
+				"scale": [
+					0.5,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.2,
+						1.0
+					],
+					[
+						1,
+						0.0
+					]
+				]
+			},
+			"colors": [
+				"#ffffff",
+				"#a0ffc0",
+				"#30d070"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": 0.12,
+				"blend": "add"
+			},
+			"position": [
+				0,
+				0.3,
+				0
+			],
+			"node": {
+				"local_coords": true
+			},
+			"bounds": 3.0
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#70ff9a",
+			"energy": 0.0,
+			"range": 3.5,
+			"position": [
+				0,
+				1.0,
+				0
+			]
+		}
+	],
+	"animation": {
+		"length": 1.8,
+		"tracks": [
+			{
+				"layer": "Column",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"smooth": true,
+				"keys": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.3,
+						1.8
+					],
+					[
+						1.0,
+						1.2
+					],
+					[
+						1.6,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"smooth": true,
+				"keys": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.3,
+						2.0
+					],
+					[
+						1.6,
+						0.0
+					]
+				]
+			}
+		]
+	}
+}

@@ -1,0 +1,232 @@
+{
+	"title": "Torch",
+	"category": "fire",
+	"dimension": "3d",
+	"description": "A small, lively flame for wall torches, candles in a group, braziers and lanterns: a tight flame, a few sparks and a flickering light. Its base is at the node.",
+	"one_shot": false,
+	"duration": 0.6,
+	"palette": [
+		"#ff9a32"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Flame",
+			"role": "core",
+			"kind": "particles",
+			"amount": 22,
+			"lifetime": 0.55,
+			"preprocess": 1.0,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 8,
+				"velocity": [
+					0.4,
+					0.8
+				],
+				"gravity": [
+					0,
+					1.4,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.07
+				},
+				"scale": [
+					0.6,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						0.6
+					],
+					[
+						0.3,
+						1.0
+					],
+					[
+						1,
+						0.0
+					]
+				],
+				"angular_velocity": [
+					-40,
+					40
+				]
+			},
+			"colors": [
+				"#fff4c0",
+				"#ffb848",
+				"#ff5a1a",
+				"#40140c"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "soft",
+				"size": 0.3,
+				"blend": "add"
+			},
+			"node": {
+				"local_coords": true
+			},
+			"bounds": 1.0
+		},
+		{
+			"name": "Glow",
+			"role": "glow",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1.4,
+					1.4
+				]
+			},
+			"shader": "soft_glow",
+			"params": {
+				"tint": "#ff9a40",
+				"intensity": 0.35,
+				"falloff": 2.5,
+				"core_size": 0.0
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"palette": 0,
+			"cull_margin": 1.4,
+			"position": [
+				0,
+				0.2,
+				0
+			]
+		},
+		{
+			"name": "Sparks",
+			"role": "embers",
+			"kind": "particles",
+			"amount": 5,
+			"lifetime": 1.2,
+			"preprocess": 1.0,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 25,
+				"velocity": [
+					0.6,
+					1.2
+				],
+				"gravity": [
+					0,
+					0.3,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.06
+				},
+				"turbulence": {
+					"enabled": true,
+					"strength": 0.6,
+					"scale": 1.0,
+					"speed": 0.8
+				},
+				"lifetime_randomness": 0.5
+			},
+			"colors": [
+				"#ffd890",
+				"#ff6a20"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": 0.04,
+				"blend": "add"
+			},
+			"position": [
+				0,
+				0.15,
+				0
+			],
+			"bounds": 2.0
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#ffa04a",
+			"energy": 1.6,
+			"range": 4.5,
+			"position": [
+				0,
+				0.3,
+				0
+			]
+		}
+	],
+	"animation": {
+		"length": 0.8,
+		"loop": true,
+		"tracks": [
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"smooth": true,
+				"keys": [
+					[
+						0.0,
+						1.6
+					],
+					[
+						0.088,
+						1.312
+					],
+					[
+						0.184,
+						1.728
+					],
+					[
+						0.296,
+						1.44
+					],
+					[
+						0.4,
+						1.792
+					],
+					[
+						0.496,
+						1.376
+					],
+					[
+						0.624,
+						1.664
+					],
+					[
+						0.72,
+						1.472
+					],
+					[
+						0.8,
+						1.6
+					]
+				]
+			}
+		]
+	}
+}

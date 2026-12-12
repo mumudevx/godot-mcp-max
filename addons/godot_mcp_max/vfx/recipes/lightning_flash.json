@@ -1,0 +1,320 @@
+{
+	"title": "Lightning strike",
+	"category": "magic",
+	"dimension": "3d",
+	"description": "A bolt from above that strikes the node's position: two quick flickers of a jagged bolt, a blinding flash of light over the area and sparks where it hits. For storms, lightning spells and electric traps.",
+	"one_shot": true,
+	"duration": 0.8,
+	"palette": [
+		"#90b8ff"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Bolt",
+			"role": "core",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1.6,
+					8.0
+				]
+			},
+			"shader": "lightning_bolt",
+			"position": [
+				0,
+				4.0,
+				0
+			],
+			"params": {
+				"tint": "#80a8ff",
+				"intensity": 0.0,
+				"width": 0.025,
+				"jaggedness": 0.2,
+				"speed": 0.0,
+				"seed": 0.0
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"cull_margin": 2.0
+		},
+		{
+			"name": "Branch",
+			"role": "secondary",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					1.2,
+					4.0
+				]
+			},
+			"shader": "lightning_bolt",
+			"position": [
+				0.5,
+				5.5,
+				0
+			],
+			"rotation": [
+				0,
+				0,
+				28
+			],
+			"params": {
+				"tint": "#80a8ff",
+				"intensity": 0.0,
+				"width": 0.02,
+				"jaggedness": 0.25,
+				"speed": 0.0,
+				"seed": 7.0
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"cull_margin": 2.0
+		},
+		{
+			"name": "Impact",
+			"role": "sparks",
+			"kind": "particles",
+			"amount": 24,
+			"lifetime": 0.5,
+			"explosiveness": 1.0,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 70,
+				"velocity": [
+					3.0,
+					7.0
+				],
+				"gravity": [
+					0,
+					-9.8,
+					0
+				],
+				"damping": [
+					1.0,
+					2.0
+				],
+				"emission_shape": "point",
+				"scale": [
+					0.6,
+					1.0
+				],
+				"lifetime_randomness": 0.4
+			},
+			"colors": [
+				"#ffffff",
+				"#c0d8ff",
+				"#6080ff"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": [
+					0.04,
+					0.3
+				],
+				"blend": "add",
+				"streak": true
+			},
+			"bounds": 3.0
+		},
+		{
+			"name": "Glow",
+			"role": "flash",
+			"kind": "mesh",
+			"mesh": {
+				"type": "quad",
+				"size": [
+					2.0,
+					2.0
+				]
+			},
+			"shader": "soft_glow",
+			"params": {
+				"tint": "#b0c8ff",
+				"intensity": 0.0,
+				"falloff": 2.0,
+				"core_size": 0.1
+			},
+			"color_params": [
+				"tint"
+			],
+			"intensity_params": [
+				"intensity"
+			],
+			"palette": 0,
+			"cull_margin": 2.0,
+			"position": [
+				0,
+				0.2,
+				0
+			]
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#b8d0ff",
+			"energy": 0.0,
+			"range": 16.0,
+			"position": [
+				0,
+				3.0,
+				0
+			]
+		}
+	],
+	"animation": {
+		"length": 0.5,
+		"tracks": [
+			{
+				"layer": "Bolt",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						4.0
+					],
+					[
+						0.06,
+						0.6
+					],
+					[
+						0.1,
+						4.0
+					],
+					[
+						0.16,
+						0.0
+					],
+					[
+						0.22,
+						3.0
+					],
+					[
+						0.34,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Bolt",
+				"property": "shader:seed",
+				"keys": [
+					[
+						0,
+						0.0
+					],
+					[
+						0.09,
+						1.0
+					],
+					[
+						0.21,
+						2.0
+					]
+				]
+			},
+			{
+				"layer": "Branch",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						3.0
+					],
+					[
+						0.06,
+						0.0
+					],
+					[
+						0.22,
+						2.5
+					],
+					[
+						0.3,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Glow",
+				"property": "shader:intensity",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						3.0
+					],
+					[
+						0.1,
+						2.0
+					],
+					[
+						0.2,
+						0.0
+					],
+					[
+						0.22,
+						2.0
+					],
+					[
+						0.34,
+						0.0
+					]
+				]
+			},
+			{
+				"layer": "Light",
+				"property": "light_energy",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						12.0
+					],
+					[
+						0.06,
+						2.0
+					],
+					[
+						0.1,
+						10.0
+					],
+					[
+						0.16,
+						1.0
+					],
+					[
+						0.22,
+						8.0
+					],
+					[
+						0.4,
+						0.0
+					]
+				]
+			}
+		]
+	}
+}

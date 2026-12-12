@@ -1,0 +1,121 @@
+{
+	"title": "Fog bank",
+	"category": "weather",
+	"dimension": "3d",
+	"description": "A low bank of fog lying over the ground, thick at the bottom and thinning upwards, with slow drifting patches: swamps, graveyards, valleys at dawn. On Forward+ a FogVolume (needs volumetric fog in the WorldEnvironment); elsewhere large soft particles.",
+	"one_shot": false,
+	"duration": 12.0,
+	"palette": [
+		"#c8d0d8"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "partial",
+		"compatibility": "partial"
+	},
+	"renderer_notes": "FogVolume is Forward+ only. Mobile and Compatibility get drifting soft particles instead (alternative fog_particles).",
+	"params": [
+		{
+			"name": "area",
+			"type": "float",
+			"default": 10.0,
+			"description": "Width of the fog bank in metres."
+		}
+	],
+	"notes": [
+		"On Forward+ the FogVolume shows only with Volumetric Fog enabled in the scene's Environment (apply_look_preset does it for some looks)."
+	],
+	"layers": [
+		{
+			"name": "Fog",
+			"role": "core",
+			"kind": "fog_volume",
+			"size": [
+				10.0,
+				2.5,
+				10.0
+			],
+			"position": [
+				0,
+				0.8,
+				0
+			],
+			"density": 0.9,
+			"shape": "ellipsoid",
+			"color": "#d0d8e0",
+			"height_falloff": 1.2,
+			"edge_fade": 0.6,
+			"noise": {
+				"size": 64,
+				"frequency": 0.06,
+				"octaves": 3
+			},
+			"renderers": {
+				"mobile": "fog_particles",
+				"compatibility": "fog_particles"
+			},
+			"renderer_reason": "FogVolume needs Forward+ volumetric fog."
+		}
+	],
+	"alternatives": {
+		"fog_particles": {
+			"kind": "particles",
+			"area": true,
+			"amount": 40,
+			"lifetime": 12.0,
+			"preprocess": 12.0,
+			"settings": {
+				"direction": [
+					1,
+					0,
+					0
+				],
+				"spread": 180,
+				"flatness": 1.0,
+				"velocity": [
+					0.1,
+					0.25
+				],
+				"gravity": [
+					0,
+					0,
+					0
+				],
+				"emission_shape": {
+					"shape": "box",
+					"extents": [
+						5,
+						0.3,
+						5
+					]
+				},
+				"scale": [
+					0.8,
+					1.2
+				],
+				"angular_velocity": [
+					-5,
+					5
+				]
+			},
+			"colors": [
+				"#d0d8e050",
+				"#d0d8e050"
+			],
+			"alpha_fade": "in_out",
+			"draw": {
+				"shape": "soft",
+				"size": 4.0,
+				"blend": "mix"
+			},
+			"soft": true,
+			"lit": true,
+			"position": [
+				0,
+				0.6,
+				0
+			],
+			"bounds": 9.0
+		}
+	}
+}

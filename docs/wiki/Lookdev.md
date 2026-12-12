@@ -133,7 +133,7 @@ The image: the same front view four times, the sun's shadow of the vase falling 
 
 ## `capture_time_sequence`
 
-Renders the particle systems (GPU and CPU, 3D) and AnimationPlayers at and under `target` at chosen times after a restart, as one labelled sheet: a burst at 0, 0.1, 0.25, 0.5 and 1 s shows how it opens, peaks and fades.
+Renders the particle systems (GPU and CPU, 3D) and AnimationPlayers at and under `target` (inside instanced scenes too, such as the effect scenes of [`create_vfx`](VFX.md#create_vfx)) at chosen times after a restart, as one labelled sheet: a burst at 0, 0.1, 0.25, 0.5 and 1 s shows how it opens, peaks and fades.
 
 - **Times.** `times` lists seconds (up to 36, each 0 to 60), or `duration` and `frames` (2 to 36) spread them evenly from 0. Without either: 6 frames over the effects' own length (the longest particle lifetime plus emission time, or the animation's length), at least 0.5 s and at most 10 s.
 - **Particles** are simulated to each time: the tool sets `speed_scale` 0, restarts the system with its own seed, and asks the engine to process exactly that time (`request_particles_process`), so a frame shows the effect *t* seconds after it started, the same on every call. `particles_alive` is an estimate from `amount`, `amount_ratio`, `lifetime`, `explosiveness`, `one_shot` and `preprocess`, not a count read from the GPU.
@@ -227,7 +227,7 @@ Measures an image and names what stands out. The image is `image` (a path, as fo
 | `luminance` | `mean`, `median`, `p5`, `p95` (5th and 95th percentile) and `histogram` (16 bins, shares of the pixels). |
 | `clipped` | Shares of pixels clipped `black` (every channel at most 2 of 255) and `white` (every channel at least 253). |
 | `contrast` | `p95 − p5` of luminance. |
-| `saturation` | `mean` and `p95` of HSV saturation. |
+| `saturation` | `mean` and `p95` of HSV saturation, measured only over pixels whose brightest channel is at least `min_value` (26 of 255, about 0.1): a nearly black pixel has no meaningful colour. `measured` is the share of pixels that were bright enough. |
 | `average_color`, `dominant_colors` | The mean colour, and up to five colours by share (pixels grouped by 16 levels per channel, each reported as the mean of its pixels). |
 | `grid` | Mean luminance per cell, rows top to bottom. |
 | `sharpness` | Mean absolute Laplacian of luminance. |
@@ -242,7 +242,7 @@ Measures an image and names what stands out. The image is `image` (a path, as fo
 | too dark | mean luminance under 0.12 |
 | very bright | mean luminance above 0.85 |
 | flat | contrast under 0.25 |
-| almost grey / very saturated | mean saturation under 0.05 / above 0.75 |
+| almost grey / very saturated | mean saturation under 0.05 / above 0.75 (only when at least 2% of the pixels were bright enough to measure) |
 | blown-out area (per grid cell, with `where`) | cell mean above 0.95 |
 | black area (per grid cell, when the image is not dark overall) | cell mean under 0.02 |
 | noisy | noise above 0.03 |
@@ -252,7 +252,7 @@ A background that is black on purpose also counts as clipped black; read finding
 
 ### Example
 
-Before the [worked example](#worked-example) lit the vase:
+Before the [worked example](#worked-example) lit the vase (no pixel reaches 26 of 255 in any channel, so `saturation.measured` is 0 and no saturation is reported):
 
 ```json
 {"source": "editor", "capture": {"view": "three_quarter", "target": "Model", "size": [320, 320]}}
@@ -264,7 +264,7 @@ Before the [worked example](#worked-example) lit the vase:
   "luminance": {"mean": 0.017, "median": 0.0196, "p5": 0, "p95": 0.0196, "histogram": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
   "clipped": {"black": 0.0543, "white": 0},
   "contrast": 0.0196,
-  "saturation": {"mean": 0.3767, "p95": 1},
+  "saturation": {"mean": 0, "p95": 0, "measured": 0, "min_value": 0.102},
   "average_color": "#050405",
   "dominant_colors": [{"color": "#050405", "share": 1}],
   "grid": [[0.02, 0.018, 0.018, 0.02], [0.02, 0.01, 0.01, 0.02], [0.02, 0.011, 0.011, 0.02], [0.02, 0.016, 0.016, 0.02]],

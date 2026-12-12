@@ -1,0 +1,367 @@
+{
+	"title": "Explosion 2D",
+	"category": "2d",
+	"dimension": "2d",
+	"description": "A 2D blast: a flash, a ring that bursts out, a ball of fire, sparks and smoke that rises and fades, with a light on the surroundings (shows on lit 2D scenes).",
+	"one_shot": true,
+	"duration": 1.6,
+	"palette": [
+		"#ff8a2a",
+		"#5a524c"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"layers": [
+		{
+			"name": "Smoke",
+			"role": "smoke",
+			"kind": "particles",
+			"palette": 1,
+			"amount": 16,
+			"lifetime": 1.5,
+			"explosiveness": 0.85,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					1.0,
+					2.5
+				],
+				"damping": [
+					2.0,
+					3.0
+				],
+				"gravity": [
+					0,
+					1.0,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.3
+				},
+				"scale": [
+					0.8,
+					1.2
+				],
+				"scale_curve": [
+					[
+						0,
+						0.4
+					],
+					[
+						0.3,
+						1.0
+					],
+					[
+						1,
+						1.5
+					]
+				],
+				"angular_velocity": [
+					-30,
+					30
+				]
+			},
+			"colors": [
+				"#3a3430",
+				"#5a524c",
+				"#7a726c"
+			],
+			"alpha_fade": "in_out",
+			"draw": {
+				"shape": "soft",
+				"size": 1.6,
+				"blend": "mix"
+			},
+			"bounds": 4.0
+		},
+		{
+			"name": "Fire",
+			"role": "core",
+			"kind": "particles",
+			"amount": 28,
+			"lifetime": 0.6,
+			"explosiveness": 0.95,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					2.0,
+					5.0
+				],
+				"damping": [
+					5.0,
+					7.0
+				],
+				"gravity": [
+					0,
+					1.0,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.3
+				},
+				"scale": [
+					0.7,
+					1.2
+				],
+				"scale_curve": [
+					[
+						0,
+						0.5
+					],
+					[
+						0.2,
+						1.0
+					],
+					[
+						1,
+						0.5
+					]
+				]
+			},
+			"colors": [
+				"#fff6d8",
+				"#ffc048",
+				"#ff6a1c",
+				"#5a2a1800"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "soft",
+				"size": 1.2,
+				"blend": "add"
+			},
+			"bounds": 3.0
+		},
+		{
+			"name": "Sparks",
+			"role": "sparks",
+			"kind": "particles",
+			"amount": 24,
+			"lifetime": 0.9,
+			"explosiveness": 1.0,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					6.0,
+					11.0
+				],
+				"damping": [
+					2.0,
+					3.0
+				],
+				"gravity": [
+					0,
+					-9.8,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.2
+				},
+				"scale": [
+					0.6,
+					1.0
+				]
+			},
+			"colors": [
+				"#ffffff",
+				"#ffd27a",
+				"#ff7a1a"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "glow",
+				"size": 0.35,
+				"blend": "add",
+				"streak": true
+			},
+			"bounds": 7.0
+		},
+		{
+			"name": "Ring",
+			"role": "ring",
+			"kind": "sprite",
+			"size": 6.0,
+			"color": "#ffd090",
+			"blend": "add",
+			"palette": 0,
+			"texture": {
+				"type": "gradient",
+				"fill": "radial",
+				"from": [
+					0.5,
+					0.5
+				],
+				"to": [
+					1.0,
+					0.5
+				],
+				"width": 128,
+				"height": 128,
+				"colors": [
+					"#ffffff00",
+					"#ffffff00",
+					"#ffffffff",
+					"#ffffff00"
+				],
+				"offsets": [
+					0.0,
+					0.6,
+					0.82,
+					1.0
+				]
+			}
+		},
+		{
+			"name": "Flash",
+			"role": "flash",
+			"kind": "sprite",
+			"size": 4.0,
+			"color": "#fff0c0",
+			"blend": "add",
+			"palette": 0,
+			"texture": {
+				"type": "gradient",
+				"fill": "radial",
+				"from": [
+					0.5,
+					0.5
+				],
+				"to": [
+					1.0,
+					0.5
+				],
+				"width": 128,
+				"height": 128,
+				"colors": [
+					"#ffffffff",
+					"#ffffff80",
+					"#ffffff00"
+				],
+				"offsets": [
+					0.0,
+					0.3,
+					1.0
+				]
+			}
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#ffa050",
+			"energy": 0.0,
+			"range": 6.0
+		}
+	],
+	"animation": {
+		"length": 0.6,
+		"tracks": [
+			{
+				"layer": "Flash",
+				"property": "scale",
+				"keys": [
+					[
+						0,
+						0.3
+					],
+					[
+						0.06,
+						1.0
+					],
+					[
+						0.25,
+						0.8
+					]
+				],
+				"rest": 0.8
+			},
+			{
+				"layer": "Flash",
+				"property": "self_modulate",
+				"keys": [
+					[
+						0,
+						"#fff0c0ff"
+					],
+					[
+						0.06,
+						"#ffe0a0ff"
+					],
+					[
+						0.25,
+						"#ffc08000"
+					]
+				]
+			},
+			{
+				"layer": "Ring",
+				"property": "scale",
+				"keys": [
+					[
+						0,
+						0.1
+					],
+					[
+						0.4,
+						1.0
+					]
+				],
+				"rest": 1.0
+			},
+			{
+				"layer": "Ring",
+				"property": "self_modulate",
+				"keys": [
+					[
+						0,
+						"#ffd090ff"
+					],
+					[
+						0.4,
+						"#ffd09000"
+					]
+				]
+			},
+			{
+				"layer": "Light",
+				"property": "energy",
+				"scale": "intensity",
+				"keys": [
+					[
+						0,
+						2.5
+					],
+					[
+						0.1,
+						1.5
+					],
+					[
+						0.6,
+						0.0
+					]
+				]
+			}
+		]
+	}
+}

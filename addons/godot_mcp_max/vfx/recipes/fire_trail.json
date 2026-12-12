@@ -1,0 +1,153 @@
+{
+	"title": "Fire trail",
+	"category": "fire",
+	"dimension": "3d",
+	"description": "Fire that streams behind a moving object: flaming arrows, fireballs, burning comets, a speeding car on fire. The particles stay where they were born, so moving the node draws the trail; standing still it burns in place.",
+	"one_shot": false,
+	"duration": 0.7,
+	"palette": [
+		"#ff7a24"
+	],
+	"renderers": {
+		"forward_plus": "yes",
+		"mobile": "yes",
+		"compatibility": "yes"
+	},
+	"notes": [
+		"Attach it to the moving object. The trail is drawn by particles left in the world, so it works on every renderer (no ribbon trails)."
+	],
+	"layers": [
+		{
+			"name": "Fire",
+			"role": "core",
+			"kind": "particles",
+			"amount": 60,
+			"lifetime": 0.6,
+			"preprocess": 0.6,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					0.1,
+					0.4
+				],
+				"gravity": [
+					0,
+					1.0,
+					0
+				],
+				"damping": [
+					0.5,
+					1.0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.12
+				},
+				"scale": [
+					0.7,
+					1.0
+				],
+				"scale_curve": [
+					[
+						0,
+						1.0
+					],
+					[
+						1,
+						0.0
+					]
+				],
+				"angular_velocity": [
+					-60,
+					60
+				]
+			},
+			"colors": [
+				"#ffd88a90",
+				"#ff983888",
+				"#ff481470",
+				"#30100800"
+			],
+			"alpha_fade": "",
+			"draw": {
+				"shape": "soft",
+				"size": 0.45,
+				"blend": "add"
+			},
+			"node": {
+				"local_coords": false,
+				"fixed_fps": 60
+			},
+			"bounds": 3.0
+		},
+		{
+			"name": "Smoke",
+			"role": "smoke",
+			"kind": "particles",
+			"amount": 24,
+			"lifetime": 1.4,
+			"preprocess": 1.4,
+			"settings": {
+				"direction": [
+					0,
+					1,
+					0
+				],
+				"spread": 180,
+				"velocity": [
+					0.1,
+					0.3
+				],
+				"gravity": [
+					0,
+					0.6,
+					0
+				],
+				"emission_shape": {
+					"shape": "sphere",
+					"radius": 0.1
+				},
+				"scale_curve": [
+					[
+						0,
+						0.3
+					],
+					[
+						1,
+						1.4
+					]
+				]
+			},
+			"colors": [
+				"#40383400",
+				"#4a4440",
+				"#6a645e"
+			],
+			"alpha_fade": "out",
+			"draw": {
+				"shape": "soft",
+				"size": 0.6,
+				"blend": "mix"
+			},
+			"lit": true,
+			"node": {
+				"local_coords": false,
+				"fixed_fps": 60
+			},
+			"bounds": 4.0
+		},
+		{
+			"name": "Light",
+			"role": "light",
+			"kind": "light",
+			"color": "#ff8a3a",
+			"energy": 2.0,
+			"range": 4.0
+		}
+	]
+}
