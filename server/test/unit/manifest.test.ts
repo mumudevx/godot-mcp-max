@@ -255,6 +255,14 @@ describe("the shipped manifest", () => {
       ["get_export_info", "export", "stable"],
       ["export_project", "export", "stable"],
       ["export_patch_pck", "export", "stable"],
+      ["capture_view_set", "lookdev", "stable"],
+      ["capture_turntable", "lookdev", "stable"],
+      ["capture_time_sequence", "lookdev", "stable"],
+      ["capture_comparison", "lookdev", "stable"],
+      ["analyze_image", "lookdev", "stable"],
+      ["validate_shader", "lookdev", "stable"],
+      ["setup_light_rig", "lookdev", "stable"],
+      ["apply_look_preset", "lookdev", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

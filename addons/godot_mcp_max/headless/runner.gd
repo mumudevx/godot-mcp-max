@@ -69,6 +69,7 @@ var _last_capture_frame: int = 0
 var _capture_frames: Array[int] = []
 var _snippet: GDScript = null
 var _snippet_offset: int = 0
+var _code: Variant = null
 
 
 func _initialize() -> void:
@@ -87,6 +88,10 @@ func _initialize() -> void:
 		return
 	_config = parsed
 	_token = str(_config.get("token", ""))
+	# The code file is read and removed before the watchdog starts: a server
+	# killed at once would otherwise end the process with the file still there.
+	if str(_config.get("mode", "")) == "code":
+		_take_code_file()
 	if _flag("watch_stdin", false):
 		_watchdog = Thread.new()
 		_watchdog.start(_watch_stdin)
@@ -208,13 +213,21 @@ func _send_result(reason: String) -> void:
 # --- code ------------------------------------------------------------------------------
 
 
-func _start_code() -> void:
+## Reads the code file into _code and removes it; _code stays null when it
+## is missing.
+func _take_code_file() -> void:
 	var code_file: String = str(_config.get("code_file", ""))
 	if code_file.is_empty() or not FileAccess.file_exists(code_file):
+		return
+	_code = FileAccess.get_file_as_string(code_file)
+	DirAccess.remove_absolute(code_file)
+
+
+func _start_code() -> void:
+	if _code == null:
 		_fail("The code file is missing.", 2)
 		return
-	var code: String = FileAccess.get_file_as_string(code_file)
-	DirAccess.remove_absolute(code_file)
+	var code: String = str(_code)
 	if not _flag("load_autoloads", true):
 		# Autoloads are built (their _init ran) but have not entered the tree
 		# yet: take them out before they do.

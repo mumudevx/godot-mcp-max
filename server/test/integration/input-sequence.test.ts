@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { RawClient } from "../helpers/raw-client.js";
-import { bridgeState, playGame } from "../helpers/runtime-tools.js";
+import { bridgeState, gameDiagnostics, playGame } from "../helpers/runtime-tools.js";
 import type { Endpoint } from "../../src/bridge/discovery.js";
 import {
   clearProbe,
@@ -56,6 +56,14 @@ afterAll(async () => {
     await session.ok("stop_scene");
   }
   await session?.stop(INPUT_ALLOWED_ERRORS);
+});
+
+// A failed test prints what the editor and the system say about the game,
+// so a game that stops answering can be told apart from a tool that is wrong.
+afterEach(async (context) => {
+  if (context.task.result?.state === "fail" && session) {
+    console.error(`[input-sequence] "${context.task.name}" failed; game diagnostics:\n${await gameDiagnostics(session)}`);
+  }
 });
 
 /** Makes sure a game runs, not stopped in the debugger, with nothing held and an empty probe. */

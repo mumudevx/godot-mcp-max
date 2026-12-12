@@ -83,6 +83,9 @@ describe("GDScript analyzer", () => {
       "core/control_layout.gd", "core/scene_text.gd", "core/script_scan.gd", "core/project_index.gd", "core/node_query.gd",
       "commands/batch_commands.gd", "commands/analysis_commands.gd",
       "headless/runner.gd",
+      "core/pixel_font.gd", "core/image_sheet.gd", "core/lookdev_view.gd", "core/lookdev_render.gd",
+      "core/effect_time.gd", "core/lookdev_presets.gd", "runtime/game_lookdev.gd",
+      "commands/lookdev_capture_commands.gd", "commands/lookdev_commands.gd",
     ]) {
       expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
     }

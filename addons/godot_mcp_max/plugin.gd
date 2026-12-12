@@ -63,6 +63,8 @@ const ThemeCommands := preload("res://addons/godot_mcp_max/commands/theme_comman
 const ControlCommands := preload("res://addons/godot_mcp_max/commands/control_commands.gd")
 const BatchCommands := preload("res://addons/godot_mcp_max/commands/batch_commands.gd")
 const AnalysisCommands := preload("res://addons/godot_mcp_max/commands/analysis_commands.gd")
+const LookdevCommands := preload("res://addons/godot_mcp_max/commands/lookdev_commands.gd")
+const LookdevCaptureCommands := preload("res://addons/godot_mcp_max/commands/lookdev_capture_commands.gd")
 const ProjectIndex := preload("res://addons/godot_mcp_max/core/project_index.gd")
 
 const PLUGIN_VERSION: String = "0.1.0"
@@ -232,6 +234,12 @@ func _enter_tree() -> void:
 	var analysis_commands: AnalysisCommands = AnalysisCommands.new(project_index, batch_commands)
 	analysis_commands.register(_router)
 	_command_sets.append(analysis_commands)
+	var lookdev_commands: LookdevCommands = LookdevCommands.new(_log_buffer)
+	lookdev_commands.register(_router)
+	_command_sets.append(lookdev_commands)
+	var lookdev_capture_commands: LookdevCaptureCommands = LookdevCaptureCommands.new(_log_buffer, _game_session)
+	lookdev_capture_commands.register(_router)
+	_command_sets.append(lookdev_capture_commands)
 	_one_shot_guard = OneShotGuard.new()
 	_one_shot_guard.start()
 	_game_log_timer = Timer.new()

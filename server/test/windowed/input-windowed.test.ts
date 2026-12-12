@@ -6,6 +6,7 @@ import type { ToolContext } from "../../src/tools/manifest.js";
 import { simulateSequence } from "../../src/tools/input.js";
 import { RichResult } from "../../src/tools/results.js";
 import { WINDOWED } from "../helpers/pixel-tools.js";
+import { isNotDrawing, logRetry } from "../helpers/windowed.js";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { playGame } from "../helpers/runtime-tools.js";
 import { clearProbe, inGame, INPUT_ALLOWED_ERRORS, INPUT_LOOK3D, INPUT_MAIN, probeEvents, startInputSession } from "../helpers/input-tools.js";
@@ -34,6 +35,27 @@ describe.skipIf(!WINDOWED)("input in a windowed game", () => {
   });
 
   const pointer = (): Promise<[number, number]> => inGame(session, "var p = DisplayServer.mouse_get_position()\nreturn [p.x, p.y]");
+
+  /**
+   * Checks that the real pointer is where it was. The tools send events to
+   * the game and never move the pointer; had they moved it, it would sit at
+   * the screen position of the last simulated event (the window's position
+   * plus lastEvent). A pointer found anywhere else was moved by the person
+   * at the machine, and the message says so: the check still fails, as it
+   * cannot prove the tools innocent then.
+   */
+  async function expectPointerUnchanged(before: [number, number], lastEvent: [number, number]): Promise<void> {
+    const now = await pointer();
+    if (now[0] === before[0] && now[1] === before[1]) return;
+    const origin = await inGame<[number, number]>(session, "var p = DisplayServer.window_get_position()\nreturn [p.x, p.y]");
+    const scale = await inGame<number>(session, "return DisplayServer.screen_get_scale()");
+    const candidates = [1, scale].map((s) => [origin[0] + lastEvent[0] / s, origin[1] + lastEvent[1] / s]);
+    const atEvent = candidates.some(([x, y]) => Math.abs(now[0] - x!) <= 2 && Math.abs(now[1] - y!) <= 2);
+    const cause = atEvent
+      ? `it now sits where the last simulated event went (window ${origin.join(", ")} + ${lastEvent.join(", ")}): a tool moved the real pointer`
+      : `it is not where any simulated event went (last event at window ${origin.join(", ")} + ${lastEvent.join(", ")}), so the mouse was most likely moved by hand during the test; run the windowed tests again without touching the mouse`;
+    expect.fail(`The real pointer moved from ${before.join(", ")} to ${now.join(", ")}: ${cause}.`);
+  }
   const presses = (): Promise<Record<string, number>> => inGame(session, "return InputProbe.button_presses");
 
   it("clicks, glides and drags hit their targets without moving the real pointer", async () => {
@@ -45,7 +67,7 @@ describe.skipIf(!WINDOWED)("input in a windowed game", () => {
     await session.ok("simulate_key", { key: "Space" });
     expect(await presses()).toEqual({ StartButton: 1 });
     expect(await inGame<number>(session, 'return scene.get_node("UI/Volume").value')).toBeGreaterThan(95);
-    expect(await pointer()).toEqual(before);
+    await expectPointerUnchanged(before, [399, 315]);
   });
 
   it("clicks still hit after the window is resized", async () => {
@@ -58,10 +80,23 @@ describe.skipIf(!WINDOWED)("input in a windowed game", () => {
   });
 
   it("a sequence's screenshot steps come back as images with the steps", async () => {
-    const result = await simulateSequence.handler(
-      { steps: [{ click: "UI/StartButton" }, { wait_frames: 2 }, { screenshot: true }], stop_on_error: true },
-      ctx,
-    );
+    // A covered game window draws no frames, and the screenshot step fails
+    // with game_not_drawing (see helpers/windowed.ts): the sequence is run
+    // once more, its click counted again.
+    const run = (): Promise<unknown> =>
+      simulateSequence.handler({ steps: [{ click: "UI/StartButton" }, { wait_frames: 2 }, { screenshot: true }], stop_on_error: true }, ctx);
+    const notDrawing = (value: unknown): boolean => {
+      const structured = (value instanceof RichResult ? value.structured : value) as { steps?: Array<{ error?: unknown }> };
+      return (structured.steps ?? []).some((step) => isNotDrawing(step.error));
+    };
+    let runs = 1;
+    let result = await run();
+    if (notDrawing(result)) {
+      logRetry("simulate_sequence with a screenshot step");
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      runs = 2;
+      result = await run();
+    }
     expect(result).toBeInstanceOf(RichResult);
     const rich = result as RichResult;
     expect(rich.images).toHaveLength(1);
@@ -71,7 +106,7 @@ describe.skipIf(!WINDOWED)("input in a windowed game", () => {
     expect(shots[0]?.absolute_path).toBeUndefined();
     expect(String(shots[0]?.path)).toMatch(/^res:\/\/\.godot\/mcp_max\/captures\/sequences\/.+\.png$/);
     expect(fs.existsSync(`${session.projectDir}/${String(shots[0]?.path).replace("res://", "")}`)).toBe(true);
-    expect(await presses()).toEqual({ StartButton: 4 });
+    expect(await presses()).toEqual({ StartButton: 3 + runs });
   });
 
   it("the viewport stretch mode and a 3D target through a 16:9 camera", async () => {
@@ -92,6 +127,6 @@ describe.skipIf(!WINDOWED)("input in a windowed game", () => {
     await session.ok("simulate_mouse_move", { relative: [50, 0] });
     const motions = (await probeEvents(session)).filter((e) => e.class === "InputEventMouseMotion");
     expect(motions.some((e) => e.relative?.[0] === 50 && e.relative?.[1] === 0)).toBe(true);
-    expect(await pointer()).toEqual(before);
+    await expectPointerUnchanged(before, target.to);
   });
 });

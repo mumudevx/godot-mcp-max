@@ -97,4 +97,48 @@ const ENVIRONMENT: Dictionary = {
 		"tonemap": {"mode": "filmic", "exposure": 1.0},
 		"ssao": {"enabled": true, "radius": 0.8, "intensity": 1.5},
 	},
+	# The looks of apply_look_preset (core/lookdev_presets.gd pairs each with
+	# a sun); overcast and night above are looks too.
+	"filmic_day": {
+		"sky": {"type": "procedural", "sky_top_color": "#3572c9", "sky_horizon_color": "#b4cbe4", "ground_bottom_color": "#2b2722", "ground_horizon_color": "#b4cbe4", "sun_angle_max": 30.0},
+		"ambient": {"source": "sky", "energy": 1.0},
+		"tonemap": {"mode": "filmic", "exposure": 1.0, "white": 6.0},
+		"glow": {"enabled": true, "intensity": 0.4, "bloom": 0.02},
+		"ssao": {"enabled": true, "radius": 1.0, "intensity": 1.2},
+		"ssil": {"enabled": true, "intensity": 0.6},
+		"sdfgi": {"enabled": true},
+	},
+	"golden_hour": {
+		"sky": {"type": "procedural", "sky_top_color": "#4a5a9c", "sky_horizon_color": "#ffb36b", "ground_bottom_color": "#241a12", "ground_horizon_color": "#e8925a", "sun_angle_max": 12.0},
+		"ambient": {"source": "sky", "energy": 0.8},
+		"tonemap": {"mode": "filmic", "exposure": 1.1},
+		"glow": {"enabled": true, "intensity": 0.7, "bloom": 0.08},
+		"fog": {"enabled": true, "color": "#f0b080", "density": 0.004, "sky_affect": 0.4},
+		"volumetric_fog": {"enabled": true, "density": 0.01, "albedo": "#ffd0a0"},
+		"ssao": {"enabled": true, "radius": 1.0, "intensity": 1.2},
+		"adjustments": {"enabled": true, "brightness": 1.0, "contrast": 1.05, "saturation": 1.1},
+	},
+	"stylized_bright": {
+		"sky": {"type": "procedural", "sky_top_color": "#2e8cff", "sky_horizon_color": "#bfe6ff", "ground_bottom_color": "#4a6a3a", "ground_horizon_color": "#bfe6ff"},
+		"ambient": {"source": "color", "color": "#dde8ff", "energy": 0.9},
+		"tonemap": {"mode": "aces", "exposure": 1.1},
+		"glow": {"enabled": true, "intensity": 0.8, "bloom": 0.1},
+		"adjustments": {"enabled": true, "brightness": 1.05, "contrast": 1.1, "saturation": 1.35},
+	},
+	"moody_interior": {
+		"sky": {"type": "color", "color": "#0e0f13"},
+		"ambient": {"source": "color", "color": "#303848", "energy": 0.3},
+		"tonemap": {"mode": "filmic", "exposure": 0.9},
+		"glow": {"enabled": true, "intensity": 0.6, "bloom": 0.03},
+		"volumetric_fog": {"enabled": true, "density": 0.03, "albedo": "#c0c8d0"},
+		"ssao": {"enabled": true, "radius": 1.2, "intensity": 2.0},
+		"ssil": {"enabled": true, "intensity": 0.8},
+		"adjustments": {"enabled": true, "brightness": 1.0, "contrast": 1.15, "saturation": 0.85},
+	},
+	"neutral_studio": {
+		"sky": {"type": "color", "color": "#3a3a3e"},
+		"ambient": {"source": "color", "color": "#9a9a9a", "energy": 0.6},
+		"tonemap": {"mode": "filmic", "exposure": 1.0},
+		"ssao": {"enabled": true, "radius": 0.8, "intensity": 1.0},
+	},
 }

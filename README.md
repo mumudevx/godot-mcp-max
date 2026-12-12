@@ -9,7 +9,7 @@ It has two parts:
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics) and M8 (without an editor: headless scene, script and GUT test runs, export presets, release, debug, pack and patch exports). One hundred and ninety-two tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics) M8 (without an editor: headless scene, script and GUT test runs, export presets, release, debug, pack and patch exports) and M9a (look development: rendering what the game draws from several views, over time and before and after, measuring images, checking shaders, light rigs and look presets). Two hundred tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -304,6 +304,19 @@ In the `export` toolset, also with no editor needed (see [docs/wiki/Export.md](d
 | `get_export_info` | Shows Godot, the export templates and one preset in detail; credentials are never returned. |
 | `export_project` | Exports a release or debug build, or a pack (`.pck` / `.zip`) that needs no templates; checks the output file. |
 | `export_patch_pck` | Exports a `.pck` with only the files that changed since earlier packs. |
+
+In the `lookdev` toolset, seeing and changing how a 3D scene looks (see [docs/wiki/Lookdev.md](docs/wiki/Lookdev.md)). The captures render off screen in a windowed editor as the game draws the scene (no grid, gizmos or editor preview light), and leave the scene, the selection, the editor camera and the undo history as they were:
+
+| Tool | What it does |
+|---|---|
+| `capture_view_set` | Renders a node from several named or custom views as one labelled sheet or separate images, in the scene's light or a neutral studio. |
+| `capture_turntable` | Frames all round a node, turning the camera or the light. |
+| `capture_time_sequence` | Particles and animations at chosen times after a restart, deterministic, in the editor or the running game. |
+| `capture_comparison` | Before and after (files, captures, or a stored mark rendered again with the same camera) side by side, as a difference or split, with the share of changed pixels and where. |
+| `analyze_image` | Luminance, clipping, contrast, colours, a brightness grid, sharpness and noise of an image or a capture, with findings and their thresholds. |
+| `validate_shader` | Compiles a shader, material or inline code without the shader editor (headless too): errors with lines and included files, unused declarations, uniforms, varyings, functions. |
+| `setup_light_rig` | Adds a three-point, studio, outdoor, rim or moonlight rig placed and scaled around a node; one undo step. |
+| `apply_look_preset` | Applies one of seven looks (environment and sun) at a strength, skipping and naming what the renderer cannot draw; one undo step. |
 
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept; `{"$new": "Class", "properties": {...}}` creates a new resource wherever a resource is accepted.
 

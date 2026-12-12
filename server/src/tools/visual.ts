@@ -157,7 +157,8 @@ export const setupEnvironment = defineTool({
   title: "Set up the world environment",
   description:
     "Sets the Environment of the scene's WorldEnvironment (created when the scene has none; a scene with two is " +
-    "refused unless path picks one) from a preset (clear_day, sunset, night, overcast, space, indoor_neutral) and " +
+    "refused unless path picks one) from a preset (clear_day, sunset, night, overcast, space, indoor_neutral, and the " +
+    "looks of apply_look_preset: filmic_day, golden_hour, stylized_bright, moody_interior, neutral_studio) and " +
     "grouped overrides. sky: {type: procedural | physical | panorama | color, energy?, ...sky material " +
     "properties} (color takes color and energy). Each other group sets Environment properties by their name " +
     "without the group prefix: ambient {source, color, energy, sky_contribution}, tonemap {mode, exposure, " +
@@ -173,7 +174,10 @@ export const setupEnvironment = defineTool({
     EDIT_RESULT,
   input: z.object({
     scene: sceneTarget,
-    preset: z.enum(["clear_day", "sunset", "night", "overcast", "space", "indoor_neutral"]).optional().describe("Environment preset."),
+    preset: z
+      .enum(["clear_day", "sunset", "night", "overcast", "space", "indoor_neutral", "filmic_day", "golden_hour", "stylized_bright", "moody_interior", "neutral_studio"])
+      .optional()
+      .describe("Environment preset."),
     path: z.string().min(1).optional().describe("An existing WorldEnvironment. Default: the scene's one, created if missing."),
     save_as: z.string().min(1).optional().describe("Write the Environment to this new .tres file."),
     sky: envGroup('Sky, for example {"type": "procedural", "sky_top_color": "#3a6fd8"} or {"type": "color", "color": "#101020"}.'),

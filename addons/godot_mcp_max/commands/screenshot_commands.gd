@@ -30,9 +30,11 @@ const HEADLESS_EDITOR: String = Errors.HEADLESS_EDITOR
 const SCREENSHOT_DIR: String = "res://.godot/mcp_max/screenshots"
 const TMP_DIR: String = "res://.godot/mcp_max/tmp"
 ## Folders inside .godot/ whose images compare_screenshots may read: editor
-## and game screenshots, capture_frames and record_frames output.
+## and game screenshots, capture_frames and record_frames output, and the
+## look-dev tools' images.
 const READABLE_DIRS: PackedStringArray = [
 	"res://.godot/mcp_max/screenshots", "res://.godot/mcp_max/captures", "res://.godot/mcp_max/recordings",
+	"res://.godot/mcp_max/lookdev",
 ]
 const KEEP_SCREENSHOTS: int = 20
 ## How long a capture waits for the editor to draw a frame.

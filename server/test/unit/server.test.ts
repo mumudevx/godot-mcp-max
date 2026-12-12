@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the one hundred and ninety-two stable tools with input schemas", async () => {
+  it("lists the two hundred stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -257,6 +257,14 @@ describe("MCP server over the fake editor", () => {
       "get_export_info",
       "export_project",
       "export_patch_pck",
+      "capture_view_set",
+      "capture_turntable",
+      "capture_time_sequence",
+      "capture_comparison",
+      "analyze_image",
+      "validate_shader",
+      "setup_light_rig",
+      "apply_look_preset",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);

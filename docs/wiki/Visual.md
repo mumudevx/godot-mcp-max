@@ -60,6 +60,13 @@ Each preset says which effect groups are on; the groups it does not list (glow, 
 | `overcast` | procedural, grey `#8a929c` to `#b4b9bf` | sky, 1.1 | filmic, 1 | fog (`#b4b9bf`, density 0.01), SSAO (1.5, 2) |
 | `space` | colour `#000000` | colour `#0a0a14`, 0.2 | ACES, 1 | glow (1.0, bloom 0.15) |
 | `indoor_neutral` | colour `#2b2b2e` | colour `#8c8c8c`, 0.5 | filmic, 1 | SSAO (0.8, 1.5) |
+| `filmic_day` | procedural, top `#3572c9`, horizon `#b4cbe4` | sky, 1.0 | filmic, 1, white 6 | glow (0.4, bloom 0.02), SSAO (1, 1.2), SSIL (0.6), SDFGI |
+| `golden_hour` | procedural, top `#4a5a9c`, horizon `#ffb36b` | sky, 0.8 | filmic, 1.1 | glow (0.7, bloom 0.08), fog (`#f0b080`, 0.004), volumetric fog (0.01, `#ffd0a0`), SSAO (1, 1.2), adjustments (contrast 1.05, saturation 1.1) |
+| `stylized_bright` | procedural, top `#2e8cff`, horizon `#bfe6ff` | colour `#dde8ff`, 0.9 | ACES, 1.1 | glow (0.8, bloom 0.1), adjustments (brightness 1.05, contrast 1.1, saturation 1.35) |
+| `moody_interior` | colour `#0e0f13` | colour `#303848`, 0.3 | filmic, 0.9 | glow (0.6, bloom 0.03), volumetric fog (0.03), SSAO (1.2, 2), SSIL (0.8), adjustments (contrast 1.15, saturation 0.85) |
+| `neutral_studio` | colour `#3a3a3e` | colour `#9a9a9a`, 0.6 | filmic, 1 | SSAO (0.8, 1) |
+
+The last five are the environments of the [look presets](Lookdev.md#apply_look_preset), which pair each with a sun.
 
 ### Particle presets
 

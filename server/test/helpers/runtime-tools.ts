@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { expect } from "vitest";
@@ -130,4 +132,37 @@ export function bridgeLines(projectDir: string): string[] {
     .readFileSync(path.join(projectDir, "project.godot"), "utf8")
     .split("\n")
     .filter((line) => line.startsWith(`${BRIDGE_AUTOLOAD}=`));
+}
+
+/**
+ * What the editor and the operating system say about the games of a session,
+ * for failure messages: the debugger sessions (breaked or not), each game
+ * process's state and CPU use (ps), the machine's load average, and the
+ * newest editor and game errors. Never throws; parts that could not be read
+ * say so.
+ */
+export async function gameDiagnostics(session: ToolSession): Promise<string> {
+  const parts: string[] = [];
+  const ask = async (method: string, params: Record<string, unknown> = {}): Promise<string> => {
+    try {
+      const reply = await session.client.request(`diag-${method}-${Date.now()}`, method, params, 5_000);
+      return JSON.stringify((reply as { result?: unknown; error?: unknown }).result ?? (reply as { error?: unknown }).error);
+    } catch (err) {
+      return `(no answer: ${String(err)})`;
+    }
+  };
+  parts.push(`bridge_state: ${await ask("internal.bridge_state")}`);
+  const games = gameProcessesOf(session.editor.pid);
+  let ps = "(no game process)";
+  if (games.length > 0) {
+    try {
+      ps = execFileSync("ps", ["-o", "pid=,stat=,pcpu=,etime=", "-p", games.join(",")], { encoding: "utf8" }).trim();
+    } catch (err) {
+      ps = `(ps failed: ${String(err)})`;
+    }
+  }
+  parts.push(`game processes (pid stat %cpu elapsed): ${ps}`);
+  parts.push(`load average (1, 5, 15 min): ${os.loadavg().map((n) => n.toFixed(2)).join(", ")} on ${os.cpus().length} cores`);
+  parts.push(`newest errors: ${(await ask("get_editor_errors", { limit: 8 })).slice(0, 3000)}`);
+  return parts.join("\n");
 }

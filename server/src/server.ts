@@ -39,6 +39,7 @@ import { BATCH_TOOLS } from "./tools/batch.js";
 import { ANALYSIS_TOOLS } from "./tools/analysis.js";
 import { HEADLESS_TOOLS } from "./tools/headless.js";
 import { EXPORT_TOOLS } from "./tools/export.js";
+import { LOOKDEV_TOOLS } from "./tools/lookdev.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -75,6 +76,7 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   ...ANALYSIS_TOOLS,
   ...HEADLESS_TOOLS,
   ...EXPORT_TOOLS,
+  ...LOOKDEV_TOOLS,
 ];
 
 export interface CreateServerOptions {

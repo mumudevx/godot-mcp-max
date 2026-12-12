@@ -202,11 +202,21 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 196 | `deploy_to_android` | Android | M8 | deferred | needs adb |
 | 197 | `wait_for_editor` | Connection | M0 | stable | [wiki](wiki/Connection.md) |
 
-## Tools beyond the parity list
+## Beyond parity
+
+Tools the parity list does not have.
 
 | Tool | Category | Milestone | Status | Note |
 |---|---|---|---|---|
 | `tilemap_setup_tileset` | TileMap | M7a | stable | [wiki](wiki/TileMap.md); makes a TileSet from a PNG (atlas tiles, collision, terrains, custom data), which the resource tools cannot address |
+| `capture_view_set` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md); needs a windowed editor |
+| `capture_turntable` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md); needs a windowed editor |
+| `capture_time_sequence` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md); needs a windowed editor (or a windowed game with `game: true`) |
+| `capture_comparison` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md); captures need a windowed editor, image files do not |
+| `analyze_image` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md); captures need a windowed editor, image files do not |
+| `validate_shader` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md) |
+| `setup_light_rig` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md) |
+| `apply_look_preset` | Lookdev | M9a | stable | [wiki](wiki/Lookdev.md) |
 
 ## Count by milestone
 
@@ -222,3 +232,5 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | M7 | 27 |
 | M8 | 14 |
 | Total | 197 |
+
+Beyond parity: 9 tools (M7a: 1, M9a: 8). Stable tools the server lists: 200 (the parity list's 197 less its 6 deferred tools, plus the 9 beyond parity).

@@ -27,6 +27,7 @@ const GameWorld := preload("res://addons/godot_mcp_max/runtime/game_world.gd")
 const GameTesting := preload("res://addons/godot_mcp_max/runtime/game_testing.gd")
 const GameAnimation := preload("res://addons/godot_mcp_max/runtime/game_animation.gd")
 const GameSystems := preload("res://addons/godot_mcp_max/runtime/game_systems.gd")
+const GameLookdev := preload("res://addons/godot_mcp_max/runtime/game_lookdev.gd")
 
 const TREE_DEFAULT_DEPTH: int = 6
 const TREE_MAX_DEPTH: int = 64
@@ -56,6 +57,7 @@ var _world: GameWorld = null
 var _testing: GameTesting = null
 var _animation: GameAnimation = null
 var _systems: GameSystems = null
+var _lookdev: GameLookdev = null
 var _handlers: Dictionary[String, Callable] = {}
 ## Id of the call being dispatched; set by the bridge right before
 ## dispatch(), read by long commands before their first await.
@@ -76,6 +78,7 @@ func _init(bridge: Node) -> void:
 	_testing = GameTesting.new(self, _input, _capture, _logger, _ui, _world)
 	_animation = GameAnimation.new(resolve_node)
 	_systems = GameSystems.new(resolve_node)
+	_lookdev = GameLookdev.new(_capture, resolve_node)
 	_handlers = {
 		"ping": ping,
 		"get_game_scene_tree": get_game_scene_tree,
@@ -121,6 +124,7 @@ func _init(bridge: Node) -> void:
 		"get_physics_layer_usage": _systems.get_physics_layer_usage,
 		"get_navigation_state": _systems.get_navigation_state,
 		"get_audio_state": _systems.get_audio_state,
+		"lookdev_time_capture": _lookdev.time_capture,
 	}
 
 
