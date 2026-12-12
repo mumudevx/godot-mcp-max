@@ -39,7 +39,7 @@ The server gains subcommands (no extra dependency):
 - `README.md`: rewritten top for a first-time reader: what it is in three lines, requirements, quick start (install, enable, configure a client, first call), the toolset table with profiles, then the existing reference. Keep it accurate to what exists.
 - `CHANGELOG.md`: 0.1.0, by milestone, short.
 - `docs/RELEASING.md`: the steps a maintainer runs to release (version bump in the three places, build, test suites, `npm pack` check, tag, npm publish, Asset Library submission with the fields it needs, wiki copy). Not executed.
-- `docs/ci-example.yml`: a GitHub Actions workflow that would run typecheck, unit, integration and e2e on Linux and macOS with a downloaded Godot (headless), kept in `docs/` so it does not run. Mark clearly what was not executed.
+- `docs/ci-example.yml`: a GitHub Actions workflow that would run typecheck, unit, integration and e2e on Linux and macOS with a downloaded Godot (headless), kept in `docs/` so it does not run. Mark clearly what was not executed. (Later replaced by `.github/workflows/ci.yml`, which runs; `docs/ci-example.yml` was removed.)
 - Version in one place: the server's `package.json`; the plugin's `plugin.cfg` and the handshake read or check against it (a test fails when they differ).
 - No licence file is added: the maintainer has not chosen one. `RELEASING.md` lists choosing it as the first open item, and `package.json` gets no `license` field yet.
 

@@ -657,6 +657,7 @@ With `"allow_missing_method": true` the connection is made and the result has `"
 | `not_found` | Unknown signal, `source` or `target`. |
 | `invalid_params` | Missing method; invalid method name; unknown flag; `binds` or `unbinds` out of range. |
 | `already_exists` | The same source, signal, target and method are already connected (`data.connection`). |
+| `unsupported_version` | `binds` together with `unbinds` on Godot 4.5 (`data.needed`: `"4.6"`): a 4.5 scene keeps only one of them, so the binds would be lost when the scene is saved or loaded. Either alone works. |
 
 ## `disconnect_signal`
 

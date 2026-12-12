@@ -19,6 +19,17 @@ static func filesystem() -> EditorFileSystem:
 	return EditorInterface.get_resource_filesystem()
 
 
+## True while the editor scans or imports. EditorFileSystem.is_importing()
+## came with Godot 4.7; before it an import runs inside the scan, so
+## is_scanning() alone is the best this version can tell.
+static func is_busy(efs: EditorFileSystem) -> bool:
+	if efs.is_scanning():
+		return true
+	if efs.has_method("is_importing"):
+		return efs.call("is_importing") == true
+	return false
+
+
 ## Waits until the editor is not scanning. Returns null when the index is
 ## ready, or an editor_busy error after SCAN_WAIT_SECONDS.
 static func wait_until_ready() -> Errors.McpError:

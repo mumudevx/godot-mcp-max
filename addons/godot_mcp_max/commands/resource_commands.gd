@@ -611,7 +611,7 @@ func wait_for_import(params: Dictionary) -> Variant:
 	var files: Array = []
 	var done: bool = false
 	while true:
-		var busy: bool = efs.is_scanning() or efs.is_importing()
+		var busy: bool = EditorFiles.is_busy(efs)
 		var targets: PackedStringArray = wanted if not wanted.is_empty() else _default_targets(unimported, imported_now)
 		files = []
 		var pending: bool = busy

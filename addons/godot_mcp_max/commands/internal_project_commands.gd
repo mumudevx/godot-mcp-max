@@ -230,7 +230,7 @@ func autoload_tab(_params: Dictionary) -> Variant:
 	var tab: Node = EditorUi.autoload_settings()
 	if tab == null:
 		return {"found": false, "rows": []}
-	var tree: Tree = EditorUi.find_node("Tree", tab) as Tree
+	var tree: Tree = _autoload_tree(tab)
 	var rows: Array = []
 	if tree != null and tree.get_root() != null:
 		var item: TreeItem = tree.get_root().get_first_child()
@@ -238,6 +238,23 @@ func autoload_tab(_params: Dictionary) -> Variant:
 			rows.append({"name": item.get_text(0), "path": item.get_text(1), "singleton": item.is_checked(2)})
 			item = item.get_next()
 	return {"found": true, "rows": rows}
+
+
+## The tab's list of autoloads: the first Tree with name, path and
+## singleton columns outside the tab's dialogs (Godot 4.5 has a file dialog
+## with its own Tree inside the tab, found first by a plain search).
+static func _autoload_tree(node: Node) -> Tree:
+	if node is Tree:
+		var tree: Tree = node
+		if tree.columns >= 3:
+			return tree
+	for child: Node in node.get_children(true):
+		if child is Window:
+			continue
+		var found: Tree = _autoload_tree(child)
+		if found != null:
+			return found
+	return null
 
 
 ## {name, open?, close?} -> what the Project Settings dialog shows for the

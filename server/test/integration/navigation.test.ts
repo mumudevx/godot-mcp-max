@@ -5,10 +5,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { dump, editCycle, node, nodeBlock, rejected, reopenClean } from "../helpers/node-tools.js";
+import { dump, editCycle, node, NODE_ERRORS, nodeBlock, rejected, reopenClean } from "../helpers/node-tools.js";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { RUNTIME_ALLOWED_ERRORS, playGame, startRuntimeSession } from "../helpers/runtime-tools.js";
 import { addNavigationFixture, navigationCopy, nums, until, type SystemsEdit } from "../helpers/systems-tools.js";
+
+// A region whose mesh has another cell size or height than the navigation
+// map (the warnings and timeout tests make such meshes on purpose): Godot 4.5
+// logs an error in the editor as soon as the region gets the mesh; later
+// versions report it only when a game runs.
+const MISMATCH_ERROR = /^Attempted to update a navigation region with a navigation mesh that uses a `cell_(size|height)` of [0-9.]+ while assigned to a navigation map set to a `cell_(size|height)` of [0-9.]+\./;
+const NAV_ERRORS = [...NODE_ERRORS, MISMATCH_ERROR];
 
 const NAV_3D = navigationCopy("nav3d.tscn");
 const NAV_2D = navigationCopy("nav2d.tscn");
@@ -85,12 +92,13 @@ describe("navigation tools", () => {
   });
 
   afterAll(async () => {
-    await session?.stop(RUNTIME_ALLOWED_ERRORS);
+    await session?.stop([...RUNTIME_ALLOWED_ERRORS, MISMATCH_ERROR]);
   });
 
   describe("setup_navigation_region", () => {
     it("adds and bakes a 3D region from a group as one undo step", async () => {
       await editCycle<RegionResult>(session, {
+        allowedErrors: NAV_ERRORS,
         scene: navigationCopy("region3d.tscn"),
         call: () => session.ok<RegionResult>("setup_navigation_region", { name: "Region", source: SOURCE_3D, agent_radius: 0.5 }),
         live: (result, after) => {
@@ -114,6 +122,7 @@ describe("navigation tools", () => {
 
     it("adds a 2D region with an outline; the wall cuts the polygon", async () => {
       await editCycle<RegionResult>(session, {
+        allowedErrors: NAV_ERRORS,
         scene: navigationCopy("region2d.tscn"),
         call: () => session.ok<RegionResult>("setup_navigation_region", { name: "Region", outline: OUTLINE, source: SOURCE_2D, layers: [2] }),
         live: (result, after) => {
@@ -148,6 +157,7 @@ describe("navigation tools", () => {
       await session.ok("save_scene");
       const before = await dump(session);
       await editCycle<RegionResult>(session, {
+        allowedErrors: NAV_ERRORS,
         scene,
         call: () => session.ok<RegionResult>("setup_navigation_region", { path: "Region", agent_radius: 1.5 }),
         live: (result, after) => {
@@ -164,6 +174,7 @@ describe("navigation tools", () => {
     it("saves the mesh to a .tres with save_as", async () => {
       const scene = navigationCopy("saved.tscn");
       await editCycle<RegionResult>(session, {
+        allowedErrors: NAV_ERRORS,
         scene,
         call: () => session.ok<RegionResult>("setup_navigation_region", { name: "Region", source: SOURCE_3D, save_as: "res://navigation/saved_mesh.tres" }),
         live: (result) => {
@@ -209,6 +220,7 @@ describe("navigation tools", () => {
       await session.ok("setup_navigation_region", { path: "Region", agent_radius: 0.25, bake: false });
       await session.ok("save_scene");
       await editCycle<BakeResult>(session, {
+        allowedErrors: NAV_ERRORS,
         scene,
         call: () => session.ok<BakeResult>("bake_navigation_mesh", {}),
         live: (result) => {
@@ -254,6 +266,7 @@ describe("navigation tools", () => {
   describe("setup_navigation_agent and set_navigation_layers", () => {
     it("adds an agent as one undo step and says what the parent's script must do", async () => {
       await editCycle<AgentResult>(session, {
+        allowedErrors: NAV_ERRORS,
         scene: navigationCopy("agent.tscn"),
         call: () => session.ok<AgentResult>("setup_navigation_agent", { parent: "Enemy", radius: 0.4, height: 1.8, max_speed: 4, path_desired_distance: 0.5, avoidance: { enabled: true, max_neighbors: 5, layers: [1, 2] }, debug: true }),
         live: (result, after) => {
@@ -286,6 +299,7 @@ describe("navigation tools", () => {
       await session.ok("setup_navigation_agent", { parent: "Enemy" });
       await session.ok("save_scene");
       await editCycle<SystemsEdit & { nodes: Array<Record<string, unknown>> }>(session, {
+        allowedErrors: NAV_ERRORS,
         scene,
         call: () => session.ok("set_navigation_layers", { paths: ["Region", "Enemy/NavigationAgent2D"], layers: ["ground", 3], names: { "2d_navigation": { "1": "ground" } } }),
         live: (result, after) => {

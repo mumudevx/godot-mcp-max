@@ -1764,7 +1764,9 @@ func cross_scene_set_property(params: Dictionary) -> Variant:
 			continue
 		EditorInterface.reload_scene_from_path(path_text)
 		reloaded.append(path_text)
-	if not reloaded.is_empty():
+		# One reload per frame: the editor finishes a reload with deferred
+		# calls, and a second reload in the same frame can undo the first
+		# (Godot 4.5 kept the old scene then).
 		await (Engine.get_main_loop() as SceneTree).process_frame
 	out["reloaded_open_scenes"] = reloaded
 	out["open_scenes_not_reloaded"] = not_reloaded

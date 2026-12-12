@@ -122,7 +122,7 @@ Returns lines of a script as they are on disk, with their original line endings 
 
 ### Result
 
-`{"path", "content", "start_line", "end_line", "total_lines", "truncated", "revision", "open_in_editor", "unsaved_in_editor"}`. `truncated` is true when lines after `end_line` were left out. `unsaved_in_editor` is `null` before Godot 4.7. A file that is not valid UTF-8 is refused.
+`{"path", "content", "start_line", "end_line", "total_lines", "truncated", "revision", "open_in_editor", "unsaved_in_editor"}`. `truncated` is true when lines after `end_line` were left out. `unsaved_in_editor` is `null` for an open file before Godot 4.7 (the editor does not tell); a file that is not open is `false`. A file that is not valid UTF-8 is refused.
 
 ### Example
 

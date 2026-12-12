@@ -21,8 +21,10 @@ const EditorFiles := preload("res://addons/godot_mcp_max/core/editor_files.gd")
 const ScriptText := preload("res://addons/godot_mcp_max/core/script_text.gd")
 
 const SCRIPT_EXTENSION: String = "gd"
-## Frames to wait for a new class_name to appear in the global class list.
-const CLASS_WAIT_FRAMES: int = 120
+## How long to wait for a new class_name to appear in the global class list
+## (a time, not frames: on a loaded machine the editor's scan takes longer
+## while its frames stay short).
+const CLASS_WAIT_MS: int = 10000
 
 static var _locked: Dictionary[String, bool] = {}
 
@@ -150,11 +152,18 @@ static func after_write(path: String, text: String, recompile: bool) -> Dictiona
 ## is registered.
 static func wait_for_class(class_text: String, path: String) -> bool:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	for i: int in CLASS_WAIT_FRAMES:
-		for entry: Dictionary in ProjectSettings.get_global_class_list():
-			if str(entry.get("class", "")) == class_text and str(entry.get("path", "")) == path:
-				return true
+	var deadline: int = Time.get_ticks_msec() + CLASS_WAIT_MS
+	while Time.get_ticks_msec() < deadline:
+		if _class_registered(class_text, path):
+			return true
 		await tree.process_frame
+	return _class_registered(class_text, path)
+
+
+static func _class_registered(class_text: String, path: String) -> bool:
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		if str(entry.get("class", "")) == class_text and str(entry.get("path", "")) == path:
+			return true
 	return false
 
 

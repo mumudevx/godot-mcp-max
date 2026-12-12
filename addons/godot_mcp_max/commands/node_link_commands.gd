@@ -20,6 +20,9 @@ const ValueParser := preload("res://addons/godot_mcp_max/core/value_parser.gd")
 const VariantCodec := preload("res://addons/godot_mcp_max/core/variant_codec.gd")
 const LogBuffer := preload("res://addons/godot_mcp_max/core/log_buffer.gd")
 
+## The first Godot whose scenes keep binds and unbinds of one connection.
+const MIN_BINDS_WITH_UNBINDS: String = "4.6"
+
 ## Object.CONNECT_INHERITED (32 in Godot 4.7): set on connections that an
 ## instanced or inherited scene brings. Not exposed to GDScript.
 const CONNECT_INHERITED_FLAG: int = 32
@@ -102,6 +105,14 @@ func connect_signal(params: Dictionary) -> Variant:
 	if unbinds_value is Errors.McpError:
 		return unbinds_value
 	var unbinds: int = unbinds_value
+	# Before Godot 4.6 a scene stores either binds or unbinds for a connection,
+	# never both: saving or loading drops the binds.
+	if not binds.is_empty() and unbinds > 0 and not _saves_binds_with_unbinds():
+		return Errors.unsupported_version(
+			"binds together with unbinds needs Godot %s or newer: this Godot drops the binds when the scene is saved or loaded." % MIN_BINDS_WITH_UNBINDS,
+			"Use binds or unbinds alone, or Godot %s or newer." % MIN_BINDS_WITH_UNBINDS,
+			{"needed": MIN_BINDS_WITH_UNBINDS}
+		)
 	var allow_missing: Variant = Params.optional_bool(params, "allow_missing_method", false)
 	if allow_missing is Errors.McpError:
 		return allow_missing
@@ -527,3 +538,10 @@ static func _label(root: Node, node: Node) -> String:
 	if node == root:
 		return str(root.name)
 	return SceneAccess.node_path(root, node)
+
+
+static func _saves_binds_with_unbinds() -> bool:
+	var info: Dictionary = Engine.get_version_info()
+	var major: int = info["major"]
+	var minor: int = info["minor"]
+	return major > 4 or (major == 4 and minor >= 6)

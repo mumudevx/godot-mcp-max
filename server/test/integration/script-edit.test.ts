@@ -7,6 +7,7 @@ import {
   revisionOf,
   SCRIPT_FIXTURE_ERRORS,
   startScriptSession,
+  waitForLanguageServer,
   writeText,
   type Diagnostic,
 } from "../helpers/script-tools.js";
@@ -57,6 +58,7 @@ describe("edit_script", () => {
 
   beforeAll(async () => {
     session = await startScriptSession();
+    await waitForLanguageServer(session);
   });
 
   afterAll(async () => {

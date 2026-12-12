@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ADDON_DIR, TEMP_PREFIX } from "../helpers/paths.js";
 import { assertNoEditorsLeft, removeTestProject, runGodot } from "../helpers/godot.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
 
 // Every analyzer warning at error level, including the opt-in static typing
 // checks (untyped declarations, unsafe access, casts and arguments). Only the
@@ -42,7 +43,14 @@ describe("GDScript analyzer", () => {
       path.join(project, "project.godot"),
       `config_version=5\n\n[debug]\n\ngdscript/warnings/directory_rules={}\n${settings}\n`,
     );
-    const imported = await runGodot(["--headless", "--path", project, "--import"], { projectDir: project });
+    let imported = await runGodot(["--headless", "--path", project, "--import"], { projectDir: project });
+    if (imported.code === null) {
+      // The engine crashed while importing, which it does now and then (seen
+      // on Godot 4.5: "Pure virtual function called!" at exit). Once more, as
+      // createTestProject does.
+      console.warn(`godot --import of ${project} ended on signal ${imported.signal ?? "unknown"}; running it again.`);
+      imported = await runGodot(["--headless", "--path", project, "--import"], { projectDir: project });
+    }
     expect(imported.code, imported.output).toBe(0);
   });
 
@@ -104,7 +112,11 @@ describe("GDScript analyzer", () => {
 
   it("the reserved global constant names match the engine's own list", async () => {
     // Godot cannot enumerate its global constants from a script, so the
-    // plugin ships the list; it must equal what this Godot binary reports.
+    // plugin ships the list, taken from the newest supported Godot (4.7). It
+    // must equal what a 4.7 binary reports. Older versions have fewer
+    // constants (4.5 and 4.6 lack the INT*/UINT* limits and JOY_BUTTON_MISC2 to MISC6); reserving a name an older
+    // engine does not have is harmless, so there the engine's list only has
+    // to be contained in the shipped one.
     const out = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX)));
     try {
       const dumped = await runGodot(["--headless", "--dump-extension-api"], { projectDir: out, cwd: out });
@@ -117,7 +129,11 @@ describe("GDScript analyzer", () => {
       const source = fs.readFileSync(path.join(ADDON_DIR, "core", "reserved_names.gd"), "utf8");
       const block = source.slice(source.indexOf("const GLOBAL_CONSTANTS"));
       const shipped = new Set([...block.matchAll(/"([A-Z0-9_]+)"/g)].map((m) => m[1] as string));
-      expect([...shipped].sort()).toEqual([...engine].sort());
+      if (godotAtLeast("4.7")) {
+        expect([...shipped].sort()).toEqual([...engine].sort());
+      } else {
+        expect([...engine].filter((name) => !shipped.has(name)).sort()).toEqual([]);
+      }
     } finally {
       removeTestProject(out);
     }

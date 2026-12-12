@@ -19,6 +19,7 @@ import { addAudioFixture, addNavigationFixture, addPhysicsFixture, WORLD_2D, WOR
 import { addTilemapFixture, addUiFixture, HUD, LEVEL, THEME, TILES as TILE_SET, TILES_PNG } from "../helpers/twod-tools.js";
 import { BUILT_SERVER, TEMP_PREFIX } from "../helpers/paths.js";
 import { RawClient } from "../helpers/raw-client.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
 import { writeBatchProject, UNUSED_FILES } from "../helpers/batch-project.js";
 
 let project: string;
@@ -258,6 +259,14 @@ function errorText(result: CallToolResult): string {
   expect(result.isError).toBe(true);
   const first = result.content[0];
   return first?.type === "text" ? first.text : "";
+}
+
+/** Calls a tool that must fail with code; returns the error. */
+async function expectRefused(client: Client, name: string, args: Record<string, unknown>, code: string): Promise<Record<string, unknown>> {
+  const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+  const error = (JSON.parse(errorText(result)) as { error: Record<string, unknown> }).error;
+  expect(error.code, `${name}: ${JSON.stringify(error).slice(0, 400)}`).toBe(code);
+  return error;
 }
 
 describe("MCP over stdio against a real editor", () => {
@@ -746,10 +755,17 @@ describe("MCP over stdio against a real editor", () => {
       await call("save_scene", {});
       const opened = await raw.request(1, "internal.open_script", { path }, 30_000);
       expect(opened.ok).toBe(true);
-      expect(await call("get_open_scripts", {})).toEqual({ scripts: [{ path, current: true, unsaved: false }] });
+      // The script editor's tab API (unsaved state, closing, reloading) came with Godot 4.7.
+      const tabs = godotAtLeast("4.7");
+      expect(await call("get_open_scripts", {})).toEqual({ scripts: [{ path, current: true, unsaved: tabs ? false : null }] });
       fs.writeFileSync(`${project}/e2e/tools/mover.gd`, "class_name E2eMover\nextends Node2D\n\n@export var speed: int = 5\n");
-      expect(await call("reload_open_scripts", {})).toEqual({ reloaded: [path], kept_unsaved: [], changed: [path] });
-      expect(await call("close_script", { path })).toEqual({ path, closed: true, discarded_unsaved: false });
+      if (tabs) {
+        expect(await call("reload_open_scripts", {})).toEqual({ reloaded: [path], kept_unsaved: [], changed: [path] });
+        expect(await call("close_script", { path })).toEqual({ path, closed: true, discarded_unsaved: false });
+      } else {
+        await expectRefused(client, "reload_open_scripts", {}, "unsupported_version");
+        await expectRefused(client, "close_script", { path }, "unsupported_version");
+      }
       const printed = await raw.request(2, "internal.print", { kind: "error", text: "e2e log tool error" }, 30_000);
       expect(printed.ok).toBe(true);
       const log = await call("get_output_log", { contains: "e2e log tool" });
@@ -787,8 +803,16 @@ describe("MCP over stdio against a real editor", () => {
       expect(await call("execute_editor_script", { code: 'print("hi")\nreturn scene.name' })).toMatchObject({ returned: "Main", output: ["hi"] });
       expect(await call("get_signals", { path: ".", filter: "ready" })).toMatchObject({ path: ".", signals: [{ name: "ready" }] });
       expect(await call("get_unsaved_state", {})).toMatchObject({ any_unsaved: false });
-      expect(await call("save_all", {})).toEqual({ saved_scenes: [], saved_scripts: [], skipped: [] });
-      expect(await call("show_editor_dock", { name: "inspector" })).toEqual({ shown: "Inspector", kind: "dock" });
+      expect(await call("save_all", {})).toEqual({
+        saved_scenes: [],
+        saved_scripts: [],
+        skipped: [],
+        // Script buffers are known from Godot 4.7.
+        ...(godotAtLeast("4.7") ? {} : { note: expect.stringMatching(/4\.7/) }),
+      });
+      // Docks are shown through EditorDock, from Godot 4.6.
+      if (godotAtLeast("4.6")) expect(await call("show_editor_dock", { name: "inspector" })).toEqual({ shown: "Inspector", kind: "dock" });
+      else await expectRefused(client, "show_editor_dock", { name: "inspector" }, "unsupported_version");
       expect(await call("set_auto_dismiss", {})).toEqual({ enabled: false, action: "cancel", dismissed: [] });
       expect(await call("get_editor_camera", { viewport: "3d" })).toHaveProperty("fov");
       expect(await call("set_editor_camera", { position: [2, 2, 2], look_at: [0, 0, 0] })).toMatchObject({ projection: expect.any(String) });
@@ -1040,7 +1064,13 @@ describe("MCP over stdio against a real editor", () => {
       expect(await call("set_animation_keyframe", { player: "Player", animation: "hop", track: 1, keys: [{ time: 0.5, value: "red" }] })).toMatchObject({ inserted: 1 });
       expect(await call("get_animation_info", { player: "Player", animation: "hop", at: 0.5 })).toMatchObject({ tracks: [{ path: "Dot:position" }, { path: "Tint:color", value_at: "Color(1, 0, 0, 1)" }] });
       expect(await call("remove_animation", { player: "Player", animation: "hop", track: 0 })).toMatchObject({ removed: { animation: "hop" } });
-      expect(await call("setup_ik_modifier", { skeleton: "Skeleton", type: "fabrik", root_bone: "Root", tip_bone: "Tip", target: "Goal" })).toMatchObject({ class: "FABRIK3D" });
+      // The IK solver classes came with Godot 4.6.
+      if (godotAtLeast("4.6")) {
+        expect(await call("setup_ik_modifier", { skeleton: "Skeleton", type: "fabrik", root_bone: "Root", tip_bone: "Tip", target: "Goal" })).toMatchObject({ class: "FABRIK3D" });
+      } else {
+        await expectRefused(client, "setup_ik_modifier", { skeleton: "Skeleton", type: "fabrik", root_bone: "Root", tip_bone: "Tip", target: "Goal" }, "unsupported_version");
+        expect(await call("setup_ik_modifier", { skeleton: "Skeleton", type: "look_at", tip_bone: "Tip", target: "Goal" })).toMatchObject({ class: "LookAtModifier3D" });
+      }
       await call("open_scene", { path: CHARACTER });
       expect(await call("get_animation_tree_structure", { path: "Tree" })).toMatchObject({ root: { type: "state_machine" }, problems: [] });
       expect(await call("create_animation_tree", { player: "Player", name: "Second", active: false, states: [{ name: "Idle", animation: "idle" }] })).toMatchObject({ other_trees: ["Tree"] });
@@ -1251,8 +1281,17 @@ describe("MCP over stdio against a real editor", () => {
       await call("set_project_setting", { name: "editor/run/main_run_args", reset: true });
     }
     // Fix it, check it, and see that nothing new is reported after a clear.
-    const fixed = await call("edit_script", { path, replacements: [{ old_text: "\trotation = speed +\n", new_text: "\trotation = speed\n" }] });
-    expect(fixed).toMatchObject({ valid: true, errors: [], warnings: [], changes: 1 });
+    const fix = { path, replacements: [{ old_text: "\trotation = speed +\n", new_text: "\trotation = speed\n" }] };
+    if (godotAtLeast("4.7") || !(await call("get_open_scripts", {}) as { scripts: Array<{ path: string }> }).scripts.some((s) => s.path === path)) {
+      const fixed = await call("edit_script", fix);
+      expect(fixed).toMatchObject({ valid: true, errors: [], warnings: [], changes: 1 });
+    } else {
+      // The game's error opened the script in the script editor. Before
+      // Godot 4.7 the editor cannot tell whether that tab has unsaved edits,
+      // so edit_script refuses; the file is fixed on disk instead.
+      await expectRefused(client, "edit_script", fix, "unsupported_version");
+      fs.writeFileSync(`${project}/e2e/m2a/spinner.gd`, good);
+    }
     expect(await call("validate_script", { path })).toMatchObject({ valid: true, errors: [] });
     const cleared = await call("clear_output", {});
     expect(await call("lint_gdscript", { path })).toMatchObject({ valid: true, errors: [], warnings: [] });

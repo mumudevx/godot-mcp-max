@@ -120,8 +120,8 @@ func execute_editor_script(params: Dictionary) -> Variant:
 	var collected: Dictionary = _collect(since, path, offset)
 	var duration: int = Time.get_ticks_msec() - started
 	if instance.get("__mcp_done") != true:
-		@warning_ignore("missing_await")
-		_keep_until_done(instance)
+		# Not awaited; through the Callable so no version warns about it.
+		_keep_until_done.call(instance)
 		return Errors.timeout(
 			"The code did not finish within %d ms. It may still be running in the editor (an await that has not resumed yet)." % timeout_ms,
 			"Raise timeout_ms (up to %d), or make the code finish sooner. Its output so far is in data." % MAX_TIMEOUT_MS,

@@ -249,7 +249,8 @@ describe("search_files and this plugin's folder", () => {
     expect(await search({ query: "plugin.cfg", match: "glob" })).toEqual(all([]));
     expect(await search({ query: "cfg", match: "fuzzy" })).toEqual(all([{ path: "res://data/config.json", type: "JSON", score: expect.any(Number) as number }]));
     expect(await search({ query: ".", path: "res://addons" })).toEqual(all([]));
-    const inside = await search({ query: ".", path: "res://addons/godot_mcp_max", limit: 1000 });
+    // "*" as a glob matches every file name, LICENSE (no extension) too.
+    const inside = await search({ query: "*", match: "glob", path: "res://addons/godot_mcp_max", limit: 1000 });
     expect(paths(inside)).toEqual(sortNames(addonFiles()));
     expect(inside.matches.every((m) => m.type === addonFileType(m.path))).toBe(true);
     const core = await search({ query: "*.gd", match: "glob", path: "addons/godot_mcp_max/core" });

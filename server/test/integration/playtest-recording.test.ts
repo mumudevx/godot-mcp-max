@@ -34,6 +34,8 @@ interface Stopped {
 
 interface Replayed {
   events_replayed: number;
+  frames: number;
+  physics_ticks: number;
   completed: boolean;
   timing: string;
   speed: number;
@@ -185,9 +187,17 @@ describe("replay", () => {
     return worst;
   }
 
-  // Measured here (headless game, 60 physics ticks per second, about 140
-  // frames per second): physics_tick repeats the path exactly; frame and time
-  // can shift an event by one physics tick (5 px of the 300 px/s run) each.
+  /** Physics ticks per frame of a run: above 1 the game ran slower than its physics rate. */
+  const ticksPerFrame = (run: { frames: number; physics_ticks: number }): number => run.physics_ticks / Math.max(1, run.frames);
+
+  // Measured on a fast machine (headless game, 60 physics ticks per second,
+  // about 140 frames per second): physics_tick repeats the path exactly;
+  // frame and time can shift an event by one physics tick (5 px of the
+  // 300 px/s run) each. Input reaches the game once per frame, so when the
+  // game runs slower than its physics rate (a loaded CI machine: several
+  // ticks per frame) an event can land up to a frame's worth of ticks later,
+  // in the recording and in the replay. The tolerance then grows by those
+  // ticks, from the frame and tick counts both runs report.
   for (const [timing, tolerance] of [
     ["physics_tick", 0.5],
     ["frame", 25],
@@ -199,10 +209,17 @@ describe("replay", () => {
       expect(replayed).toMatchObject({ completed: true, timing, events_replayed: recording.events.length, held: [], source: "inline" });
       const trail = await movedTrail();
       const worst = deviation(trail);
-      expect(worst, `${timing}: largest deviation ${worst} px`).toBeLessThanOrEqual(tolerance);
+      const slowest = Math.max(ticksPerFrame(recording), ticksPerFrame(replayed));
+      const keptUp = slowest <= 1.05;
+      // 5 px per tick, a frame's worth of ticks in the recording and in the replay.
+      const lateTicks = 2 * Math.ceil(slowest);
+      const allowed = keptUp ? tolerance : timing === "physics_tick" ? 5 * lateTicks : tolerance + 15 * lateTicks;
+      const note = `${timing}: largest deviation ${worst} px, ${slowest.toFixed(2)} ticks per frame (allowed ${allowed} px)`;
+      if (!keptUp) console.log(`playtest-recording: the game ran slower than its physics rate; ${note}`);
+      expect(worst, note).toBeLessThanOrEqual(allowed);
       const end = recorded[Math.min(recorded.length, trail.length) - 1] as Trail[number];
       const replayEnd = trail[Math.min(recorded.length, trail.length) - 1] as Trail[number];
-      expect(Math.abs(end[1] - replayEnd[1])).toBeLessThanOrEqual(tolerance);
+      expect(Math.abs(end[1] - replayEnd[1]), note).toBeLessThanOrEqual(allowed);
     });
   }
 

@@ -67,7 +67,8 @@ describe("get_input_actions", () => {
       expect.objectContaining({ type: "joypad_button", button: "a", device: -1 }),
     ]);
     const left = list.find((a) => a.name === "move_left") as Action;
-    expect(left.events[0]).toMatchObject({ type: "key", text: "A - Physical", physical_keycode: "A" });
+    // The engine's text for the event: "A - Physical", or "A (Physical)" on Godot 4.5.
+    expect(left.events[0]).toMatchObject({ type: "key", text: expect.stringMatching(/^A (- Physical|\(Physical\))$/), physical_keycode: "A" });
     expect(left.events[1]).toMatchObject({ type: "joypad_motion", axis: "left_x", axis_value: -1 });
     expect(list.find((a) => a.name === "fire")?.events[0]).toMatchObject({ type: "mouse_button", button: "left" });
 

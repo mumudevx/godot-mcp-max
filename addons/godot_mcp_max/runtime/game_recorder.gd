@@ -673,8 +673,8 @@ func replay_recording(params: Dictionary, progress: Callable = Callable()) -> Va
 	}
 	_replaying = true
 	if wait != true:
-		@warning_ignore("missing_await")
-		_run_replay(setup, Callable())
+		# Not awaited; through the Callable so no version warns about it.
+		_run_replay.call(setup, Callable())
 		return {"replaying": true, "events": events.size(), "timing": timing, "speed": speed}
 	return await _run_replay(setup, progress)
 

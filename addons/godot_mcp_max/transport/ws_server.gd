@@ -218,8 +218,9 @@ func _handle_request_text(conn: Connection, text: String) -> void:
 	var params: Dictionary = raw_params
 	# Deliberately not awaited: the request finishes on its own while this
 	# connection keeps reading frames.
-	@warning_ignore("missing_await")
-	_run_request(conn, id, method, params)
+	# Called through the Callable so no Godot version warns about the missing
+	# await (Godot 4.5 has no missing_await warning to ignore).
+	_run_request.call(conn, id, method, params)
 
 
 ## Runs one request to completion. Not awaited by the caller, so other frames

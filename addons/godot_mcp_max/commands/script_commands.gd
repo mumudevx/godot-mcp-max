@@ -121,8 +121,11 @@ func read_script(params: Dictionary) -> Variant:
 	var result: Dictionary = {"path": path}
 	result.merge(slice)
 	result["revision"] = info["revision"]
-	result["open_in_editor"] = ScriptTabs.is_open(str(path))
-	result["unsaved_in_editor"] = ScriptTabs.is_unsaved(str(path))
+	var open_in_editor: bool = ScriptTabs.is_open(str(path))
+	result["open_in_editor"] = open_in_editor
+	# A script that is not open has no unsaved edits; for an open one the
+	# state is known from Godot 4.7 (null before).
+	result["unsaved_in_editor"] = ScriptTabs.is_unsaved(str(path)) if open_in_editor else false
 	return result
 
 

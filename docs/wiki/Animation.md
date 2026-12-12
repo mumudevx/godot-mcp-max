@@ -133,7 +133,7 @@ Transition fields, in results and inputs: `from`, `to`, `switch_mode` (`immediat
 
 Input: `player`, `parent?`, `name?`, `root` (`state_machine` default, `blend_tree`, `blend_space_1d`, `blend_space_2d`, `animation` with `animation`), `active` (default true), `states?`, `transitions?`, `save_as?`.
 
-States are `{name, animation}` or `{name, type, points?}` with `points: [{animation, position, name?}]` for blend spaces. When no transition starts from `Start`, one from `Start` to the first state is added. A new transition from `Start` is `auto` unless the call says otherwise (as the editor's state machine editor makes it), so the machine enters its first state by itself.
+States are `{name, animation}` or `{name, type, points?}` with `points: [{animation, position, name?}]` for blend spaces. Blend points have names from Godot 4.7; a `name` on an older Godot is refused with `unsupported_version` (`data.needed`: `"4.7"`). When no transition starts from `Start`, one from `Start` to the first state is added. A new transition from `Start` is `auto` unless the call says otherwise (as the editor's state machine editor makes it), so the machine enters its first state by itself.
 
 Result: `{path, player, anim_player, root: {type}, created, active, states, transitions, other_trees, saved_as?, posed?, warnings?, hint?}`. `anim_player` is the path from the tree to the player (`../Player`). A second tree driving the same player is allowed and listed in `other_trees`. On `stage.tscn`, whose player has no `RESET`, an active tree reports `posed: [{node: "Tint", property: "color", before: "Color(1, 1, 1, 1)", now: "Color(0, 0, 0, 1)"}]` with a warning that the values are saved with the scene and a hint to add a `RESET` animation or pass `active: false`.
 
@@ -215,10 +215,10 @@ Input: `skeleton`, `type`, `name?`, `root_bone?`, `middle_bone?`, `tip_bone`, `t
 | `fabrik`, `ccdik`, `jacobian` | FABRIK3D, CCDIK3D, JacobianIK3D | 4.6 | `root_bone`, `tip_bone`, `target` |
 | `spline` | SplineIK3D | 4.6 | `root_bone`, `tip_bone`, a Path3D as `target` |
 | `look_at` | LookAtModifier3D | 4.4 | `tip_bone` (the bone turned), `target` |
-| `aim` | AimModifier3D | 4.5 | `tip_bone`, `target` |
+| `aim` | AimModifier3D | 4.6 | `tip_bone`, `target` (Godot 4.5 has the class, but it aims only at another bone, not at a node: refused there) |
 | `skeleton_ik` | SkeletonIK3D (deprecated) | 4.0 | `root_bone`, `tip_bone`, `target`; solves only after `start()` |
 
-The versions are those of the engine's release notes; the classes were checked with ClassDB on Godot 4.7.2 only. A type whose class this Godot lacks is refused with `unsupported_version` naming the version that has it and `available` (the types this Godot has).
+The versions were checked against Godot 4.5-stable, 4.6-stable and 4.7.2-stable. A type whose class this Godot lacks is refused with `unsupported_version` naming the version that has it and `available` (the types this Godot has).
 
 ```json
 {"path": "Skeleton/ArmIK", "class": "TwoBoneIK3D", "type": "two_bone", "skeleton": "Skeleton",

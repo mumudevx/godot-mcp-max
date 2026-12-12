@@ -54,7 +54,14 @@ const tmpFiles = (): string[] => {
 describe("hello and calls", () => {
   it("the game says hello with the protocol version, its pid and whether it is headless", async () => {
     const played = await playGame(session);
-    const state = await bridgeState(session);
+    // play_scene returns once the debugger session exists; the hello can
+    // come later on a slow machine (see the next tests), so wait for it.
+    let state = await bridgeState(session);
+    const deadline = Date.now() + 30_000;
+    while (state.sessions.length === 1 && !state.sessions[0]?.hello && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      state = await bridgeState(session);
+    }
     expect(state.sessions).toHaveLength(1);
     expect(state.sessions[0]?.hello).toEqual({
       protocol: 1,

@@ -1,3 +1,15 @@
+# Typecheck, build, and the unit, integration and end-to-end suites on Linux
+# and macOS with each supported Godot (the oldest, 4.5, up to the newest
+# stable), all headless.
+#
+# Runners have few cores, so the integration suite runs two editors at a time
+# instead of four (GODOT_MCP_MAX_TEST_WORKERS), and speed checks get three
+# times their time limit (GODOT_MCP_MAX_TEST_SLOW).
+#
+# Not covered: the windowed pixel tests (npm run test:windowed) need a desktop
+# session with a GPU; the real export test needs export templates
+# (GODOT_MCP_MAX_EXPORT_TEMPLATES).
+
 name: ci
 
 on:
@@ -12,9 +24,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        godot: ["4.5-stable", "4.7.2-stable"]
+        godot: ["4.5-stable", "4.6-stable", "4.7.2-stable"]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      GODOT_MCP_MAX_TEST_WORKERS: "2"
+      GODOT_MCP_MAX_TEST_SLOW: "3"
     defaults:
       run:
         working-directory: server
@@ -39,7 +54,19 @@ jobs:
         run: |
           curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${{ matrix.godot }}/Godot_v${{ matrix.godot }}_macos.universal.zip"
           unzip -q godot.zip -d "$RUNNER_TEMP/godot"
-          echo "GODOT_BIN=$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+          bin="$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot"
+          case "${{ matrix.godot }}" in
+            4.5*)
+              # Godot 4.5 run from an .app bundle cannot start the headless
+              # games the tests play (fixed in 4.6): use a copy outside the
+              # bundle, signed ad hoc so macOS runs it.
+              cp "$bin" "$RUNNER_TEMP/godot/godot"
+              bin="$RUNNER_TEMP/godot/godot"
+              codesign --remove-signature "$bin"
+              codesign --force -s - "$bin"
+              ;;
+          esac
+          echo "GODOT_BIN=$bin" >> "$GITHUB_ENV"
 
       - name: Godot version
         run: '"$GODOT_BIN" --headless --version'

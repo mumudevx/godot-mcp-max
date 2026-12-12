@@ -47,8 +47,8 @@ const LaunchArgs := preload("res://addons/godot_mcp_max/core/launch_args.gd")
 const BACKEND_LSP: String = "language_server"
 const BACKEND_COMPILE: String = "compile"
 const DEFAULT_PORT: int = 6005
-const CONNECT_TIMEOUT_MS: int = 2000
-const REPLY_TIMEOUT_MS: int = 5000
+const CONNECT_TIMEOUT_MS: int = 5000
+const REPLY_TIMEOUT_MS: int = 10000
 ## After the language server was found unavailable, try again after this.
 const RETRY_AFTER_MS: int = 15000
 const PROBE_DIR: String = "res://.godot/mcp_max"
@@ -68,6 +68,8 @@ var _port: int = 0
 var _buffer: PackedByteArray = PackedByteArray()
 var _busy: bool = false
 var _document_counter: int = 0
+## True when the last request found the connection broken or closed.
+var _connection_lost: bool = false
 
 
 func _init(log_buffer: LogBuffer) -> void:
@@ -106,6 +108,14 @@ func diagnose(path: String, text: String) -> Dictionary:
 		var ready: bool = await _ensure_connection()
 		if ready:
 			result = await _lsp_diagnose(path, text)
+			if result == null and _connection_lost:
+				# The server dropped a connection that was ready (it restarts
+				# when editor settings change, for one): connect again once.
+				_state = State.UNKNOWN
+				_retry_at = 0
+				ready = await _ensure_connection()
+				if ready:
+					result = await _lsp_diagnose(path, text)
 			if result == null:
 				reason = _reason
 		else:
@@ -158,17 +168,24 @@ func _ensure_connection() -> bool:
 		_mark_unavailable("This editor has no GDScript language server.")
 		return false
 	_port = _configured_port()
-	_peer = StreamPeerTCP.new()
 	_buffer = PackedByteArray()
-	if _peer.connect_to_host("127.0.0.1", _port) != OK:
-		_mark_unavailable("Could not connect to the GDScript language server on port %d." % _port)
-		return false
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var deadline: int = Time.get_ticks_msec() + CONNECT_TIMEOUT_MS
-	_peer.poll()
-	while _peer.get_status() == StreamPeerTCP.STATUS_CONNECTING and Time.get_ticks_msec() < deadline:
-		await tree.process_frame
+	# A refused connection is tried again until the deadline: right after the
+	# editor starts, on a slow machine, its server may not listen yet.
+	while true:
+		_peer = StreamPeerTCP.new()
+		if _peer.connect_to_host("127.0.0.1", _port) != OK:
+			_mark_unavailable("Could not connect to the GDScript language server on port %d." % _port)
+			return false
 		_peer.poll()
+		while _peer.get_status() == StreamPeerTCP.STATUS_CONNECTING and Time.get_ticks_msec() < deadline:
+			await tree.process_frame
+			_peer.poll()
+		if _peer.get_status() != StreamPeerTCP.STATUS_ERROR or Time.get_ticks_msec() >= deadline:
+			break
+		_peer.disconnect_from_host()
+		await tree.create_timer(0.1).timeout
 	if _peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		_mark_unavailable("No GDScript language server is listening on port %d." % _port)
 		return false
@@ -281,7 +298,9 @@ func _lsp_request(path: String, text: String) -> Variant:
 	}
 	var packet: PackedByteArray = _frame(open_message)
 	packet.append_array(_frame(close_message))
+	_connection_lost = false
 	if _peer.put_data(packet) != OK:
+		_connection_lost = true
 		_mark_unavailable("The connection to the GDScript language server broke.")
 		return null
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -291,6 +310,7 @@ func _lsp_request(path: String, text: String) -> Variant:
 		await tree.process_frame
 		_peer.poll()
 		if _peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			_connection_lost = true
 			_mark_unavailable("The GDScript language server closed the connection.")
 			return null
 		for message: Variant in _read_messages():
@@ -374,7 +394,7 @@ func _find_header_end() -> int:
 
 func _compile_diagnose(path: String, text: String) -> Dictionary:
 	var script: GDScript = GDScript.new()
-	script.source_code = text
+	script.source_code = _without_own_class_name(path, text)
 	script.set_path_cache(path)
 	if _log_buffer != null:
 		_log_buffer.begin_capture()
@@ -398,6 +418,32 @@ func _compile_diagnose(path: String, text: String) -> Dictionary:
 		"backend": BACKEND_COMPILE,
 		"warnings_checked": false,
 	}
+
+
+## Before Godot 4.6, set_path_cache() does not give a GDScript its script
+## path, so the analyzer takes the class_name of the file's own global class
+## as hiding that class. On those versions the class_name of a text whose
+## path is that class's file is left out (the lines stay; this backend reports
+## no columns); names of the class then resolve to the global class, the same
+## file.
+static func _without_own_class_name(path: String, text: String) -> String:
+	var info: Dictionary = Engine.get_version_info()
+	var major: int = info["major"]
+	var minor: int = info["minor"]
+	if major > 4 or (major == 4 and minor >= 6):
+		return text
+	var own: Array[String] = []
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		if str(entry.get("path", "")) == path:
+			own.append(str(entry.get("class", "")))
+	if own.is_empty():
+		return text
+	var re: RegEx = RegEx.new()
+	re.compile("(?m)^[^#\\n\"']*?\\b(class_name[ \\t]+([A-Za-z_][A-Za-z0-9_]*)[ \\t]*)")
+	var found: RegExMatch = re.search(text)
+	if found == null or not own.has(found.get_string(2)):
+		return text
+	return text.substr(0, found.get_start(1)) + text.substr(found.get_end(1))
 
 
 ## False only when a diagnosis found errors (valid is false); true when the

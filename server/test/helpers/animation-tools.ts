@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { godotAtLeast } from "./godot-version.js";
 import { REPO_ROOT } from "./paths.js";
 import { ToolSession } from "./project-tools.js";
 import { addRuntimeFixture, type RuntimeFixtureOptions } from "./runtime-tools.js";
@@ -28,11 +29,30 @@ export const ROBOT_GLTF = anim("robot_arm.gltf");
  */
 export const ANIMATION_ALLOWED_ERRORS: RegExp[] = [/couldn't resolve track/];
 
+/**
+ * The fixture scenes store AnimationPlayer libraries as Godot 4.6 and later
+ * write them, one `libraries/<name> = ...` line each. Godot 4.5 reads only
+ * the older `libraries = {...}` dictionary, so for it the lines are joined.
+ * (The dictionary in turn makes Godot 4.6 log "Can't add animation library
+ * twice" for a player an AnimationTree uses, so it is not used everywhere.)
+ */
+export function librariesForThisGodot(text: string): string {
+  if (godotAtLeast("4.6")) return text;
+  return text.replace(/(?:^libraries\/([^ \n]*) = (.+)\n)+/gm, (block) => {
+    const entries = [...block.matchAll(/^libraries\/([^ \n]*) = (.+)$/gm)].map((m) => `&"${m[1]}": ${m[2]}`);
+    return `libraries = {\n${entries.join(",\n")}\n}\n`;
+  });
+}
+
 /** Copies the animation fixture into a project folder, with extra copies of stage.tscn under the given names. */
 export function addAnimationFixture(dir: string, stageCopies: string[] = []): void {
   const target = path.join(dir, "animation");
   fs.cpSync(ANIMATION_FIXTURE, target, { recursive: true });
-  const stage = fs.readFileSync(path.join(ANIMATION_FIXTURE, "stage.tscn"), "utf8").replace(/ uid="uid:\/\/[a-z0-9]+"/, "");
+  for (const name of fs.readdirSync(target).filter((n) => n.endsWith(".tscn"))) {
+    const file = path.join(target, name);
+    fs.writeFileSync(file, librariesForThisGodot(fs.readFileSync(file, "utf8")));
+  }
+  const stage = fs.readFileSync(path.join(target, "stage.tscn"), "utf8").replace(/ uid="uid:\/\/[a-z0-9]+"/, "");
   for (const name of stageCopies) fs.writeFileSync(path.join(target, name), stage);
 }
 

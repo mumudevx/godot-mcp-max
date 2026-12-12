@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { editCycle, node, nodeBlock, rejected, reopenClean, type EditFields } from "../helpers/node-tools.js";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { ANIMATION_ALLOWED_ERRORS, anim, startAnimationSession } from "../helpers/animation-tools.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
+import { itSince } from "../helpers/version-gate.js";
 
 // setup_ik_modifier in the editor: every type it knows, the targets and poles
 // it creates, and its refusals. The modifiers moving bones in a running game
@@ -27,6 +29,14 @@ interface IkResult extends EditFields {
 const IK = anim("ik.tscn");
 const IK_TWO = anim("ik_two.tscn");
 
+/**
+ * The types that need Godot 4.6: the SkeletonModifier3D IK solvers came then,
+ * and AimModifier3D got node targets (in 4.5 it aims only at bones).
+ */
+const SINCE_46 = ["two_bone", "fabrik", "ccdik", "jacobian", "spline", "aim"];
+const has46 = godotAtLeast("4.6");
+const it46 = itSince("4.6", "the IK solver classes TwoBoneIK3D, FABRIK3D, CCDIK3D, JacobianIK3D and SplineIK3D");
+
 const CLASSES: Record<string, string> = {
   two_bone: "TwoBoneIK3D",
   fabrik: "FABRIK3D",
@@ -49,7 +59,7 @@ describe("setup_ik_modifier", () => {
     await session?.stop(ANIMATION_ALLOWED_ERRORS);
   });
 
-  it("adds a two-bone IK with a created target and pole in one undoable step", async () => {
+  it46("adds a two-bone IK with a created target and pole in one undoable step", async () => {
     await editCycle<IkResult>(session, {
       scene: IK_TWO,
       call: () => session.ok<IkResult>("setup_ik_modifier", { skeleton: "Skeleton", type: "two_bone", root_bone: "Root", tip_bone: "Tip", create_target: true, name: "ArmIK" }),
@@ -90,11 +100,21 @@ describe("setup_ik_modifier", () => {
       const params: Record<string, unknown> = { skeleton: "Skeleton", type, tip_bone: "Tip", target: type === "spline" ? "Rail" : "Goal" };
       if (!["look_at", "aim"].includes(type)) params.root_bone = "Root";
       if (type === "two_bone") params.pole = "Pole";
+      if (!has46 && SINCE_46.includes(type)) {
+        // Before Godot 4.6: refused, naming the version.
+        const refused = await rejected(session, "setup_ik_modifier", params, "unsupported_version");
+        expect(refused.data, type).toMatchObject({ type, class: cls, min_godot: "4.6", available: ["look_at", "skeleton_ik"] });
+        continue;
+      }
       const result = await session.ok<IkResult>("setup_ik_modifier", params);
       expect(result.class, type).toBe(cls);
       expect(result.path).toBe(`Skeleton/${cls}`);
       if (type === "skeleton_ik") expect(result.warnings.join(" ")).toContain("start()");
       else expect(result.warnings, type).toEqual([]);
+    }
+    if (!has46) {
+      await reopenClean(session, IK);
+      return;
     }
     const props = await session.ok<{ properties: Record<string, { value: unknown }> }>("get_node_properties", {
       path: "Skeleton/FABRIK3D",
@@ -106,7 +126,7 @@ describe("setup_ik_modifier", () => {
     await reopenClean(session, IK);
   });
 
-  it("sets other properties, inactive modifiers, and warns about a missing target or pole", async () => {
+  it46("sets other properties, inactive modifiers, and warns about a missing target or pole", async () => {
     const result = await session.ok<IkResult>("setup_ik_modifier", { skeleton: "Skeleton", type: "fabrik", root_bone: "Root", tip_bone: "Tip", active: false, properties: { max_iterations: 7, influence: 0.5 } });
     expect(result).toMatchObject({ active: false, changes: [{ property: "max_iterations", value: 7 }, { property: "influence", value: 0.5 }] });
     expect(result.warnings.join(" ")).toContain("No target");
@@ -117,7 +137,7 @@ describe("setup_ik_modifier", () => {
     await reopenClean(session, IK);
   });
 
-  it("refuses bad skeletons, bones, chains and targets with suggestions", async () => {
+  it46("refuses bad skeletons, bones, chains and targets with suggestions", async () => {
     const base = { skeleton: "Skeleton", root_bone: "Root", tip_bone: "Tip" };
     await rejected(session, "setup_ik_modifier", { ...base, skeleton: "Box", type: "fabrik" }, "invalid_params");
     const typo = await rejected(session, "setup_ik_modifier", { ...base, type: "fabrik", tip_bone: "Tpi" }, "not_found");

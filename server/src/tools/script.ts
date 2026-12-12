@@ -52,7 +52,7 @@ export const readScript = defineTool({
     "Returns lines of a .gd file as they are on disk, with their original line endings. revision is a hash of " +
     "the whole file; pass it to edit_script as expected_revision to make sure the file did not change in " +
     "between. open_in_editor and unsaved_in_editor tell whether the script editor has the file open and with " +
-    "unsaved edits (the result is still the file on disk; unsaved_in_editor is null before Godot 4.7). Result: " +
+    "unsaved edits (the result is still the file on disk; for an open file unsaved_in_editor is null before Godot 4.7). Result: " +
     "{path, content, start_line, end_line, total_lines, truncated, revision, open_in_editor, unsaved_in_editor}. " +
     GDSCRIPT_ONLY,
   input: z.object({

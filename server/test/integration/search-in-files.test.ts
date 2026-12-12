@@ -133,7 +133,9 @@ describe("search_in_files, regular expressions", () => {
     // The pattern is checked on its own, so the whole_word wrapper cannot
     // turn an invalid pattern into a valid one.
     const unbalanced = await session.fail("search_in_files", { query: "a)(?:b", regex: true, whole_word: true });
-    expect(unbalanced.data).toEqual({ reason: "unmatched closing parenthesis at offset 2" });
+    // The engine's PCRE2 reports the offset after the parenthesis; the one in
+    // Godot 4.5 reports the parenthesis itself.
+    expect(unbalanced.data).toEqual({ reason: expect.stringMatching(/^unmatched closing parenthesis at offset [12]$/) });
     // Without regex the same text is literal and valid.
     expect((await grep({ query: "a(b", path: "res://docs" })).matches).toEqual([]);
   });

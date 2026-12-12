@@ -53,6 +53,7 @@ func undo(params: Dictionary) -> Variant:
 	var root: Node = target["root"]
 	var out: Dictionary = Undo.undo(root)
 	out["history"] = Undo.describe(root)
+	await SceneAccess.settle_unsaved()
 	out["unsaved"] = SceneAccess.is_unsaved(root)
 	return out
 
@@ -68,6 +69,7 @@ func redo(params: Dictionary) -> Variant:
 	var root: Node = target["root"]
 	var out: Dictionary = Undo.redo(root)
 	out["history"] = Undo.describe(root)
+	await SceneAccess.settle_unsaved()
 	out["unsaved"] = SceneAccess.is_unsaved(root)
 	return out
 
@@ -138,7 +140,7 @@ func close_scene(params: Dictionary) -> Variant:
 	var target: Variant = await SceneAccess.target(params, _log_buffer)
 	if target is Errors.McpError:
 		return target
-	var err: Error = EditorInterface.close_scene()
+	var err: Error = await SceneAccess.close_current()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	await tree.process_frame
 	return {"closed": err == OK, "current": SceneAccess.path_or_null(SceneAccess.edited_root())}
@@ -157,14 +159,23 @@ func new_unsaved_scene(params: Dictionary) -> Variant:
 	for i: int in 64:
 		if SceneAccess.edited_root() == null:
 			break
-		EditorInterface.close_scene()
+		await SceneAccess.close_current()
 		await tree.process_frame
 	var instance: Variant = ClassDB.instantiate(str(type_param))
 	if not instance is Node:
 		return Errors.invalid_params("Unknown node type %s." % str(type_param))
 	var root: Node = instance
 	root.name = str(name_param)
-	EditorInterface.add_root_node(root)
+	if EditorInterface.has_method("add_root_node"):
+		EditorInterface.call("add_root_node", root)
+	else:
+		# Godot 4.5 has no EditorInterface.add_root_node (4.6); it does what
+		# that method does with EditorNode.set_edited_scene, which is bound.
+		var editor_node: Node = EditorInterface.get_base_control().get_parent()
+		if editor_node == null or not editor_node.has_method("set_edited_scene"):
+			root.free()
+			return Errors.internal("The editor offers no way to add a scene root (EditorInterface.add_root_node or EditorNode.set_edited_scene).")
+		editor_node.call("set_edited_scene", root)
 	await tree.process_frame
 	EditorInterface.mark_scene_as_unsaved()
 	return {"name": str(root.name), "type": root.get_class(), "tabs": SceneAccess.tabs().size()}

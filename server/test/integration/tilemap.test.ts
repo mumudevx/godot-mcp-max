@@ -8,6 +8,7 @@ import { dump, editCycle, nodeBlock, rejected, reopenClean } from "../helpers/no
 import { ToolSession } from "../helpers/project-tools.js";
 import { globalHistory } from "../helpers/resource-tools.js";
 import { LEVEL, TILES, addTilemapFixture } from "../helpers/twod-tools.js";
+import { slowLimit } from "../helpers/slow.js";
 
 type Cell = [number, number];
 
@@ -319,8 +320,8 @@ describe("tilemap cell tools", () => {
       const filled = await session.ok<CellEdit>("tilemap_fill_rect", { path: "Ground", rect: { position: [0, 0], size: [500, 500] }, tile: RED });
       const elapsed = Date.now() - started;
       expect(filled.changed_cells).toBe(250_000);
-      expect(filled.time_ms).toBeLessThan(5000);
-      expect(elapsed).toBeLessThan(10_000);
+      expect(filled.time_ms).toBeLessThan(slowLimit(5000));
+      expect(elapsed).toBeLessThan(slowLimit(10_000));
       console.log(`tilemap_fill_rect 250000 cells: time_ms ${filled.time_ms}, round trip ${elapsed} ms`);
       expect((await session.ok<UsedCells>("tilemap_get_used_cells", { path: "Ground", limit: 1 })).total).toBe(250_002);
       await undoTo(before);

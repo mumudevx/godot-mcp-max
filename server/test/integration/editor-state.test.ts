@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { NODE_ERRORS, NODES, startNodeSession } from "../helpers/node-tools.js";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { LEVEL } from "../helpers/node-tools.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
+import { describeSince } from "../helpers/version-gate.js";
 
 interface Signal {
   name: string;
@@ -100,11 +102,15 @@ describe("get_unsaved_state and save_all", () => {
         { path: NODES, root: "Nodes", unsaved: true, current: true },
       ]),
     );
-    expect(before.scripts).toContainEqual({ path: "res://node_fixture/stats.gd", unsaved: true });
+    // Script buffers can be read and saved from Godot 4.7 (ScriptEditor
+    // get_unsaved_files, save_all_scripts); before it scripts is null.
+    const scripts = godotAtLeast("4.7");
+    if (scripts) expect(before.scripts).toContainEqual({ path: "res://node_fixture/stats.gd", unsaved: true });
+    else expect(before).toMatchObject({ scripts: null, note: expect.stringMatching(/4\.7/) });
 
     const saved = await session.ok<{ saved_scenes: string[]; saved_scripts: string[]; skipped: unknown[] }>("save_all");
     expect(saved.saved_scenes.sort()).toEqual([NODES, LEVEL].sort());
-    expect(saved.saved_scripts).toEqual(["res://node_fixture/stats.gd"]);
+    expect(saved.saved_scripts).toEqual(scripts ? ["res://node_fixture/stats.gd"] : []);
     expect(saved.skipped).toEqual([]);
     expect(await visibleDialogs()).toEqual([]);
 
@@ -114,11 +120,13 @@ describe("get_unsaved_state and save_all", () => {
     const disk = (res: string): string => fs.readFileSync(path.join(session.projectDir, res.replace("res://", "")), "utf8");
     expect(disk(LEVEL)).toContain('name="SavedByAll"');
     expect(disk(NODES)).toContain('name="AlsoSaved"');
-    expect(disk("res://node_fixture/stats.gd")).toContain("# unsaved edit");
+    if (scripts) expect(disk("res://node_fixture/stats.gd")).toContain("# unsaved edit");
   });
 
   it("with nothing unsaved saves nothing", async () => {
-    expect(await session.ok("save_all")).toEqual({ saved_scenes: [], saved_scripts: [], skipped: [] });
+    const saved = await session.ok("save_all");
+    if (godotAtLeast("4.7")) expect(saved).toEqual({ saved_scenes: [], saved_scripts: [], skipped: [] });
+    else expect(saved).toEqual({ saved_scenes: [], saved_scripts: [], skipped: [], note: expect.stringMatching(/4\.7/) });
   });
 
   it("skips and lists a scene that was never saved", async () => {
@@ -134,9 +142,20 @@ describe("get_unsaved_state and save_all", () => {
 });
 
 describe("show_editor_dock", () => {
-  it("shows main screens, docks and bottom panels by name, without case", async () => {
+  it("shows main screens by name, without case", async () => {
     expect(await session.ok("show_editor_dock", { name: "script" })).toEqual({ shown: "Script", kind: "main_screen" });
     expect(await session.ok("show_editor_dock", { name: "3D" })).toEqual({ shown: "3D", kind: "main_screen" });
+  });
+
+  it.skipIf(godotAtLeast("4.6"))("refuses docks before Godot 4.6 (no EditorDock) with unsupported_version", async () => {
+    const error = await session.fail("show_editor_dock", { name: "inspector" });
+    expect(error).toMatchObject({ code: "unsupported_version", data: { needed: "4.6" } });
+    expect((error.data as { available: string[] }).available).toEqual(expect.arrayContaining(["2D", "3D", "Script"]));
+  });
+});
+
+describeSince("4.6", "docks and bottom panels use the EditorDock API")("show_editor_dock with docks", () => {
+  it("shows docks and bottom panels by name, without case", async () => {
     expect(await session.ok("show_editor_dock", { name: "inspector" })).toEqual({ shown: "Inspector", kind: "dock" });
     expect(await session.ok("show_editor_dock", { name: "FILESYSTEM" })).toEqual({ shown: "FileSystem", kind: "dock" });
     expect(await session.ok("show_editor_dock", { name: "output" })).toEqual({ shown: "Output", kind: "bottom_panel" });

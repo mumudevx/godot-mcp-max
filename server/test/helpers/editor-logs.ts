@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import type { Endpoint } from "../../src/bridge/discovery.js";
+import { godotAtLeast } from "./godot-version.js";
 import { RawClient } from "./raw-client.js";
 
 export interface LogEntry {
@@ -29,6 +30,19 @@ export async function fetchLogs(endpoint: Endpoint, since = 0): Promise<LogEntry
  */
 export async function expectNoUnexpectedErrors(endpoint: Endpoint, allowed: RegExp[] = []): Promise<void> {
   const entries = await fetchLogs(endpoint);
-  const unexpected = entries.filter((e) => e.kind === "error" && !allowed.some((re) => re.test(e.text)));
+  const known = [...allowed, ...engineNoise()];
+  const unexpected = entries.filter((e) => e.kind === "error" && !known.some((re) => re.test(e.text)));
   expect(unexpected, "unexpected editor errors").toEqual([]);
+}
+
+/**
+ * Errors an older engine logs on its own during normal editing, which the
+ * tools cannot avoid. Godot 4.5 defers EditorNode::_set_main_scene_state with
+ * the scene root as an argument; when that scene is closed before the call
+ * runs (closing or reopening a scene right after switching to it), the call
+ * fails with this error and does nothing. Godot 4.6 no longer logs it.
+ */
+export function engineNoise(): RegExp[] {
+  if (godotAtLeast("4.6")) return [];
+  return [/^Error calling deferred method: 'EditorNode::EditorNode::_set_main_scene_state': Cannot convert argument 2 from Object to Object\.$/];
 }

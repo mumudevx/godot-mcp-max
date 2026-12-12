@@ -6,7 +6,7 @@ The steps a maintainer runs to publish a release. None of them has been run yet:
 
 1. ~~Choose a licence.~~ Done: MIT. `LICENSE` is at the repository root and in the addon folder, `server/package.json` names it, and `npm run build` copies `LICENSE` and `README.md` into `server/` so the npm package carries both.
 2. Decide the npm package name and owner (`godot-mcp-max`, unscoped, as `server/package.json` has it now; check that it is free with `npm view godot-mcp-max`).
-3. Decide whether CI runs on every push: [ci-example.yml](ci-example.yml) is a starting point that was never run.
+3. ~~Set up CI.~~ Done: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs the typecheck, build and the unit, integration and e2e suites, headless, on Linux and macOS with Godot 4.5, 4.6 and 4.7.2, on every push to `main`, on pull requests and by hand.
 
 ## Where the version lives
 

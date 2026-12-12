@@ -33,7 +33,10 @@ const NodePropertyCommands := preload("res://addons/godot_mcp_max/commands/node_
 const ResourceCommands := preload("res://addons/godot_mcp_max/commands/resource_commands.gd")
 const LogBuffer := preload("res://addons/godot_mcp_max/core/log_buffer.gd")
 
-## friendly type: [class, Godot version that added it, kind].
+## friendly type: [class, Godot version that has what the tool needs, kind,
+## a method of the class the tool needs or ""]. aim needs a node target
+## (BoneConstraint3D.set_reference_node, Godot 4.6); in Godot 4.5
+## AimModifier3D can only aim at another bone.
 const TYPES: Dictionary = {
 	"two_bone": ["TwoBoneIK3D", "4.6", "two_bone"],
 	"fabrik": ["FABRIK3D", "4.6", "chain"],
@@ -41,7 +44,7 @@ const TYPES: Dictionary = {
 	"jacobian": ["JacobianIK3D", "4.6", "chain"],
 	"spline": ["SplineIK3D", "4.6", "spline"],
 	"look_at": ["LookAtModifier3D", "4.4", "look_at"],
-	"aim": ["AimModifier3D", "4.5", "aim"],
+	"aim": ["AimModifier3D", "4.6", "aim", "set_reference_node"],
 	"skeleton_ik": ["SkeletonIK3D", "4.0", "skeleton_ik"],
 }
 
@@ -60,10 +63,19 @@ func register(router: CommandRouter) -> void:
 static func available_types() -> Array:
 	var out: Array = []
 	for name: Variant in TYPES:
-		var entry: Array = TYPES[name]
-		if ClassDB.class_exists(str(entry[0])):
+		if type_available(str(name)):
 			out.append(str(name))
 	return out
+
+
+## True when this Godot has the class of the friendly type with what the tool
+## needs of it.
+static func type_available(type_name: String) -> bool:
+	var entry: Array = TYPES[type_name]
+	var class_text: String = entry[0]
+	if not ClassDB.class_exists(class_text):
+		return false
+	return entry.size() < 4 or str(entry[3]).is_empty() or ClassDB.class_has_method(class_text, str(entry[3]))
 
 
 ## Bone indices from tip up to root (both included), or [] when tip is not
@@ -95,7 +107,7 @@ func setup_ik_modifier(params: Dictionary) -> Variant:
 	var entry: Array = TYPES[type_name]
 	var class_text: String = entry[0]
 	var kind: String = entry[2]
-	if not ClassDB.class_exists(class_text):
+	if not type_available(type_name):
 		var version: String = str(Engine.get_version_info()["string"])
 		return Errors.make(
 			Errors.UNSUPPORTED_VERSION,

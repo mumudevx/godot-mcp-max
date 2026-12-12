@@ -298,9 +298,11 @@ describe("headless tools with no editor", () => {
     expect(result.command).toEqual(expect.arrayContaining(["-s", "res://headless/main_loop.gd", "--", "q"]));
   });
 
-  it("run_headless_script: a script that does not compile exits with 0 in Godot, so success and load_failed say it", async () => {
+  it("run_headless_script: a script that does not compile may exit with 0 in Godot, so success and load_failed say it", async () => {
     const result = await session.ok<ScriptResult>("run_headless_script", { script: "res://headless/broken_loop.gd" });
-    expect(result.exit_code).toBe(0);
+    // 0 on macOS; the Linux build of 4.7.2 exited with 1 in CI. Either way
+    // success and load_failed carry the outcome.
+    expect([0, 1]).toContain(result.exit_code);
     expect(result.success).toBe(false);
     expect(result.load_failed).toBe(true);
     expect(result.errors[0]).toMatchObject({ severity: "error", file: "res://headless/broken_loop.gd", line: 4 });

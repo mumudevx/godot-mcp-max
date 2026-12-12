@@ -393,7 +393,7 @@ func _close_scene(path: String) -> Errors.McpError:
 	if opened is Errors.McpError:
 		return opened
 	var dialogs_before: Array[Window] = EditorUi.visible_dialogs()
-	var err: Error = EditorInterface.close_scene()
+	var err: Error = await SceneAccess.close_current()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	await tree.process_frame
 	var dialogs: Array = EditorUi.close_new_dialogs(dialogs_before)

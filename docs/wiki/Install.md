@@ -2,7 +2,35 @@
 
 godot-mcp-max has two parts: an editor addon (`addons/godot_mcp_max`) that runs inside the Godot editor, and an MCP server (Node.js) that an MCP client starts over stdio. The server's `install` command puts the addon into a project; `doctor` checks the whole chain.
 
-Requirements: Godot 4.5 or newer, Node.js 22 or newer. Optional: Godot's export templates (only `export_project` and `export_patch_pck` need them) and GUT in `res://addons/gut` (only `run_gut_tests` needs it).
+Requirements: Godot 4.5 or newer, Node.js 22 or newer. Optional: Godot's export templates (only `export_project` and `export_patch_pck` need them) and GUT in `res://addons/gut` (only `run_gut_tests` needs it). A few features need Godot 4.6 or 4.7; see [Godot versions](#godot-versions).
+
+## Godot versions
+
+The addon runs on Godot 4.5, 4.6 and 4.7; the test suites run on 4.5-stable, 4.6-stable and 4.7.2-stable. Where a feature needs a newer engine, the tool says so: it refuses with `unsupported_version` (with the version it needs in `data`), or it gives a documented fallback (a `null` field or a `note`). Nothing is left out silently. Everything not in this table works the same on all three versions.
+
+| Tool | Feature | Needs | Below that |
+|---|---|---|---|
+| [`setup_ik_modifier`](Animation.md#setup_ik_modifier) | types `two_bone`, `fabrik`, `ccdik`, `jacobian`, `spline` | 4.6 | `unsupported_version` (the classes came with 4.6), with the types this Godot has |
+| [`setup_ik_modifier`](Animation.md#setup_ik_modifier) | type `aim` | 4.6 | `unsupported_version`: Godot 4.5's AimModifier3D aims only at bones, not at a node |
+| [`create_animation_tree`](Animation.md#create_animation_tree), [`add_state_machine_state`](Animation.md#add_state_machine_state) | a blend space point's `name` | 4.7 | `unsupported_version`; points without `name` work |
+| [`connect_signal`](Node.md#connect_signal) | `binds` together with `unbinds` | 4.6 | `unsupported_version`: Godot 4.5 scenes keep only one of them, so the binds would be lost on save; either alone works |
+| [`show_editor_dock`](Editor.md#show_editor_dock) | docks and bottom panels | 4.6 | `unsupported_version`; main screens work |
+| [`get_unsaved_state`](Editor.md#get_unsaved_state), [`save_all`](Editor.md#save_all) | script editor buffers | 4.7 | `scripts` is `null` with a `note`; `save_all` saves scenes and says scripts were not checked |
+| [`get_open_scripts`](Script.md#get_open_scripts), [`read_script`](Script.md#read_script) | unsaved state of an open script | 4.7 | `unsaved` / `unsaved_in_editor` is `null` for open scripts |
+| [`close_script`](Script.md#close_script), [`reload_open_scripts`](Script.md#reload_open_scripts) | the whole tool | 4.7 | `unsupported_version` |
+| [`edit_script`](Script.md#edit_script), [`create_script`](Script.md#create_script) | writing a script that is open in the script editor | 4.7 | `unsupported_version` (the editor cannot tell whether the tab has unsaved edits); scripts that are not open are written as usual |
+| [`reload_project`](Editor.md#reload_project) | reloading open script tabs | 4.7 | scenes reload; the result has a `note` that script tabs were not reloaded |
+| [`add_virtual_joystick`](UI.md#add_virtual_joystick) | `implementation: "builtin"` (the engine's VirtualJoystick node) | 4.7 | `auto` picks the script joystick; `builtin` is refused with `unsupported_version` |
+| [`play_scene`](Scene.md#play_scene) | headless games from the Godot.app bundle on macOS | 4.6 | `unsupported_version` when the game would run with `--headless` from an executable inside a `.app` bundle: Godot 4.5 starts such a game through Launch Services, which never reports it as started. Use 4.6+, an executable outside the bundle, or run arguments without `--headless`. |
+
+Differences that need no action, because the addon handles them:
+
+- Godot 4.5 and 4.6 have no `EditorInterface.get_unsaved_scenes()`. Unsaved scene state is read from the scene tabs (the editor marks a tab with unsaved changes with `(*)`).
+- Godot 4.5 has no `EditorSettings.get_shortcut()`. `set_editor_camera` (projection switch, focus on the origin) and `clear_output` (the Output panel's clear button) find the editor's own menu items by their shortcut names instead.
+- Godot 4.5's `JSON.stringify()` writes tiny floats such as 1e-300 as `0.0` and infinities as `inf`; the addon writes its JSON itself (shortest round-trip numbers, `null` for non-finite values).
+- Godot 4.5 strings can hold U+0000; the addon escapes it as `\u0000`. Godot 4.6 and later turn it into U+FFFD.
+- In Godot 4.5, a compile check of a script with `class_name` reported that the class hides itself; `lint_gdscript`'s compile fallback leaves the file's own `class_name` out on 4.5.
+- Error columns from the GDScript language server differ before Godot 4.7 for some errors (the start of the statement instead of the faulty expression).
 
 ## Getting the server
 

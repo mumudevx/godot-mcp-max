@@ -73,7 +73,15 @@ export class ToolSession {
 
   /** Calls a method and returns the raw response. */
   async raw(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
-    return this.client.request(this.nextId++, method, params, 60_000);
+    try {
+      return await this.client.request(this.nextId++, method, params, 60_000);
+    } catch (err) {
+      // When the editor went away (a crash), its last output says why.
+      if (err instanceof Error && /connection closed/.test(err.message) && !this.editor.running) {
+        err.message += `\nThe editor exited while ${method} ran. Its last output:\n${this.editor.output.slice(-4000)}`;
+      }
+      throw err;
+    }
   }
 
   /** Calls a method that must succeed and returns its result. */

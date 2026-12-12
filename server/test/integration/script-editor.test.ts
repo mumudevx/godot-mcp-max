@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { expectNoDialogs, fixture, readBytes, readText, SCRIPT_FIXTURE_ERRORS, startScriptSession, tabs, writeText } from "../helpers/script-tools.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
+import { describeSince } from "../helpers/version-gate.js";
 
 interface OpenScripts {
   scripts: Array<{ path: string; current: boolean; unsaved: boolean | null }>;
@@ -11,7 +13,7 @@ const B = "res://tabs/b.gd";
 const C = "res://tabs/c.gd";
 const TEXT = (name: string): string => `extends Node\n## Script ${name}.\n\nvar value: int = 1\n`;
 
-describe("script editor tabs", () => {
+describeSince("4.7", "ScriptEditor.close_file and get_unsaved_files")("script editor tabs", () => {
   let session: ToolSession;
 
   const open = async (path: string): Promise<void> => {
@@ -196,5 +198,29 @@ describe("script editor tabs", () => {
     writeText(session, A, "extends Node\nvar value: int = \n");
     expect(await session.ok("reload_open_scripts")).toEqual({ reloaded: [A], kept_unsaved: [], changed: [A] });
     expect(await buffer(A)).toBe("extends Node\nvar value: int = \n");
+  });
+});
+
+describe.skipIf(godotAtLeast("4.7"))("script editor tabs before Godot 4.7", () => {
+  let session: ToolSession;
+
+  beforeAll(async () => {
+    session = await startScriptSession();
+  });
+
+  afterAll(async () => {
+    await session?.stop(SCRIPT_FIXTURE_ERRORS);
+  });
+
+  it("lists open scripts with unsaved null; close_script and reload_open_scripts are refused with the version they need", async () => {
+    await session.ok("create_script", { path: A, content: TEXT("A"), overwrite: true });
+    await session.ok("internal.open_script", { path: A });
+    const listed = await session.ok<OpenScripts>("get_open_scripts");
+    expect(listed.scripts.find((s) => s.path === A)).toEqual({ path: A, current: true, unsaved: null });
+    for (const [method, params] of [["close_script", { path: A }], ["reload_open_scripts", {}]] as const) {
+      const err = await session.fail(method, params);
+      expect(err.code, method).toBe("unsupported_version");
+      expect(err.data, method).toEqual({ needed: "4.7" });
+    }
   });
 });

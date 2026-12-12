@@ -146,10 +146,16 @@ describe("assert_node_state", () => {
   });
 
   it("wait_ms retries until the checks pass", async () => {
+    const before = Date.now();
     await inGame(session, 'scene.get_tree().create_timer(0.3).timeout.connect(func() -> void: scene.add_score(7))\nreturn true');
     const waited = await assertState({ node: ".", checks: [{ property: "score", equals: 7 }], wait_ms: 3000 });
     expect(waited.passed).toBe(true);
-    expect(waited.waited_ms).toBeGreaterThanOrEqual(200);
+    // It waited for the 0.3 s timer. How much of the 0.3 s is left when the
+    // assertion starts depends on the round trips before it (on a slow
+    // machine most of it is gone), so the wait is checked from the test's
+    // clock, which started before the timer.
+    expect(waited.waited_ms).toBeGreaterThan(0);
+    expect(Date.now() - before).toBeGreaterThanOrEqual(250);
     const timedOut = await assertState({ node: ".", checks: [{ property: "score", equals: 99 }], wait_ms: 200 });
     expect(timedOut.passed).toBe(false);
     expect(timedOut.waited_ms).toBeGreaterThanOrEqual(200);

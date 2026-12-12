@@ -5,6 +5,8 @@ import type { Endpoint } from "../../src/bridge/discovery.js";
 import { expectNoUnexpectedErrors } from "../helpers/editor-logs.js";
 import { assertNoEditorsLeft, createTestProject, removeTestProject, runGodot, startEditor, type GodotEditor } from "../helpers/godot.js";
 import { RawClient } from "../helpers/raw-client.js";
+import { slowLimit } from "../helpers/slow.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
 
 // A probe that writes what Godot's own JSON.stringify() and our json_safe.gd
 // make of awkward values, one file per case.
@@ -71,12 +73,12 @@ describe("Godot's JSON.stringify (characterisation; this is why json_safe.gd exi
     expect(() => JSON.parse(out.engine_controls as string)).toThrow(SyntaxError);
   });
 
-  it("writes infinities as 1e99999 (parses, but as Infinity)", () => {
-    expect(out.engine_nonfinite).toBe("[1e99999,-1e99999]");
+  it("writes infinities as 1e99999 (parses, but as Infinity), or as inf before Godot 4.6 (not JSON)", () => {
+    expect(out.engine_nonfinite).toBe(godotAtLeast("4.6") ? "[1e99999,-1e99999]" : "[inf,-inf]");
   });
 
-  it("cannot hold U+0000 or a lone surrogate in a String (both become U+FFFD)", () => {
-    expect(out.nul_in_string).toBe(String(0xfffd));
+  it("cannot hold a lone surrogate in a String (it becomes U+FFFD); U+0000 too from Godot 4.6", () => {
+    expect(out.nul_in_string).toBe(String(godotAtLeast("4.6") ? 0xfffd : 0));
     expect(out.lone_surrogate_in_string).toBe(String(0xfffd));
   });
 
@@ -144,8 +146,8 @@ describe("internal.echo round trips through the editor", () => {
     expect(await echo("\u001b[31mred\u001b[0m")).toBe("\u001b[31mred\u001b[0m");
   });
 
-  it("U+0000 comes back as U+FFFD (Godot strings cannot hold NUL)", async () => {
-    expect(await echo("a\u0000b")).toBe("a\ufffdb");
+  it("U+0000 comes back as U+FFFD (Godot strings cannot hold NUL), or as U+0000 before Godot 4.6", async () => {
+    expect(await echo("a\u0000b")).toBe(godotAtLeast("4.6") ? "a\ufffdb" : "a\u0000b");
   });
 
   it("quotes, backslashes, slashes and emoji", async () => {
@@ -171,7 +173,7 @@ describe("internal.echo round trips through the editor", () => {
     const back = (await echo(big)) as string;
     expect(back.length).toBe(big.length);
     expect(back === big).toBe(true);
-    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(Date.now() - started).toBeLessThan(slowLimit(10_000));
   });
 
   it("nested arrays and dictionaries with numbers, booleans and null", async () => {

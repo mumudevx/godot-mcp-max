@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { fixture, SCRIPT_FIXTURE_ERRORS, startScriptSession } from "../helpers/script-tools.js";
+import { slowLimit } from "../helpers/slow.js";
 
 interface Member {
   name: string;
@@ -164,7 +165,7 @@ describe("get_class_reference", () => {
     await session.restart(SCRIPT_FIXTURE_ERRORS);
     const started = Date.now();
     const ref = await session.ok<Reference>("get_class_reference", { class: "Sprite2D", sections: ["properties"], member: "texture" });
-    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(Date.now() - started).toBeLessThan(slowLimit(5_000));
     expect(byName(ref.properties, "texture").description).toMatch(/Texture2D/);
     expect(fs.statSync(file).mtimeMs).toBe(stat.mtimeMs);
   });

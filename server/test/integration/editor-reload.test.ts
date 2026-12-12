@@ -10,6 +10,7 @@ import type { ToolContext } from "../../src/tools/manifest.js";
 import { isAlive } from "../helpers/pid-registry.js";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { SCENE_FIXTURE_ERRORS, startSceneSession } from "../helpers/scene-tools.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
 
 const LEVEL = "res://scene_fixture/level.tscn";
 const PLAIN = "res://scene_fixture/plain.gd";
@@ -63,14 +64,20 @@ describe("reload_project without restart", () => {
       "reload_project",
     );
     expect(result.rescanned).toBe(true);
-    expect(result.reloaded).toEqual(expect.arrayContaining([LEVEL, PLAIN]));
+    // Script tabs are reloaded from Godot 4.7 (ScriptEditor tab API); before
+    // it the result says so in a note and the tab keeps its text.
+    const tabs = godotAtLeast("4.7");
+    expect(result.reloaded).toEqual(expect.arrayContaining(tabs ? [LEVEL, PLAIN] : [LEVEL]));
+    if (!tabs) expect((result as { note?: string }).note).toMatch(/4\.7/);
     expect(result.kept_unsaved).toEqual(["res://main.tscn"]);
     expect(result.duration_ms).toBeGreaterThanOrEqual(0);
 
     const tree = await session.ok<{ root: { children?: Array<{ name: string }> } }>("get_scene_tree", { scene: LEVEL });
     expect(JSON.stringify(tree)).toContain("UIRenamed");
-    const script = await session.ok<{ source: string }>("internal.script_state", { path: PLAIN });
-    expect(script.source).toContain("# changed on disk");
+    if (tabs) {
+      const script = await session.ok<{ source: string }>("internal.script_state", { path: PLAIN });
+      expect(script.source).toContain("# changed on disk");
+    }
     const main = await session.ok<{ unsaved: boolean }>("get_scene_tree", { scene: "res://main.tscn" });
     expect(JSON.stringify(main)).toContain("UnsavedEdit");
   });

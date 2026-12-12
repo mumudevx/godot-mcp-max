@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { godotAtLeast } from "../helpers/godot-version.js";
 import { expectNoUnexpectedErrors, fetchLogs } from "../helpers/editor-logs.js";
 import type { Endpoint } from "../../src/bridge/discovery.js";
 import type { ToolSession } from "../helpers/project-tools.js";
-import { fixture, readBytes, SCRIPT_FIXTURE_ERRORS, startScriptSession, writeText, type DiagnosticsResult } from "../helpers/script-tools.js";
+import { fixture, readBytes, SCRIPT_FIXTURE_ERRORS, startScriptSession, waitForLanguageServer, writeText, type DiagnosticsResult } from "../helpers/script-tools.js";
 
 interface LintResult extends DiagnosticsResult {
   path?: string;
@@ -73,8 +74,17 @@ const TABLE: Array<{ name: string; code: string; errors?: Expectation[]; warning
   { name: "valid code", code: "extends Node\n\n\nfunc f() -> int:\n\treturn 1\n" },
 ];
 
+// The columns come from the engine's language server. Godot 4.5 and 4.6
+// report some errors at another column (the start of the statement), so
+// there the columns are only checked to be numbers.
+const EXACT_COLUMNS = godotAtLeast("4.7");
 const matching = (items: Expectation[]): unknown[] =>
-  items.map((e) => ({ line: e.line, ...(e.column !== undefined ? { column: e.column } : {}), ...(e.code ? { code: e.code } : {}), message: expect.stringMatching(e.message) }));
+  items.map((e) => ({
+    line: e.line,
+    ...(e.column !== undefined ? { column: EXACT_COLUMNS ? e.column : expect.any(Number) } : {}),
+    ...(e.code ? { code: e.code } : {}),
+    message: expect.stringMatching(e.message),
+  }));
 
 async function errorCount(session: ToolSession): Promise<number> {
   const entries = await fetchLogs(session.editor.endpoint as Endpoint);
@@ -86,6 +96,7 @@ describe("diagnostics through the editor's language server", () => {
 
   beforeAll(async () => {
     session = await startScriptSession();
+    await waitForLanguageServer(session);
   });
 
   afterAll(async () => {
@@ -220,7 +231,9 @@ describe("diagnostics when another editor holds the language server port", () =>
 
   beforeAll(async () => {
     first = await startScriptSession();
-    expect((await first.ok<LintResult>("lint_gdscript", { code: "extends Node\n" })).diagnostics).toBe("language_server");
+    // The first editor must hold its language server before the second one
+    // starts.
+    await waitForLanguageServer(first);
     const port = (await first.ok<DiagnosticsStatus>("internal.diagnostics")).status.port;
     second = await startScriptSession({ lspPort: port });
   });
@@ -241,7 +254,7 @@ describe("diagnostics when another editor holds the language server port", () =>
 
   it("does not use the other editor's server and compiles instead", async () => {
     const result = await second.ok<LintResult>("lint_gdscript", { path: "res://script_fixture/helper.gd" });
-    expect(result).toMatchObject({ valid: true, diagnostics: "compile", warnings_checked: false });
+    expect(result, JSON.stringify(result)).toMatchObject({ valid: true, diagnostics: "compile", warnings_checked: false });
     expect(result.fallback_reason).toMatch(/another/i);
     const status = await second.ok<DiagnosticsStatus>("internal.diagnostics");
     expect(status.status.state).toBe("unavailable");

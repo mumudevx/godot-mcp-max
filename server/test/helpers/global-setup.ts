@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { unusableGodotReason } from "./godot-version.js";
 import { leakMessage, sweep } from "./pid-registry.js";
 import { HOME_PREFIX, TEMP_PREFIX } from "./paths.js";
 
@@ -28,6 +29,12 @@ export default function setup(): () => Promise<void> {
   // One home folder for every Godot process of this run (see godotEnv).
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), HOME_PREFIX)));
   process.env.GODOT_MCP_MAX_TEST_HOME = home;
+  const unusable = unusableGodotReason();
+  if (unusable) {
+    fs.rmSync(file, { force: true });
+    fs.rmSync(home, { recursive: true, force: true });
+    throw new Error(unusable);
+  }
 
   return async () => {
     const result = await sweep(file);

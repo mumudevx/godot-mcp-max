@@ -64,6 +64,30 @@ func register(router: CommandRouter) -> void:
 ## Returns {"playing", "mode", "scene", "pid"?, "restarted",
 ## "saved_before_play", "not_saved"?, "exited_early"?, "stopped_at_error"?,
 ## "errors"?}.
+## Godot 4.5 on macOS starts every game of an editor that runs from an .app
+## bundle through Launch Services, which never reports a headless app as
+## started: the editor waits 20 s and the run fails (editor_run.cpp,
+## "Condition err is true"). Godot 4.6 starts headless games directly. On
+## 4.5 a game whose run arguments hold --headless is therefore refused at
+## once, with what to do instead. Returns null when the game can start.
+static func bundled_headless_game_blocked() -> Errors.McpError:
+	if OS.get_name() != "macOS":
+		return null
+	var version: Dictionary = Engine.get_version_info()
+	if Params.whole(version.get("major", 0)) != 4 or Params.whole(version.get("minor", 0)) > 5:
+		return null
+	if not OS.get_executable_path().contains(".app/Contents/MacOS/"):
+		return null
+	var run_args: PackedStringArray = str(ProjectSettings.get_setting("editor/run/main_run_args", "")).split(" ", false)
+	if not run_args.has("--headless"):
+		return null
+	return Errors.unsupported_version(
+		"Godot %s on macOS cannot start a headless game from an editor that runs from an .app bundle: it launches the game through Launch Services, which never reports a headless app as started (fixed in Godot 4.6)." % str(version.get("string", "4.5")),
+		"Use Godot 4.6 or newer, take --headless out of the project setting editor/run/main_run_args, or run the editor from a copy of the Godot executable outside the .app bundle.",
+		{"needed": "4.6", "executable": OS.get_executable_path()}
+	)
+
+
 func play_scene(params: Dictionary) -> Variant:
 	var mode_param: Variant = Params.optional_enum(params, "mode", "main", MODES)
 	if mode_param is Errors.McpError:
@@ -86,6 +110,9 @@ func play_scene(params: Dictionary) -> Variant:
 	if scene is Errors.McpError:
 		return scene
 	var scene_path: String = scene
+	var blocked: Errors.McpError = bundled_headless_game_blocked()
+	if blocked != null:
+		return blocked
 
 	var restarted: bool = false
 	if EditorInterface.is_playing_scene():

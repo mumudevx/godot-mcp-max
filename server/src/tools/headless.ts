@@ -298,10 +298,14 @@ function mapToCode(
   codeLines: number,
 ): Array<Record<string, unknown>> {
   const clamp = (line: number): number => Math.min(Math.max(line - offset, 1), Math.max(codeLines, 1));
+  // Godot 4.5 reports errors of the compiled snippet under its in-memory
+  // name ("gdscript://<id>.gd") instead of the path it was given; the
+  // snippet is the only in-memory script of a run.
+  const isSnippet = (file: string | undefined): boolean => file === snippetPath || /^gdscript:\/\/-?\d+\.gd$/.test(file ?? "");
   return outcome.messages.map((m) => {
     const out = messageJson(m);
-    const inCode = m.file === snippetPath ? m : undefined;
-    const frame = !inCode ? m.backtrace?.find((f) => f.file === snippetPath) : undefined;
+    const inCode = isSnippet(m.file) ? m : undefined;
+    const frame = !inCode ? m.backtrace?.find((f) => isSnippet(f.file)) : undefined;
     if (inCode) {
       out.file = "<code>";
       out.line = clamp(m.line ?? 0);
@@ -330,7 +334,7 @@ export const runHeadlessScript = defineTool({
     BASE_DOC +
     " Plus success, result? and result_type? (code only), prints (the lines printed while the code ran), " +
     "compile_error? (true when the code does not compile; errors carry lines of the code, file \"<code>\", and " +
-    "exit_code is 1), load_failed? (the script did not load: Godot exits with 0 then, so check success), " +
+    "exit_code is 1), load_failed? (the script did not load: Godot may exit with 0 then, so check success), " +
     "files_changed?. The code is written to a temp file outside the project and removed.",
   input: z.object({
     code: z.string().min(1).max(MAX_CODE_CHARS).optional().describe("GDScript function body to run."),

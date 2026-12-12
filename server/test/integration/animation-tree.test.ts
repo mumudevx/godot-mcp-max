@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dump, editCycle, node, nodeBlock, rejected, reopenClean, sceneText, type EditFields } from "../helpers/node-tools.js";
 import type { ToolSession } from "../helpers/project-tools.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
 import { fileText, globalHistory } from "../helpers/resource-tools.js";
 import {
   ANIMATION_ALLOWED_ERRORS,
@@ -100,7 +101,10 @@ describe("AnimationTree tools", () => {
   });
 
   afterAll(async () => {
-    await session?.stop(ANIMATION_ALLOWED_ERRORS);
+    // Godot 4.6's own AnimationTree panel logs this when an AnimationTree is
+    // selected in the editor (the last test does that); 4.5 and 4.7 do not.
+    const panelNoise = godotAtLeast("4.6") && !godotAtLeast("4.7") ? [/^Can't add animation library twice with name: $/] : [];
+    await session?.stop([...ANIMATION_ALLOWED_ERRORS, ...panelNoise]);
   });
 
   describe("get_animation_tree_structure", () => {
@@ -255,7 +259,15 @@ describe("AnimationTree tools", () => {
       expect(air.state).toMatchObject({ type: "state_machine", position: "Vector2(600, 400)" });
       const inner = await session.ok<StateResult>("add_state_machine_state", { path: "Tree", machine: "Air", name: "Rise", animation: "jump", start: true });
       expect(inner.machine).toBe("Air");
-      const space = await session.ok<StateResult>("add_state_machine_state", { path: "Tree", name: "Aim", type: "blend_space_2d", points: [{ animation: "idle", position: [0, 0] }, { animation: "walk", position: [1, 0], name: "right" }] });
+      const points = [{ animation: "idle", position: [0, 0] }, { animation: "walk", position: [1, 0], name: "right" }];
+      // Blend point names came with Godot 4.7; before it a name is refused.
+      const named = godotAtLeast("4.7");
+      if (!named) {
+        const refused = await session.fail("add_state_machine_state", { path: "Tree", name: "Aim", type: "blend_space_2d", points });
+        expect(refused).toMatchObject({ code: "unsupported_version", data: { needed: "4.7" } });
+        delete (points[1] as { name?: string }).name;
+      }
+      const space = await session.ok<StateResult>("add_state_machine_state", { path: "Tree", name: "Aim", type: "blend_space_2d", points });
       expect(space.state.type).toBe("blend_space_2d");
       const s = await structure(session);
       const airNode = s.root.nodes?.find((n) => n.name === "Air");
@@ -263,7 +275,7 @@ describe("AnimationTree tools", () => {
       const aim = s.root.nodes?.find((n) => n.name === "Aim") as { points?: Array<{ animation: string; position: string; name: string }> };
       expect(aim.points?.map((p) => [p.animation, p.position, p.name])).toEqual([
         ["idle", "Vector2(0, 0)", "0"],
-        ["walk", "Vector2(1, 0)", "right"],
+        ["walk", "Vector2(1, 0)", named ? "right" : "1"],
       ]);
       expect(s.parameters.map((p) => p.path)).toContain("Aim/blend_position");
       await reopenClean(session, CLEAN);

@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { playGame, RUNTIME_ALLOWED_ERRORS } from "../helpers/runtime-tools.js";
 import { ANIMATION_ALLOWED_ERRORS, anim, nums, startAnimationSession, type TreeStructure } from "../helpers/animation-tools.js";
+import { itSince } from "../helpers/version-gate.js";
 
 // Runtime proofs, headless: what the animation tools build plays in the
 // game. An animation moves a node to its keys; a state machine follows its
@@ -89,7 +90,10 @@ describe("animation at runtime", () => {
         { path: "Player", property: "current_animation_position" },
       ],
       physics: true,
-      duration_ms: 1500,
+      // Longer than the 2 s loop, so the samples pass t = 2 whatever the
+      // phase the game was in when monitoring began (on a slow machine the
+      // game starts later relative to this call).
+      duration_ms: 3000,
       only_changes: false,
     });
     await session.ok("stop_scene");
@@ -152,7 +156,8 @@ describe("animation at runtime", () => {
     await session.ok("execute_game_script", { code: "for i in 5:\n\tawait tree.physics_frame" });
     expect(await state()).toBe("Jump");
     const probe = await session.ok<{ returned: string[] }>("execute_game_script", { code: 'return scene.get_node("Probe").visited' });
-    expect(probe.returned.filter((s) => s !== "Start")).toEqual(["Idle", "Walk", "Idle", "Jump"]);
+    // Godot 4.5 reports an empty current state before the machine starts.
+    expect(probe.returned.filter((s) => s !== "Start" && s !== "")).toEqual(["Idle", "Walk", "Idle", "Jump"]);
     await session.ok("execute_game_script", { code: "await tree.create_timer(0.8).timeout" });
     expect(await state()).toBe("Idle");
     const start = await session.ok<GameTreeState>("set_tree_parameter", { path: "Tree", game: true, parameters: {}, start: { to: "Walk" } });
@@ -191,7 +196,9 @@ describe("animation at runtime", () => {
 
   describe("IK modifiers move the tip bone toward the target", () => {
     for (const type of IK_TYPES) {
-      it(type, async () => {
+      // The solver classes came with Godot 4.6; AimModifier3D aims at nodes from 4.6.
+      const gated = ["two_bone", "fabrik", "ccdik", "jacobian", "spline", "aim"].includes(type);
+      (gated ? itSince("4.6", type === "aim" ? "AimModifier3D node targets" : "the SkeletonModifier3D IK solver classes") : it)(type, async () => {
         const scene = ikScene(type);
         await session.ok("open_scene", { path: scene });
         const params: Record<string, unknown> = { skeleton: "Skeleton", type, tip_bone: "Tip", target: "Goal" };

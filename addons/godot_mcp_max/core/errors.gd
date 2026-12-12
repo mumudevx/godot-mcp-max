@@ -85,3 +85,7 @@ static func already_playing(p_message: String, p_hint: String = "", p_data: Vari
 
 static func timeout(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:
 	return McpError.new(TIMEOUT, p_message, p_hint, p_data)
+
+
+static func unsupported_version(p_message: String, p_hint: String = "", p_data: Variant = null) -> McpError:
+	return McpError.new(UNSUPPORTED_VERSION, p_message, p_hint, p_data)

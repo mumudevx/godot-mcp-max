@@ -667,9 +667,10 @@ func add_virtual_joystick(params: Dictionary) -> Variant:
 	var implementation: String = str(implementation_param)
 	var visibility: String = str(visibility_param)
 	if implementation == "builtin" and not builtin_available:
-		return Errors.invalid_params(
+		return Errors.unsupported_version(
 			"This Godot version (%s) has no VirtualJoystick node; it came with Godot 4.7." % Engine.get_version_info()["string"],
-			"Use implementation script (or auto)."
+			"Use implementation script (or auto, which picks the script joystick on this version).",
+			{"needed": "4.7"}
 		)
 	if implementation == "builtin" and visibility == "touchscreen_only":
 		return Errors.invalid_params("The built-in VirtualJoystick shows always or when touched; touchscreen_only is a setting of the script joystick.", "Use implementation script, or visibility when_touched.")

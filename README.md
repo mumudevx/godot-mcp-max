@@ -6,7 +6,7 @@ The `headless` and `export` tools need no editor: the server starts a headless G
 
 ## Requirements
 
-- Godot 4.5 or newer (developed and tested on 4.7.2 stable, standard build).
+- Godot 4.5 or newer (standard build; tested on 4.5-stable, 4.6-stable and 4.7.2-stable). A few features need 4.6 or 4.7: [Godot versions](docs/wiki/Install.md#godot-versions) lists them and what each tool does on an older Godot.
 - Node.js 22 or newer.
 - Optional: Godot's export templates (for `export_project` and `export_patch_pck`), and [GUT](https://github.com/bitwes/Gut) in `res://addons/gut` (for `run_gut_tests`).
 
@@ -501,7 +501,8 @@ test/fixtures/nodes/       scenes, scripts and resources the node tests add to i
 test/fixtures/scripts/     scripts and scenes the script and log tests add to it
 test/fixtures/runtime/     the game the runtime tests run
 server/scripts/            build steps (copy-addon.mjs) and the GUT download
-docs/                      analysis, plan, tool tracker, wiki, releasing, a CI example (not run)
+docs/                      analysis, plan, tool tracker, wiki, releasing
+.github/workflows/ci.yml   CI: every suite but the windowed one, Linux and macOS, Godot 4.5, 4.6 and 4.7.2
 ```
 
 ### Running the tests
@@ -522,6 +523,18 @@ The integration and e2e suites need Godot. They use `godot` from `PATH`, or the 
 GODOT_BIN=/path/to/Godot npm run test:integration
 ```
 
+The suites pass on Godot 4.5, 4.6 and 4.7. A test of a feature that needs a newer Godot than the one under test is skipped, and its name says what it needs (`[skipped: needs Godot 4.7+ (...); this is 4.5]`); where the tool answers differently on an older Godot (a refusal or a fallback), the test checks that answer instead (`server/test/helpers/version-gate.ts`, `godot-version.ts`).
+
+On macOS, Godot 4.5 cannot start the headless test games from inside its `.app` bundle (see [`play_scene`](docs/wiki/Scene.md#play_scene)); the suites refuse to start with such a binary and say what to do: copy the executable out of the bundle and sign the copy ad hoc.
+
+```sh
+cp /path/to/Godot.app/Contents/MacOS/Godot /tmp/godot45
+codesign --remove-signature /tmp/godot45 && codesign --force -s - /tmp/godot45
+GODOT_BIN=/tmp/godot45 npm run test:integration
+```
+
+Two settings help on slow machines (the CI workflow sets both): `GODOT_MCP_MAX_TEST_WORKERS` is how many integration test files (each with its own editor) run at once (default 4), and `GODOT_MCP_MAX_TEST_SLOW` multiplies the time limits of the speed checks (default 1).
+
 Each test file copies `test/fixtures/project` and the addon to a fresh temp folder, imports it once with `godot --headless --import`, and starts `godot --headless --editor` with `GODOT_MCP_MAX_TEST=1` (which enables test-only `internal.*` methods in the plugin). No windowed editor is opened. The exceptions are the pixel and window tests in `test/windowed/` (`editor-screenshots`, `runtime-pixels`, `shader-pixels`, `visual-pixels`, `input-windowed` and the windowed parts of the M4, M5 and M6a acceptance tests). They are their own vitest project, which `npm run test:integration` leaves out; they open normal editor and game windows to check real pixels and run one file at a time:
 
 ```sh
@@ -534,7 +547,7 @@ Games started by the scene and runtime tests run with `--headless` (the test pro
 
 Tests run with an isolated home folder: every Godot process the tests start (import, editors, the analyzer, probes) gets `HOME` (and the XDG folders; `USERPROFILE`, `APPDATA` and `LOCALAPPDATA` on Windows) pointing at a temp folder made for the run and removed afterwards. Editor settings, `app_userdata` and caches therefore go there, never into your own Godot configuration; a test checks this. The `delete_scene` test that uses the real system trash runs only on macOS: macOS moves files on the boot volume to your own Trash whatever `HOME` says, so that test creates a small disk image, mounts it inside the test project, and deletes a file on it, which lands in the image's own trash folder; the image is detached and removed afterwards.
 
-Integration test files run in parallel (four at a time; each has its own temp project and editor port). Every test editor also gets a free port of its own for the GDScript language server (`--lsp-port`), so parallel editors never share one and none talks to an editor you have open on the default port 6005. End-to-end tests run one after another.
+Integration test files run in parallel (four at a time unless `GODOT_MCP_MAX_TEST_WORKERS` says otherwise; each has its own temp project and editor port). Every test editor also gets a free port of its own for the GDScript language server (`--lsp-port`), so parallel editors never share one and none talks to an editor you have open on the default port 6005. End-to-end tests run one after another.
 
 The integration suite also runs the GDScript analyzer over the addon with every warning, including the static-typing ones, treated as an error.
 

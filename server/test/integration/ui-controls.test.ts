@@ -11,6 +11,8 @@ import { refusedUnchanged } from "../helpers/resource-tools.js";
 import { RUNTIME_ALLOWED_ERRORS, playGame, startRuntimeSession } from "../helpers/runtime-tools.js";
 import { nums, until } from "../helpers/systems-tools.js";
 import { HUD, LEVEL, STICK, THEME, addTilemapFixture, addUiFixture } from "../helpers/twod-tools.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
+import { itSince } from "../helpers/version-gate.js";
 
 interface ControlResult {
   scene: string | null;
@@ -214,7 +216,7 @@ describe("controls", () => {
   });
 
   describe("add_virtual_joystick", () => {
-    it("adds the engine's VirtualJoystick under a new CanvasLayer in a 2D scene: one undo step", async () => {
+    itSince("4.7", "the VirtualJoystick node")("adds the engine's VirtualJoystick under a new CanvasLayer in a 2D scene: one undo step", async () => {
       await reopenClean(session, LEVEL);
       const { result } = await editCycle<JoystickResult>(session, {
         scene: LEVEL,
@@ -266,12 +268,23 @@ describe("controls", () => {
       await reopenClean(session, HUD);
     });
 
+    it.skipIf(godotAtLeast("4.7"))("before Godot 4.7, auto picks the script joystick and builtin is refused", async () => {
+      await reopenClean(session, LEVEL);
+      const auto = await session.ok<JoystickResult>("add_virtual_joystick", {});
+      expect(auto).toMatchObject({ path: "TouchControls/VirtualJoystick", class: "Control", implementation: "script" });
+      const refused = await rejected(session, "add_virtual_joystick", { implementation: "builtin" }, "unsupported_version");
+      expect(refused.data).toEqual({ needed: "4.7" });
+      expect(refused.message).toMatch(/no VirtualJoystick node; it came with Godot 4\.7/);
+      await reopenClean(session, LEVEL);
+    });
+
     it("refuses actions the input map does not have and settings the implementation lacks", async () => {
       await reopenClean(session, HUD);
       const action = await rejected(session, "add_virtual_joystick", { actions: { left: "walk_left" } }, "not_found");
       expect(action.message).toMatch(/the input map has no action walk_left/);
-      await rejected(session, "add_virtual_joystick", { implementation: "builtin", visibility: "touchscreen_only" }, "invalid_params");
-      await rejected(session, "add_virtual_joystick", { implementation: "builtin", script_path: "res://ui/j.gd" }, "invalid_params");
+      const builtinCode = godotAtLeast("4.7") ? "invalid_params" : "unsupported_version";
+      await rejected(session, "add_virtual_joystick", { implementation: "builtin", visibility: "touchscreen_only" }, builtinCode);
+      await rejected(session, "add_virtual_joystick", { implementation: "builtin", script_path: "res://ui/j.gd" }, builtinCode);
       await rejected(session, "add_virtual_joystick", { parent: "World" }, "invalid_params");
       await rejected(session, "add_virtual_joystick", { size: 5 }, "invalid_params");
       await rejected(session, "add_virtual_joystick", { size: 100, area_size: [50, 50] }, "invalid_params");
@@ -322,7 +335,7 @@ describe("controls", () => {
       expect(still.properties.right?.value).toBe(0);
     });
 
-    it("the engine's VirtualJoystick takes the drag with touch emulation from the mouse on; the setting is reset after", async () => {
+    itSince("4.7", "the VirtualJoystick node")("the engine's VirtualJoystick takes the drag with touch emulation from the mouse on; the setting is reset after", async () => {
       await reopenClean(session, STICK);
       await session.ok("internal.close_scene", { scene: STICK });
       fs.copyFileSync(path.join(session.projectDir, "ui", "stick.tscn"), path.join(session.projectDir, "ui", "stick_builtin.tscn"));

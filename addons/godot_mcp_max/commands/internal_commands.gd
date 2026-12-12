@@ -8,6 +8,7 @@ const CommandRouter := preload("res://addons/godot_mcp_max/core/command_router.g
 const LogBuffer := preload("res://addons/godot_mcp_max/core/log_buffer.gd")
 const VariantCodec := preload("res://addons/godot_mcp_max/core/variant_codec.gd")
 const JsonSafe := preload("res://addons/godot_mcp_max/core/json_safe.gd")
+const EditorFiles := preload("res://addons/godot_mcp_max/core/editor_files.gd")
 
 const MAX_SLEEP_SECONDS: float = 600.0
 
@@ -145,6 +146,11 @@ func rescan(_params: Dictionary) -> Variant:
 ## JsonSafe.encode / decode round trip}. Temporary nodes and resources are
 ## freed before returning.
 func codec_samples(_params: Dictionary) -> Variant:
+	# The node samples need the scene the editor opens when its first scan
+	# ends, which on a slow machine comes after the endpoint file.
+	var not_started: Errors.McpError = await EditorFiles.wait_for_startup()
+	if not_started != null:
+		return not_started
 	var temporary: Array[Object] = []
 	var samples: Dictionary = {}
 	samples["null"] = null

@@ -280,10 +280,15 @@ describe("assert_screen_text", () => {
   });
 
   it("wait_ms waits for text to appear, and for it to go with absent", async () => {
+    const before = Date.now();
     await inGame(session, 'scene.get_tree().create_timer(0.3).timeout.connect(func() -> void: scene.get_node("Title").text = "Ready!")\nreturn true');
     const appeared = await session.ok<TextResult>("assert_screen_text", { text: "Ready!", wait_ms: 3000 });
     expect(appeared.passed).toBe(true);
-    expect(appeared.waited_ms).toBeGreaterThanOrEqual(200);
+    // It waited for the 0.3 s timer; the round trips before the call use up
+    // part of it on a slow machine, so the wait is checked from the test's
+    // clock, which started before the timer.
+    expect(appeared.waited_ms).toBeGreaterThan(0);
+    expect(Date.now() - before).toBeGreaterThanOrEqual(250);
     await inGame(session, 'scene.get_tree().create_timer(0.3).timeout.connect(func() -> void: scene.get_node("Title").text = "UI Fixture")\nreturn true');
     expect((await session.ok<TextResult>("assert_screen_text", { text: "Ready!", absent: true, wait_ms: 3000 })).passed).toBe(true);
   });

@@ -46,7 +46,7 @@ Export templates are looked for where the editor keeps them: `~/Library/Applicat
 - Output is kept up to the first 8 000 and the last 24 000 characters of each stream (`truncated: true` when cut); colour codes are removed.
 - Errors and warnings Godot prints (`ERROR:`, `SCRIPT ERROR:`, `WARNING:`, with their `at:` line and GDScript backtrace) come back parsed in `errors`, with `file`, `line` and `function` of the script when there is one. Godot 4.7 prints them on stderr.
 - Values of `env` are never returned (`***`), and command line arguments that look like secrets (`--password=x`, `--token x`, `API_KEY=x`) are masked in `command`.
-- **Exit code alone is not proof.** Godot exits with 0 when a `-s` script does not compile, and an export with a broken preset file can exit with 0 after logging errors. The tools check the artefact (the return value, the JUnit report, the exported file) and say `success`.
+- **Exit code alone is not proof.** Godot can exit with 0 when a `-s` script does not compile (it did on macOS; the Linux build of 4.7.2 exited with 1), and an export with a broken preset file can exit with 0 after logging errors. The tools check the artefact (the return value, the JUnit report, the exported file) and say `success`.
 
 Common result fields: `exit_code` (null when stopped by a signal), `signal?`, `timed_out`, `duration_ms`, `command` (the argv), `output {stdout, stderr, truncated}`, `errors`, `warnings` (count), `godot {path, version}`, `editor {connected, rescanned}`, `files_changed?` (files the run wrote into the project, when an editor may be open).
 

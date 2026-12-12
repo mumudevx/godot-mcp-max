@@ -109,3 +109,20 @@ export async function expectNoDialogs(session: ToolSession): Promise<void> {
  * errors of scripts a test made broken on purpose (matched per test).
  */
 export { SCENE_FIXTURE_ERRORS as SCRIPT_FIXTURE_ERRORS } from "./scene-tools.js";
+
+/**
+ * Waits until the editor diagnoses scripts with its GDScript language server.
+ * On a loaded machine the server comes up late; until then the plugin
+ * compiles instead (with a fallback_reason) and tries the server again after
+ * 15 s. Tests that check language server results call this first.
+ */
+export async function waitForLanguageServer(session: ToolSession, timeoutMs = 45_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  type Lint = { diagnostics: string; fallback_reason?: string };
+  let lint = await session.ok<Lint>("lint_gdscript", { code: "extends Node\n" });
+  while (lint.diagnostics !== "language_server" && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    lint = await session.ok<Lint>("lint_gdscript", { code: "extends Node\n" });
+  }
+  expect(lint.diagnostics, `fallback_reason: ${String(lint.fallback_reason)}`).toBe("language_server");
+}

@@ -17,6 +17,9 @@ extends RefCounted
 ## game: true, get_animation_tree_structure and set_tree_parameter read and
 ## set the running game's tree instead (no undo, not saved).
 
+## Blend points of AnimationNodeBlendSpace1D/2D have a name property
+## (blend_point_<i>/name) from this Godot version on.
+const MIN_BLEND_POINT_NAMES: String = "4.7"
 const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 const CommandRouter := preload("res://addons/godot_mcp_max/core/command_router.gd")
 const Params := preload("res://addons/godot_mcp_max/core/params.gd")
@@ -108,6 +111,11 @@ static func _prepare(edit: AnimationEdit, root: Node, tree: AnimationTree) -> Er
 	var reason: String = AnimationData.read_only_reason(tree.tree_root, root)
 	if not reason.is_empty():
 		return Errors.invalid_params("The tree root of %s is read-only: %s." % [tree.name, reason], "Give the tree its own root, or open the file it comes from.")
+	# Brings the tree's parameter map up to date before the edit. The tree
+	# rebuilds it only when its property list is read; an edit (or its undo)
+	# that removes a node from a blend tree the map does not know yet logs
+	# "Condition !property_reference_map.has(p_oid)" (seen on Godot 4.5).
+	tree.get_property_list()
 	var file: String = AnimationData.saved_file(tree.tree_root, root)
 	if file.is_empty():
 		return null
@@ -210,7 +218,14 @@ static func _fill_points(space: AnimationNode, raw: Variant, known: Array, label
 			return ValueParser.to_error(parsed, "%s[%d]" % [label, i])
 		space.call("add_blend_point", node, parsed["value"])
 		if point.get("name") is String:
-			space.set("blend_point_%d/name" % i, str(point["name"]))
+			var name_key: String = "blend_point_%d/name" % i
+			if not name_key in space:
+				return Errors.unsupported_version(
+					"%s[%d].name: blend points have names from Godot %s; this is %s." % [label, i, MIN_BLEND_POINT_NAMES, Engine.get_version_info()["string"]],
+					"Leave name out: the point is then known by its index.",
+					{"needed": MIN_BLEND_POINT_NAMES}
+				)
+			space.set(name_key, str(point["name"]))
 	return null
 
 

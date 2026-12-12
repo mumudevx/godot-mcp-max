@@ -7,7 +7,9 @@ extends RefCounted
 ## global enums in @GlobalScope plus its plain constants). Scripts cannot
 ## enumerate them, so the list is generated from `godot --dump-extension-api`
 ## (global_constants and global_enums); a test compares it with the running
-## Godot binary. Generated from Godot 4.7.2-stable.
+## Godot binary. Generated from Godot 4.7.2-stable; 4.5 and 4.6 have a
+## subset (they lack the INT*/UINT* limits and JOY_BUTTON_MISC2 to MISC6),
+## and reserving those names there too is harmless.
 
 ## GDScript keywords and built-in constants.
 const GDSCRIPT_RESERVED: PackedStringArray = [

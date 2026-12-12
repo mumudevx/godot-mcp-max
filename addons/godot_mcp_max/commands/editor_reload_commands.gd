@@ -28,6 +28,7 @@ const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 const CommandRouter := preload("res://addons/godot_mcp_max/core/command_router.gd")
 const Params := preload("res://addons/godot_mcp_max/core/params.gd")
 const Paths := preload("res://addons/godot_mcp_max/core/paths.gd")
+const EditorFiles := preload("res://addons/godot_mcp_max/core/editor_files.gd")
 const SceneAccess := preload("res://addons/godot_mcp_max/core/scene_access.gd")
 const ScriptTabs := preload("res://addons/godot_mcp_max/core/script_tabs.gd")
 const ScriptFiles := preload("res://addons/godot_mcp_max/core/script_files.gd")
@@ -101,7 +102,7 @@ func _rescan() -> Variant:
 	efs.scan()
 	await tree.process_frame
 	var deadline: int = started + SCAN_TIMEOUT_MSEC
-	while efs.is_scanning() or efs.is_importing():
+	while EditorFiles.is_busy(efs):
 		if Time.get_ticks_msec() > deadline:
 			efs.resources_reload.disconnect(on_reload)
 			return Errors.timeout(
@@ -156,6 +157,8 @@ func _rescan() -> Variant:
 		"reloaded": reloaded,
 		"kept_unsaved": kept,
 	}
+	if not ScriptTabs.has_tab_api():
+		result["note"] = "Open script tabs are reloaded only on Godot %s or newer; on this version they keep their text." % ScriptTabs.MIN_TAB_API
 	var dialogs: Array = EditorUi.close_new_dialogs(dialogs_before)
 	if not dialogs.is_empty():
 		result["dialogs"] = dialogs
@@ -258,7 +261,7 @@ func _discard_all(unsaved_scripts: Array) -> void:
 				await tree.process_frame
 		if SceneAccess.edited_root() != target:
 			return
-		EditorInterface.close_scene()
+		await SceneAccess.close_current()
 		await tree.process_frame
 
 

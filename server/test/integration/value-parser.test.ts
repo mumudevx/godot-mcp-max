@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ToolSession, type ToolError } from "../helpers/project-tools.js";
+import { slowLimit } from "../helpers/slow.js";
 
 interface Parsed {
   value: unknown;
@@ -547,7 +548,7 @@ describe("value parser: hostile input", () => {
     const hex = `#${"f".repeat(1_000_000)}`;
     await accepts(hex, "Variant", hex, "String");
     await rejects(hex, "Color", /Hex colours have 3, 4, 6 or 8 digits/);
-    expect(Date.now() - started).toBeLessThan(15_000);
+    expect(Date.now() - started).toBeLessThan(slowLimit(15_000));
   });
 
   it("deeply nested arrays are refused past 64 levels without crashing", async () => {
@@ -561,7 +562,10 @@ describe("value parser: hostile input", () => {
     await rejects(nest(70), "Variant", /Values may be nested at most 64 levels deep/);
     await rejects(nest(70), "Array", /Values may be nested at most 64 levels deep/);
     // 5000 levels: refused by the engine's JSON reader (reply with id null) or by the parser.
-    session.client.sendJson({ id: "deep", method: "internal.parse_value", params: { value: nest(5000), type: "Variant" } });
+    // The text is built by hand: JSON.stringify recurses once per level and
+    // overflows Node's stack at this depth on Linux (seen in CI).
+    const deepText = `${"[".repeat(5000)}1${"]".repeat(5000)}`;
+    session.client.sendText(`{"id": "deep", "method": "internal.parse_value", "params": {"value": ${deepText}, "type": "Variant"}}`);
     const deep = await session.client.waitFor((m) => {
       const id = (m as { id?: unknown }).id;
       return id === "deep" || id === null;
@@ -584,6 +588,6 @@ describe("value parser: hostile input", () => {
     expect((parsedVectors.value as string[])[9_999]).toBe("Vector2(9999, -9999)");
     const bad = [...numbers.slice(0, 9_999), "x"];
     await rejects(bad, "PackedInt32Array", /^value\[9999\]: expected int, got the string "x"/);
-    expect(Date.now() - started).toBeLessThan(20_000);
+    expect(Date.now() - started).toBeLessThan(slowLimit(20_000));
   });
 });

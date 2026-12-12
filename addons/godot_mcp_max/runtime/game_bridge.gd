@@ -82,8 +82,8 @@ func _on_message(message: String, data: Array) -> bool:
 				return true
 			var id: int = data[0]
 			var params: Variant = read_payload(data[2])
-			@warning_ignore("missing_await")
-			_run_call(id, str(data[1]), params)
+			# Not awaited; through the Callable so no version warns about it.
+			_run_call.call(id, str(data[1]), params)
 		"break_info":
 			if data.size() < 1 or not data[0] is int:
 				return true

@@ -128,6 +128,15 @@ const AUTOLOAD_SETTINGS: String = "EditorAutoloadSettings"
 const SCRIPT_EDITOR_DEBUGGER: String = "ScriptEditorDebugger"
 const EDITOR_LOG: String = "EditorLog"
 const CLEAR_OUTPUT_SHORTCUT: String = "editor/clear_output"
+## The names the editor gives the shortcuts the plugin looks for (the
+## untranslated TTRC text of ED_SHORTCUT, kept as the Shortcut's resource
+## name). Godot 4.5 has no EditorSettings.get_shortcut(), so there the
+## shortcut is recognised by this name.
+const SHORTCUT_NAMES: Dictionary = {
+	"editor/clear_output": "Clear Output",
+	"spatial_editor/switch_perspective_orthogonal": "Switch Perspective/Orthogonal View",
+	"spatial_editor/focus_origin": "Focus Origin",
+}
 ## The Errors tab of a debugger session is named "Errors" or "Errors (n)".
 const ERRORS_TAB_PREFIX: String = "Errors"
 const EDITOR_MAIN_SCREEN: String = "EditorMainScreen"
@@ -378,12 +387,7 @@ static func output_clear_button() -> Button:
 	var panel: Node = find_node(EDITOR_LOG)
 	if panel == null:
 		return null
-	var settings: EditorSettings = EditorInterface.get_editor_settings()
-	var wanted: Shortcut = null
-	if settings != null and settings.has_method("get_shortcut"):
-		var found: Variant = settings.call("get_shortcut", CLEAR_OUTPUT_SHORTCUT)
-		if found is Shortcut:
-			wanted = found
+	var wanted: Variant = editor_shortcut(CLEAR_OUTPUT_SHORTCUT)
 	if wanted == null:
 		return null
 	var stack: Array[Node] = [panel]
@@ -391,10 +395,32 @@ static func output_clear_button() -> Button:
 		var node: Node = stack.pop_back()
 		if node is Button:
 			var button: Button = node
-			if button.shortcut == wanted:
+			if shortcut_is(button.shortcut, wanted):
 				return button
 		stack.append_array(node.get_children(true))
 	return null
+
+
+## What identifies the editor shortcut at path: the Shortcut itself
+## (EditorSettings.get_shortcut, Godot 4.6+), or on 4.5 its name from
+## SHORTCUT_NAMES. null when neither is known.
+static func editor_shortcut(path: String) -> Variant:
+	var settings: EditorSettings = EditorInterface.get_editor_settings()
+	if settings != null and settings.has_method("get_shortcut"):
+		var found: Variant = settings.call("get_shortcut", path)
+		return found if found is Shortcut else null
+	if SHORTCUT_NAMES.has(path):
+		return str(SHORTCUT_NAMES[path])
+	return null
+
+
+## True when candidate is the shortcut editor_shortcut() returned.
+static func shortcut_is(candidate: Shortcut, wanted: Variant) -> bool:
+	if candidate == null:
+		return false
+	if wanted is Shortcut:
+		return candidate == wanted
+	return wanted is String and candidate.resource_name == wanted
 
 
 ## Clears the Output panel the way its Clear button does. Returns false when
@@ -540,11 +566,8 @@ static func node_3d_surface(index: int = 0) -> Control:
 ## item has that shortcut.
 static func run_3d_menu_shortcut(index: int, name: String) -> bool:
 	var viewport: Control = node_3d_viewport(index)
-	var settings: EditorSettings = EditorInterface.get_editor_settings()
-	if viewport == null or settings == null or not settings.has_method("get_shortcut"):
-		return false
-	var wanted: Variant = settings.call("get_shortcut", name)
-	if not wanted is Shortcut:
+	var wanted: Variant = editor_shortcut(name)
+	if viewport == null or wanted == null:
 		return false
 	var stack: Array[Node] = [viewport]
 	while not stack.is_empty():
@@ -552,7 +575,7 @@ static func run_3d_menu_shortcut(index: int, name: String) -> bool:
 		if node is PopupMenu:
 			var menu: PopupMenu = node
 			for i: int in menu.item_count:
-				if menu.get_item_shortcut(i) == wanted:
+				if shortcut_is(menu.get_item_shortcut(i), wanted):
 					menu.id_pressed.emit(menu.get_item_id(i))
 					return true
 		stack.append_array(node.get_children(true))

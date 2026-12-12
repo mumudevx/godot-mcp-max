@@ -1246,6 +1246,7 @@ A second call while the game runs:
 | `already_playing` | A game is running and `restart` is false; `data.playing_scene` names it. |
 | `no_scene_open` | Mode `"current"` and no scene is open. |
 | `timeout` | The game did not connect within `timeout_seconds`; it was stopped. |
+| `unsupported_version` | Godot 4.5 on macOS, an editor executable inside a `.app` bundle and `--headless` in `editor/run/main_run_args` (`data`: `{"needed": "4.6", "executable"}`). Godot 4.5 starts a game from a bundled editor through Launch Services, and a headless game started that way never reports to the editor, so it would time out. Use Godot 4.6 or newer, a copy of the executable outside the bundle, or run arguments without `--headless`. |
 
 ## `stop_scene`
 

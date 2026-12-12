@@ -35,7 +35,10 @@ async function buildHero(session: ToolSession): Promise<void> {
     loop_mode: "linear",
     tracks: [body([[0, v2(0, 0)], [0.25, v2(8, 0)], [0.5, v2(0, 0)]]), { node: "Body/Rect", property: "color", keys: [{ time: 0, value: "white" }, { time: 0.25, value: "blue" }, { time: 0.5, value: "white" }] }],
   });
-  await session.ok("create_animation", { player: "AnimationPlayer", name: "jump", length: 0.6, tracks: [body([[0, v2(0, 0)], [0.3, v2(0, -30)], [0.6, v2(0, 0)]])] });
+  // The jump lasts 1.2 s, long enough that the body is still in the air
+  // when monitoring starts a few round trips after the key press on a slow
+  // machine (CI saw 0.5 s between the press and the first sample).
+  await session.ok("create_animation", { player: "AnimationPlayer", name: "jump", length: 1.2, tracks: [body([[0, v2(0, 0)], [0.6, v2(0, -30)], [1.2, v2(0, 0)]])] });
   const tree = await session.ok<{ posed?: unknown[] }>("create_animation_tree", {
     player: "AnimationPlayer",
     states: [
@@ -120,9 +123,16 @@ describe("M6a acceptance", () => {
     await frames(session, 3);
     await session.ok("simulate_action", { action: "jump", mode: "release" });
     expect(await state(session)).toBe("Jump");
-    const jumping = await watchBody(session, 500);
+    const jumping = await watchBody(session, 1000);
     expect(stat(jumping, "position:y").min).toBeLessThan(-20);
-    await frames(session, 30);
-    expect(await state(session)).toBe("Idle");
+    // Back to Idle at the end of the jump: waits on the state, not on a
+    // frame count.
+    const deadline = Date.now() + 10_000;
+    let current = await state(session);
+    while (current !== "Idle" && Date.now() < deadline) {
+      await frames(session, 10);
+      current = await state(session);
+    }
+    expect(current).toBe("Idle");
   });
 });

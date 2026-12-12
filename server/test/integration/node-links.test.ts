@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { copyPath, dump, editCycle, node, nodeBlock, NODE_ERRORS, rejected, startNodeSession, type EditFields } from "../helpers/node-tools.js";
+import { godotAtLeast } from "../helpers/godot-version.js";
 
 const COPIES = {
   "signals.tscn": "node_fixture/nodes.tscn",
@@ -57,14 +58,26 @@ describe("connect_signal and disconnect_signal", () => {
   });
 
   it("connects with unbinds, and to a method that does not exist yet when allowed", async () => {
+    // Before Godot 4.6 a scene cannot keep binds and unbinds of one connection.
+    const both = godotAtLeast("4.6");
+    if (!both) {
+      const refused = await rejected(session, "connect_signal", { source: "World/Mover", signal: "fired", target: "Receiver", method: "_on_pressed", unbinds: 1, binds: ["b"] }, "unsupported_version");
+      expect(refused.data).toEqual({ needed: "4.6" });
+    }
+    const binds = both ? ["b"] : [];
     await editCycle(session, {
       scene,
-      call: call("connect_signal", { source: "World/Mover", signal: "fired", target: "Receiver", method: "_on_pressed", unbinds: 1, binds: ["b"] }),
+      call: call("connect_signal", { source: "World/Mover", signal: "fired", target: "Receiver", method: "_on_pressed", unbinds: 1, binds }),
       live: (result, after) => {
-        expect(result).toMatchObject({ unbinds: 1, binds: ["b"], flags: [] });
-        expect(node(after, "World/Mover").connections).toContainEqual({ signal: "fired", target: "Receiver", method: "_on_pressed", flags: 2, binds: ["b"], unbinds: 1 });
+        expect(result).toMatchObject({ unbinds: 1, binds, flags: [] });
+        expect(node(after, "World/Mover").connections).toContainEqual({ signal: "fired", target: "Receiver", method: "_on_pressed", flags: 2, binds, unbinds: 1 });
       },
-      disk: (text) => expect(text).toMatch(/\[connection signal="fired" from="World\/Mover" to="Receiver" method="_on_pressed" (unbinds=1 binds= ?\["b"\]|binds= ?\["b"\] unbinds=1)\]/),
+      disk: (text) =>
+        expect(text).toMatch(
+          both
+            ? /\[connection signal="fired" from="World\/Mover" to="Receiver" method="_on_pressed" (unbinds=1 binds= ?\["b"\]|binds= ?\["b"\] unbinds=1)\]/
+            : /\[connection signal="fired" from="World\/Mover" to="Receiver" method="_on_pressed" unbinds=1\]/,
+        ),
       restart: false,
     });
     await editCycle(session, {

@@ -317,7 +317,7 @@ A scene that was never saved: `{"saved_scenes": [], "saved_scripts": [], "skippe
 
 ## `reload_project`
 
-Without `restart`: rescans the project files, waits for the scan and any import, and reloads the open scenes and script tabs whose files changed on disk. Scenes and scripts with unsaved changes are kept as they are and listed in `kept_unsaved`. Which scenes changed is decided by a SHA-256 of each open scene file, recorded when it is opened or saved.
+Without `restart`: rescans the project files, waits for the scan and any import, and reloads the open scenes and script tabs whose files changed on disk. Scenes and scripts with unsaved changes are kept as they are and listed in `kept_unsaved`. Which scenes changed is decided by a SHA-256 of each open scene file, recorded when it is opened or saved. Script tabs are reloaded from Godot 4.7 (the script editor API it needs); before that they are left as they are and the result has a `note` saying so.
 
 With `restart: true`: restarts the editor. The new editor is a new process (new pid) with the same command line: the editor's own restart drops `--headless` and `--lsp-port`, so the plugin puts them back (otherwise a headless editor would come back with a window). The call returns when the new editor's plugin answers, usually after 2 to 4 seconds. It refuses when anything is unsaved, unless `save: true` (save first; a scene that was never saved blocks it) or `discard_unsaved: true` (close without saving), and while a game started from the editor runs. If the editor asks a question instead of restarting, the dialog is closed and the call fails with `editor_busy` and the dialog text.
 

@@ -4,6 +4,7 @@ extends RefCounted
 ## targeting, shared by every tool that reads or edits a scene.
 ##
 ## Open scenes. EditorInterface.get_open_scenes() and get_unsaved_scenes()
+## (Godot 4.7+; older versions read the "(*)" marks of the scene tabs)
 ## report a scene by the path it had when it was opened: after "Save Scene
 ## As" they keep the old path (verified on Godot 4.7.2). The roots returned by
 ## get_open_scene_roots() carry the current path, so the tab list is built
@@ -47,14 +48,93 @@ static func path_or_null(root: Node) -> Variant:
 static func tabs() -> Array[Dictionary]:
 	var roots: Array[Node] = EditorInterface.get_open_scene_roots()
 	var stale_paths: PackedStringArray = EditorInterface.get_open_scenes()
-	var unsaved_paths: PackedStringArray = EditorInterface.get_unsaved_scenes()
-	var aligned: bool = stale_paths.size() == roots.size()
 	var out: Array[Dictionary] = []
+	if not EditorInterface.has_method("get_unsaved_scenes"):
+		var flags: Array[bool] = _unsaved_flags_from_tab_titles(roots)
+		for i: int in roots.size():
+			var root: Node = roots[i]
+			out.append({"root": root, "path": root.scene_file_path, "unsaved": flags[i]})
+		return out
+	var unsaved_paths: PackedStringArray = EditorInterface.call("get_unsaved_scenes")
+	var aligned: bool = stale_paths.size() == roots.size()
 	for i: int in roots.size():
 		var root: Node = roots[i]
 		var key: String = stale_paths[i] if aligned else root.scene_file_path
 		out.append({"root": root, "path": root.scene_file_path, "unsaved": unsaved_paths.has(key)})
 	return out
+
+
+## Waits until is_unsaved() and tabs() reflect the last history change.
+## Before Godot 4.7 they read the scene tab titles, which the editor updates
+## in its own process step after an undo or redo (a frame later; the
+## process_frame signal comes before that step, so two are awaited); from 4.7
+## this returns at once.
+static func settle_unsaved() -> void:
+	if EditorInterface.has_method("get_unsaved_scenes"):
+		return
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	await tree.process_frame
+	await tree.process_frame
+
+
+## Unsaved flags for the roots, read from the scene tab titles: the editor
+## appends "(*)" to the title of a tab with unsaved changes. Used before
+## Godot 4.7, which has no EditorInterface.get_unsaved_scenes(). The tab bar
+## holds one tab per open scene in the order of get_open_scene_roots(), plus
+## an "[empty]" tab when no scene is open; when the counts differ the tabs are
+## matched in order by title.
+static func _unsaved_flags_from_tab_titles(roots: Array[Node]) -> Array[bool]:
+	var flags: Array[bool] = []
+	flags.resize(roots.size())
+	flags.fill(false)
+	var titles: PackedStringArray = scene_tab_titles()
+	if titles.size() == roots.size():
+		for i: int in roots.size():
+			flags[i] = titles[i].ends_with("(*)")
+		return flags
+	var next: int = 0
+	for i: int in roots.size():
+		var root: Node = roots[i]
+		var names: PackedStringArray = [str(root.name)]
+		if not root.scene_file_path.is_empty():
+			names.append(root.scene_file_path.get_file().get_basename())
+		for t: int in range(next, titles.size()):
+			var title: String = titles[t].trim_suffix("(*)").strip_edges()
+			if names.has(title):
+				flags[i] = titles[t].ends_with("(*)")
+				next = t + 1
+				break
+	return flags
+
+
+## The titles of the editor's scene tabs, in tab order (empty when the tab
+## bar cannot be found).
+static func scene_tab_titles() -> PackedStringArray:
+	var out: PackedStringArray = []
+	var holder: Node = EditorUi.find_node("EditorSceneTabs")
+	if holder == null:
+		return out
+	var bar: Node = EditorUi.find_node("TabBar", holder)
+	if not bar is TabBar:
+		return out
+	var tab_bar: TabBar = bar
+	for i: int in tab_bar.tab_count:
+		out.append(tab_bar.get_tab_title(i))
+	return out
+
+
+## Closes the current scene without saving, as EditorInterface.close_scene()
+## does, after letting the editor finish the switch to it: switching scenes
+## queues deferred calls for the scene's editor plugins, and Godot 4.5
+## crashed (EditorPluginList, signal 11) when the scene was closed before
+## they ran. Clears the selection first so no editor plugin keeps editing a
+## node of the closed scene.
+static func close_current() -> Error:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	EditorInterface.get_selection().clear()
+	await tree.process_frame
+	await tree.process_frame
+	return EditorInterface.close_scene()
 
 
 ## Paths of the open scenes that have been saved at least once, in tab order.

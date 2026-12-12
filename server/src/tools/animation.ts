@@ -551,7 +551,7 @@ export const setupIkModifier = defineTool({
     "without one it leaves the chain as it is, so create_target also creates a pole), fabrik, ccdik, jacobian " +
     "(FABRIK3D, CCDIK3D, JacobianIK3D, 4.6+: root_bone to tip_bone toward target), spline (SplineIK3D, 4.6+: " +
     "along the Path3D target), look_at (LookAtModifier3D, 4.4+: tip_bone turned toward target), aim " +
-    "(AimModifier3D, 4.5+: tip_bone aimed at target), skeleton_ik (SkeletonIK3D, deprecated: solves only after " +
+    "(AimModifier3D, 4.6+: tip_bone aimed at target; 4.5 aims only at bones), skeleton_ik (SkeletonIK3D, deprecated: solves only after " +
     "start() is called from a script). create_target: true adds a Marker3D at the tip bone as the target (and " +
     "for two_bone without pole a Marker3D pole beside the middle bone). " +
     "Unknown bones get suggestions; a type whose class this Godot lacks is refused with unsupported_version " +

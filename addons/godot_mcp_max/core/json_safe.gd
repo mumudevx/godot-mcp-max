@@ -5,14 +5,16 @@ extends RefCounted
 ## Godot's JSON.stringify() is not safe for strict parsers such as Node's
 ## JSON.parse: it writes control characters like ESC (U+001B) raw into string
 ## literals, escapes U+000B as `\v` (not a JSON escape), and writes infinities
-## as 1e99999. This encoder writes JSON itself:
+## as 1e99999 (Godot 4.7) or inf (Godot 4.5, not JSON at all). This encoder
+## writes JSON itself:
 ## - every character below U+0020 and U+007F is escaped,
 ## - non-finite floats become null,
 ## - every other engine type is first converted by variant_codec.gd, the
 ##   documented value encoding (docs/wiki/Values.md).
 ##
-## Godot strings cannot hold U+0000 or unpaired surrogates (the engine turns
-## both into U+FFFD when a string is built), so neither can reach the output.
+## Godot 4.7 strings cannot hold U+0000 or unpaired surrogates (the engine
+## turns both into U+FFFD when a string is built). Godot 4.5 strings can hold
+## U+0000; it is escaped as \u0000 like the other control characters.
 
 const VariantCodec := preload("res://addons/godot_mcp_max/core/variant_codec.gd")
 
@@ -28,7 +30,7 @@ const _SHORT_ESCAPES: Dictionary[int, String] = {
 	0x0d: "\\r",
 }
 
-static var _control_chars: RegEx = _compile("[\\x{01}-\\x{1f}\\x{7f}]")
+static var _control_chars: RegEx = _compile("[\\x{00}-\\x{1f}\\x{7f}]")
 
 
 static func _compile(pattern: String) -> RegEx:
@@ -58,6 +60,13 @@ static func quote(s: String) -> String:
 				var escaped: String = _SHORT_ESCAPES[c] if _SHORT_ESCAPES.has(c) else "\\u%04x" % c
 				out = out.replace(ch, escaped)
 		out = out.replace(char(0x7f), "\\u007f")
+		if _control_chars.search(out) != null:
+			# U+0000, which only Godot 4.5 strings can hold. Not through
+			# char(0): later versions log a Unicode error for it.
+			var parts: PackedStringArray = PackedStringArray()
+			for i: int in out.length():
+				parts.append("\\u0000" if out.unicode_at(i) == 0 else out[i])
+			out = "".join(parts)
 	return "\"" + out + "\""
 
 
@@ -93,8 +102,10 @@ static func _write(value: Variant, parts: PackedStringArray, depth: int) -> void
 			if is_nan(f) or is_inf(f):
 				parts.append("null")
 			else:
-				# Finite floats: the engine's number formatting is valid JSON.
-				parts.append(JSON.stringify(f, "", false, true))
+				# Finite floats: the shortest text that reads back as the same
+				# double, valid JSON. Not JSON.stringify: before Godot 4.6 its
+				# full precision is fixed-point and writes 1e-300 as 0.0.
+				parts.append(String.num_scientific(f))
 		TYPE_STRING:
 			parts.append(quote(str(value)))
 		TYPE_DICTIONARY:
