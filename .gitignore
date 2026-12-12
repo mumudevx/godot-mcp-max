@@ -17,3 +17,5 @@ test/fixtures/project/addons/
 *.swp
 .idea/
 .vscode/
+server/LICENSE
+server/README.md

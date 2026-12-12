@@ -545,3 +545,7 @@ npm run fetch:gut
 ```
 
 Without it those tests are skipped with a message saying so. One export test needs real export templates; it runs only when `GODOT_MCP_MAX_EXPORT_TEMPLATES` names a templates folder of the Godot version under test.
+
+## License
+
+[MIT](LICENSE).

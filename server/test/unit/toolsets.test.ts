@@ -175,7 +175,7 @@ describe("one version", () => {
     const cfg = fs.readFileSync(path.join(PACKAGE_ROOT, "..", "addons", "godot_mcp_max", "plugin.cfg"), "utf8");
     expect(/^version="([^"]+)"$/m.exec(cfg)?.[1]).toBe(pkg.version);
     expect(SERVER_VERSION).toBe(pkg.version);
-    expect(pkg).not.toHaveProperty("license");
+    expect(pkg.license).toBe("MIT");
     const pluginGd = fs.readFileSync(path.join(PACKAGE_ROOT, "..", "addons", "godot_mcp_max", "plugin.gd"), "utf8");
     expect(pluginGd).not.toMatch(/PLUGIN_VERSION\s*:\s*String\s*=\s*"/);
   });

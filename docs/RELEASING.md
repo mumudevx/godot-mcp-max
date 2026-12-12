@@ -4,7 +4,7 @@ The steps a maintainer runs to publish a release. None of them has been run yet:
 
 ## Open items before the first release
 
-1. **Choose a licence.** There is no licence file and `server/package.json` has no `license` field on purpose: the maintainer has not chosen one. Without a licence nobody may use, copy or change the code, and the Godot Asset Library refuses the submission (it requires an OSI-approved licence, chosen from its list). When it is chosen: add `LICENSE` at the repository root (the npm package does not include the root, so also copy it into `server/` or list it in `files` through the build step), set `"license"` in `server/package.json` to its SPDX id, and name it in `README.md`.
+1. ~~Choose a licence.~~ Done: MIT. `LICENSE` is at the repository root and in the addon folder, `server/package.json` names it, and `npm run build` copies `LICENSE` and `README.md` into `server/` so the npm package carries both.
 2. Decide the npm package name and owner (`godot-mcp-max`, unscoped, as `server/package.json` has it now; check that it is free with `npm view godot-mcp-max`).
 3. Decide whether CI runs on every push: [ci-example.yml](ci-example.yml) is a starting point that was never run.
 
@@ -90,7 +90,7 @@ All commands run in `server/` unless noted.
    | Issues URL | the repository's issues page |
    | Download commit | the full commit hash of the release tag |
    | Icon URL | a 128 x 128 or larger PNG in the repository (none exists yet: add one) |
-   | License | the licence chosen in open item 1 |
+   | License | MIT |
    | Description | what it is in three lines (from the README), that the MCP server is installed with `npx godot-mcp-max install <project>` or from npm, and the requirements |
 
    The Asset Library downloads the repository archive at that commit and installs everything under `addons/`, which here is only `addons/godot_mcp_max`. The test fixtures live in `test/fixtures/` and are not installed. A `.gitattributes` with `export-ignore` for `server/`, `test/` and `docs/` keeps the download small; add it before the first submission. Updates are submitted as a new version of the same asset with the new commit hash.

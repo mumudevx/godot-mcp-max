@@ -25,3 +25,8 @@ fs.cpSync(source, target, {
   recursive: true,
   filter: (src) => !["", ".DS_Store", ".godot"].includes(path.basename(src)) || src === source,
 });
+
+// The licence and the readme live at the repository root; the package gets a copy of each.
+for (const name of ["LICENSE", "README.md"]) {
+  fs.copyFileSync(path.resolve(packageRoot, "..", name), path.join(packageRoot, name));
+}

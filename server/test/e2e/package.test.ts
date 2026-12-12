@@ -58,6 +58,8 @@ beforeAll(async () => {
   const files = packed.files.map((f) => f.path);
   expect(files).toContain("dist/index.js");
   expect(files).toContain("addons/godot_mcp_max/plugin.cfg");
+  expect(files).toContain("LICENSE");
+  expect(files).toContain("README.md");
   expect(files.some((f) => f.startsWith("src/") || f.startsWith("test/") || f.endsWith(".map"))).toBe(false);
   const modules = path.join(temp, "prefix", "node_modules");
   fs.mkdirSync(modules, { recursive: true });
