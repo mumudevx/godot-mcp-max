@@ -60,7 +60,7 @@ describe("selectTools", () => {
 });
 
 describe("the shipped manifest", () => {
-  it("has unique names and exactly the one hundred and eighty-four M0 to M7b tools with their statuses", () => {
+  it("has unique names and exactly the one hundred and ninety-two M0 to M8 tools with their statuses", () => {
     expect(() => assertUniqueNames(ALL_TOOLS)).not.toThrow();
     expect(ALL_TOOLS.map((t) => [t.name, t.toolset, t.status])).toEqual([
       ["wait_for_editor", "core", "stable"],
@@ -247,6 +247,14 @@ describe("the shipped manifest", () => {
       ["find_script_references", "analysis", "stable"],
       ["detect_circular_dependencies", "analysis", "stable"],
       ["get_project_statistics", "analysis", "stable"],
+      ["get_godot_executable", "headless", "stable"],
+      ["run_headless_scene", "headless", "stable"],
+      ["run_headless_script", "headless", "stable"],
+      ["run_gut_tests", "headless", "stable"],
+      ["list_export_presets", "export", "stable"],
+      ["get_export_info", "export", "stable"],
+      ["export_project", "export", "stable"],
+      ["export_patch_pck", "export", "stable"],
     ]);
     for (const t of ALL_TOOLS) expect(t.description.length).toBeGreaterThan(80);
   });

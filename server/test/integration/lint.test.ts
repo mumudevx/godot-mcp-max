@@ -82,6 +82,7 @@ describe("GDScript analyzer", () => {
       "commands/control_commands.gd", "templates/virtual_joystick.gd",
       "core/control_layout.gd", "core/scene_text.gd", "core/script_scan.gd", "core/project_index.gd", "core/node_query.gd",
       "commands/batch_commands.gd", "commands/analysis_commands.gd",
+      "headless/runner.gd",
     ]) {
       expect(scripts.map((s) => s.split(path.sep).join("/"))).toContain(required);
     }

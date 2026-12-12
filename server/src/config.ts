@@ -8,6 +8,8 @@ export const PROTOCOL_VERSION = 1;
 export interface ServerConfig {
   /** Value of --project, if given. */
   projectArg?: string;
+  /** Value of --godot (the Godot executable for headless runs and exports), if given. */
+  godotArg?: string;
   /** Toolsets to register; undefined means all. */
   toolsets?: string[];
   /** Register tools whose status is "wip" as well. */
@@ -36,6 +38,9 @@ Options:
   --project <dir>     Godot project folder, or the path to its project.godot.
                       Default: env GODOT_PROJECT, then the first folder above
                       the working directory that contains project.godot.
+  --godot <path>      Godot executable for headless runs and exports.
+                      Default: env GODOT_BIN, then GODOT, then the connected
+                      editor's executable, PATH and the usual install places.
   --toolsets <a,b>    Only register tools from these toolsets.
                       Default: env GODOT_MCP_MAX_TOOLSETS, else all toolsets.
   --help              Show this help.
@@ -43,6 +48,7 @@ Options:
 
 Environment:
   GODOT_PROJECT                 Project folder (see --project).
+  GODOT_BIN, GODOT              Godot executable (see --godot).
   GODOT_MCP_MAX_TOOLSETS        Comma-separated toolsets (see --toolsets).
   GODOT_MCP_MAX_INCLUDE_WIP=1   Also register tools that are still in progress.
   GODOT_MCP_MAX_TIMEOUT_MS      Default editor request timeout (30000).
@@ -63,6 +69,7 @@ export function parseArgs(
 ): ParsedArgs {
   let projectArg: string | undefined;
   let toolsetsArg: string | undefined;
+  let godotArg: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] as string;
@@ -80,6 +87,8 @@ export function parseArgs(
     if (arg === "--version" || arg === "-v") return { kind: "version" };
     if (arg === "--project" || arg.startsWith("--project=")) {
       projectArg = takeValue("--project");
+    } else if (arg === "--godot" || arg.startsWith("--godot=")) {
+      godotArg = takeValue("--godot");
     } else if (arg === "--toolsets" || arg.startsWith("--toolsets=")) {
       toolsetsArg = takeValue("--toolsets");
     } else {
@@ -107,6 +116,7 @@ export function parseArgs(
     env,
   };
   if (projectArg !== undefined) config.projectArg = projectArg;
+  if (godotArg !== undefined) config.godotArg = path.resolve(cwd, godotArg);
   if (toolsets !== undefined) config.toolsets = toolsets;
   return { kind: "run", config };
 }

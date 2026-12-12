@@ -2,6 +2,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ConfigError, parseArgs, SERVER_NAME, SERVER_VERSION, USAGE } from "./config.js";
 import { createServer } from "./server.js";
+import { stopAllRuns } from "./headless/process.js";
 
 // stdout carries MCP frames only. Everything else goes to stderr.
 function fail(message: string): never {
@@ -33,6 +34,8 @@ async function main(): Promise<void> {
   const shutdown = (): void => {
     if (shuttingDown) return;
     shuttingDown = true;
+    // Godot processes started by headless and export tools end with the server.
+    stopAllRuns();
     editor.close();
     void server.close().finally(() => process.exit(0));
   };

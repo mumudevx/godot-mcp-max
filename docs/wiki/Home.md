@@ -2,7 +2,7 @@
 
 godot-mcp-max connects MCP clients to a live Godot 4 editor: an editor plugin (`addons/godot_mcp_max`) and an MCP server (`server/`) that talk over a local, token-protected WebSocket.
 
-Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b, M6a, M6b, M7a and M7b. One hundred and eighty-four tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing`, `animation`, `physics`, `navigation`, `audio`, `tilemap`, `ui`, `batch` and `analysis` toolsets. The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
+Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b, M6a, M6b, M7a, M7b and M8. One hundred and ninety-two tools are stable, in the `core`, `scene`, `script`, `editor`, `runtime`, `resource`, `shader`, `visual`, `input`, `testing`, `animation`, `physics`, `navigation`, `audio`, `tilemap`, `ui`, `batch`, `analysis`, `headless` and `export` toolsets. The `headless` and `export` tools need no editor: the server runs Godot itself (see [Headless](Headless.md#no-editor-needed)). The picture tools (`get_editor_screenshot`, `get_resource_preview`, `get_game_screenshot`, `capture_frames`, `record_frames`) need a windowed editor or game: a headless one draws nothing.
 
 ## Pages
 
@@ -26,6 +26,8 @@ Status: milestones M0, M1 (M1a, M1b, M1c, M1d), M2a, M2b, M3, M4a, M4b, M5a, M5b
 - [UI](UI.md): theme files and per-control overrides (which undo history each uses), where a control's value comes from, the stylebox forms, the `dark` and `light` presets with their values, then the tools `create_theme`, `set_theme_color`, `set_theme_constant`, `set_theme_font_size`, `set_theme_stylebox`, `get_theme_info`, `setup_control` and `add_virtual_joystick` (the engine's VirtualJoystick or a script one), and a worked HUD.
 - [Batch](Batch.md): how scenes are read (the open scene live, other scenes and the whole project from their files as text, nothing loaded or run), selectors and `where` conditions, one undo step per batch edit, the rules of editing scene files across the project (where a node is changed, overrides, open and unsaved scenes, undo), then the tools `find_nodes_by_type`, `find_signal_connections`, `batch_set_property`, `batch_add_nodes`, `find_node_references`, `get_scene_dependencies` and `cross_scene_set_property`, a worked refactoring, and what static reading cannot see.
 - [Analysis](Analysis.md): the project index (text reading, the cache, timings on 300 scenes), what "used" means, then the tools `find_unused_resources`, `analyze_signal_flow`, `analyze_scene_complexity`, `find_script_references`, `detect_circular_dependencies` and `get_project_statistics`, a worked clean-up, and what static analysis cannot see.
+- [Headless](Headless.md): running Godot without an editor (how the server finds Godot and the export templates, timeouts, stopping by process id, parsed errors, what an open editor sees), then the tools `get_godot_executable`, `run_headless_scene`, `run_headless_script` and `run_gut_tests`.
+- [Export](Export.md): export presets, templates and masked credentials, then the tools `list_export_presets`, `get_export_info`, `export_project` and `export_patch_pck`, and a CI example (import, run tests, export a pack).
 - [Values](Values.md): how Godot values (vectors, colors, resources, nodes, ...) appear in results, and how tools read the values you send, including new resources with `$new`.
 
 ## Toolsets
@@ -52,6 +54,7 @@ Tools are grouped into toolsets so a client sees only the groups it needs. Pick 
 | `ui` | `create_theme`, `set_theme_color`, `set_theme_constant`, `set_theme_font_size`, `set_theme_stylebox`, `get_theme_info`, `setup_control`, `add_virtual_joystick` | Themes, control layout and an on-screen joystick (M7a) |
 | `batch` | `find_nodes_by_type`, `find_signal_connections`, `batch_set_property`, `batch_add_nodes`, `find_node_references`, `get_scene_dependencies`, `cross_scene_set_property` | Finding, changing and adding many nodes, references and dependencies, edits across scene files (M7b) |
 | `analysis` | `find_unused_resources`, `analyze_signal_flow`, `analyze_scene_complexity`, `find_script_references`, `detect_circular_dependencies`, `get_project_statistics` | Read-only project analysis (M7b) |
-| `export` | none yet | Export and headless runs (M8) |
+| `headless` | `get_godot_executable`, `run_headless_scene`, `run_headless_script`, `run_gut_tests` | Scenes, GDScript and GUT tests in a headless Godot the server starts, no editor needed (M8) |
+| `export` | `list_export_presets`, `get_export_info`, `export_project`, `export_patch_pck` | Export presets, release, debug, pack and patch exports, no editor needed (M8) |
 
 Only tools whose status is `stable` are listed by the server. See [docs/TOOLS.md](../TOOLS.md) for the full tracker.

@@ -22,6 +22,8 @@ const EditorFiles := preload("res://addons/godot_mcp_max/core/editor_files.gd")
 const BatchCommands := preload("res://addons/godot_mcp_max/commands/batch_commands.gd")
 
 const LIMIT_MAX: int = 10000
+## Internal input the MCP server adds: the export presets it read.
+const EXPORT_PRESETS_KEY: String = "export_presets"
 const LIMIT_DEFAULT: int = 200
 const RUNTIME_NOTE: String = "Paths built at run time (string formatting, variables, paths read from data files, load() of a computed path) are not seen, so a file listed here may still be used that way. Check before deleting."
 const TEXTURE_EXTENSIONS: PackedStringArray = ["png", "jpg", "jpeg", "webp", "svg", "bmp", "tga", "exr", "hdr", "ktx", "dds"]
@@ -151,6 +153,25 @@ func _edges(path: String, classes: Dictionary) -> Array:
 	return _index.edges_of(path, classes)
 
 
+## The export presets the MCP server read from export_presets.cfg and sent
+## as the internal input export_presets ([{"name", "export_files",
+## "include_filter"}]); [] when it sent none.
+static func _export_presets(params: Dictionary) -> Variant:
+	var value: Variant = params.get(EXPORT_PRESETS_KEY)
+	if value == null:
+		return []
+	if not value is Array:
+		return Errors.invalid_params("%s must be a list of presets." % EXPORT_PRESETS_KEY)
+	return value
+
+
+## params without the inputs the MCP server adds on its own.
+static func _without_internal(params: Dictionary) -> Dictionary:
+	var out: Dictionary = params.duplicate()
+	out.erase(EXPORT_PRESETS_KEY)
+	return out
+
+
 static func _check_keys(params: Dictionary, known: PackedStringArray, tool: String) -> Errors.McpError:
 	for key: Variant in params:
 		if not known.has(str(key)):
@@ -185,7 +206,10 @@ static func _sorted_counts(counts: Dictionary, top: int) -> Dictionary:
 ## Returns {"unused": [{"path", "type", "size_bytes"}], "total", "total_bytes",
 ## "truncated", "roots", "referenced_only_by_text", "note"}.
 func find_unused_resources(params: Dictionary) -> Variant:
-	var bad: Errors.McpError = _check_keys(params, ["types", "include", "exclude", "limit"], "find_unused_resources")
+	var export_presets: Variant = _export_presets(params)
+	if export_presets is Errors.McpError:
+		return export_presets
+	var bad: Errors.McpError = _check_keys(_without_internal(params), ["types", "include", "exclude", "limit"], "find_unused_resources")
 	if bad != null:
 		return bad
 	var include: Variant = _globs(params, "include")
@@ -209,8 +233,9 @@ func find_unused_resources(params: Dictionary) -> Variant:
 	var classes: Dictionary = ProjectIndex.global_classes()
 	var all_files: PackedStringArray = _index.files()
 	# What counts as used to begin with.
-	var roots: Array = ProjectIndex.roots()
-	var export_patterns: Array[RegEx] = ProjectIndex.export_include_patterns()
+	var presets: Array = export_presets
+	var roots: Array = ProjectIndex.roots(presets)
+	var export_patterns: Array[RegEx] = ProjectIndex.export_include_patterns(presets)
 	for path: String in all_files:
 		if not export_patterns.is_empty() and _matches_any(export_patterns, path):
 			roots.append({"path": path, "from": "export include filter"})
@@ -816,7 +841,10 @@ static func _signature(node_path: String, by_path: Dictionary, children: Diction
 ## Returns {"script", "class_name"?, "references": [...], "total",
 ## "truncated", "safe_to_delete", "note"}.
 func find_script_references(params: Dictionary) -> Variant:
-	var bad: Errors.McpError = _check_keys(params, ["script", "symbol", "limit"], "find_script_references")
+	var export_presets: Variant = _export_presets(params)
+	if export_presets is Errors.McpError:
+		return export_presets
+	var bad: Errors.McpError = _check_keys(_without_internal(params), ["script", "symbol", "limit"], "find_script_references")
 	if bad != null:
 		return bad
 	var script_param: Variant = Params.required_string(params, "script")
@@ -845,7 +873,8 @@ func find_script_references(params: Dictionary) -> Variant:
 		return Errors.not_found("%s declares no function, signal, variable or constant %s." % [path, symbol], "Check the name; inherited members are found from the script that declares them.")
 	var references: Array = []
 	if symbol.is_empty():
-		_script_file_references(path, class_text, classes, references)
+		var presets: Array = export_presets
+		_script_file_references(path, class_text, classes, presets, references)
 	else:
 		_symbol_references(path, symbol, classes, references)
 	var total: int = references.size()
@@ -881,7 +910,7 @@ func _declares(path: String, symbol: String) -> bool:
 	return false
 
 
-func _script_file_references(path: String, class_text: String, classes: Dictionary, out: Array) -> void:
+func _script_file_references(path: String, class_text: String, classes: Dictionary, export_presets: Array, out: Array) -> void:
 	for file: String in _index.files():
 		if file == path:
 			continue
@@ -939,10 +968,11 @@ func _script_file_references(path: String, class_text: String, classes: Dictiona
 						for line_ref: Dictionary in _class_lines(file, class_text):
 							out.append({"kind": "type_use", "file": file, "line": line_ref["line"], "text": line_ref["text"]})
 	var autoload_names: PackedStringArray = PackedStringArray()
-	for root: Dictionary in ProjectIndex.roots():
+	for root: Dictionary in ProjectIndex.roots(export_presets):
 		if str(root["path"]) == path:
 			var from: String = root["from"]
-			out.append({"kind": "autoload" if from.begins_with("autoload ") else "project_setting", "file": "res://project.godot", "text": from})
+			var source_file: String = "res://export_presets.cfg" if from.begins_with("export preset ") else "res://project.godot"
+			out.append({"kind": "autoload" if from.begins_with("autoload ") else "project_setting", "file": source_file, "text": from})
 			if from.begins_with("autoload "):
 				autoload_names.append(from.trim_prefix("autoload "))
 	# Scripts that use the autoload by its name.
@@ -1351,6 +1381,7 @@ func get_project_statistics(params: Dictionary) -> Variant:
 		"resources": {"count": resource_count, "by_type": _sorted_counts(resource_types, top_n)},
 		"assets": assets,
 		"node_types": _sorted_counts(node_types, top_n),
+		"node_types_total": node_types.size(),
 		"autoloads": _autoloads(),
 		"input_actions": _input_actions(),
 		"addons": _addons(),

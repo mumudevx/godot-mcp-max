@@ -5,11 +5,11 @@ An [MCP](https://modelcontextprotocol.io) server for the Godot 4 editor. It lets
 It has two parts:
 
 - **`addons/godot_mcp_max/`**: a Godot editor plugin (GDScript). It runs a WebSocket server on `127.0.0.1` inside the editor, protected by a per-session token, and executes requests.
-- **`server/`**: the MCP server (TypeScript, Node.js). MCP clients start it over stdio; it finds the open editor through a file the plugin writes into the project and forwards tool calls to it.
+- **`server/`**: the MCP server (TypeScript, Node.js). MCP clients start it over stdio; it finds the open editor through a file the plugin writes into the project and forwards tool calls to it. The `headless` and `export` tools need no editor: the server starts a headless Godot itself (see [Without an editor](#without-an-editor)).
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) and M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics). One hundred and eighty-four tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics) and M8 (without an editor: headless scene, script and GUT test runs, export presets, release, debug, pack and patch exports). One hundred and ninety-two tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -287,6 +287,24 @@ In the `analysis` toolset (see [docs/wiki/Analysis.md](docs/wiki/Analysis.md)):
 
 These tools read scene and script files as text: nothing is loaded, compiled or run, and paths built at run time are not seen.
 
+In the `headless` toolset, Godot runs the server starts itself, with no editor needed (see [docs/wiki/Headless.md](docs/wiki/Headless.md)):
+
+| Tool | What it does |
+|---|---|
+| `get_godot_executable` | Finds the Godot executable the tools use, its version and where its export templates go. |
+| `run_headless_scene` | Runs a scene for some frames or seconds of game time; output, parsed errors and property values. |
+| `run_headless_script` | Runs a GDScript body (or a SceneTree script) on the project and returns its value, with errors on lines of the code. |
+| `run_gut_tests` | Runs the project's GUT tests and returns passing, failing, pending and risky tests with lines. |
+
+In the `export` toolset, also with no editor needed (see [docs/wiki/Export.md](docs/wiki/Export.md)):
+
+| Tool | What it does |
+|---|---|
+| `list_export_presets` | Lists the presets of `export_presets.cfg` with what keeps each from exporting. |
+| `get_export_info` | Shows Godot, the export templates and one preset in detail; credentials are never returned. |
+| `export_project` | Exports a release or debug build, or a pack (`.pck` / `.zip`) that needs no templates; checks the output file. |
+| `export_patch_pck` | Exports a `.pck` with only the files that changed since earlier packs. |
+
 Values that are not plain JSON (vectors, colors, resources, nodes) use a documented [value encoding](docs/wiki/Values.md), in results and in the values tools accept; `{"$new": "Class", "properties": {...}}` creates a new resource wherever a resource is accepted.
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md); the per-tool tracker is [docs/TOOLS.md](docs/TOOLS.md). Tool documentation lives in [docs/wiki](docs/wiki/Home.md).
@@ -317,7 +335,7 @@ Enabling the plugin also adds an autoload, `GodotMcpMaxBridge` (`res://addons/go
 To keep the addon out of an export, either leave it in (it is inert), or exclude everything but the bridge script in the export preset's Resources tab ("Filters to exclude files/folders"):
 
 ```
-addons/godot_mcp_max/commands/*, addons/godot_mcp_max/core/*, addons/godot_mcp_max/plugin.gd, addons/godot_mcp_max/runtime/game_commands.gd, addons/godot_mcp_max/runtime/game_exec.gd, addons/godot_mcp_max/runtime/game_capture.gd, addons/godot_mcp_max/runtime/game_logger.gd, addons/godot_mcp_max/runtime/performance_monitors.gd
+addons/godot_mcp_max/commands/*, addons/godot_mcp_max/core/*, addons/godot_mcp_max/headless/*, addons/godot_mcp_max/plugin.gd, addons/godot_mcp_max/runtime/game_commands.gd, addons/godot_mcp_max/runtime/game_exec.gd, addons/godot_mcp_max/runtime/game_capture.gd, addons/godot_mcp_max/runtime/game_logger.gd, addons/godot_mcp_max/runtime/performance_monitors.gd
 ```
 
 or disable the plugin before exporting. Excluding the whole folder while the autoload is registered makes the exported game log a missing-script error at startup (it still runs). Details: [docs/wiki/Runtime.md](docs/wiki/Runtime.md#keeping-the-addon-out-of-an-export).
@@ -353,8 +371,19 @@ Register it with your MCP client as a stdio server. Most clients take a JSON ent
 | `--toolsets a,b` / `GODOT_MCP_MAX_TOOLSETS` | Register only these toolsets. Default: all. |
 | `GODOT_MCP_MAX_INCLUDE_WIP=1` | Also register tools that are still in progress. |
 | `GODOT_MCP_MAX_TIMEOUT_MS` | Default timeout for one editor request (30000). |
+| `--godot <path>` / `GODOT_BIN` or `GODOT` | The Godot executable the `headless` and `export` tools run. Default: the connected editor's own executable, then `godot` on `PATH`, then the usual install places. |
 
 The server writes nothing but MCP messages to stdout; diagnostics go to stderr.
+
+### Without an editor
+
+The `headless` and `export` tools do not use the editor. With no editor open (or in CI) they still work: the server starts Godot with `--headless` on the project, waits for it, and returns its output and results. Every other tool answers that no editor is connected. To use only these tools:
+
+```sh
+node server/dist/index.js --project /path/to/game --godot /path/to/godot --toolsets headless,export
+```
+
+Runs are stopped by process id at their timeout and when the server stops; a Godot you started yourself is never touched. Beside an open editor a run does not touch the editor's endpoint file or its open scenes, and the editor is asked to rescan when a run wrote files into the project. Details: [docs/wiki/Headless.md](docs/wiki/Headless.md).
 
 ## How it connects
 
@@ -411,3 +440,11 @@ Tests run with an isolated home folder: every Godot process the tests start (imp
 Integration test files run in parallel (four at a time; each has its own temp project and editor port). Every test editor also gets a free port of its own for the GDScript language server (`--lsp-port`), so parallel editors never share one and none talks to an editor you have open on the default port 6005. End-to-end tests run one after another.
 
 The integration suite also runs the GDScript analyzer over the addon with every warning, including the static-typing ones, treated as an error.
+
+The headless and export tests start Godot through the MCP server itself (in process, or the built server over stdio), with the same isolated home folder, so the server's child processes inherit it; they run in the test's temp project and the leak check sees them. The GUT tests need a pinned GUT release (9.7.1, from the official GitHub repository, checked against its SHA-256) in the git-ignored `server/.cache/gut`:
+
+```sh
+npm run fetch:gut
+```
+
+Without it those tests are skipped with a message saying so. One export test needs real export templates; it runs only when `GODOT_MCP_MAX_EXPORT_TEMPLATES` names a templates folder of the Godot version under test.

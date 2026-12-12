@@ -281,6 +281,7 @@ func _enter_tree() -> void:
 		"godot_version": godot_version,
 		"project_path": project_path,
 		"headless": DisplayServer.get_name() == "headless",
+		"executable": OS.get_executable_path(),
 	}
 	add_child(_server)
 	var port_setting: Variant = ProjectSettings.get_setting(PORT_SETTING, 0)
@@ -302,6 +303,7 @@ func _enter_tree() -> void:
 		"godot_version": godot_version,
 		"plugin_version": PLUGIN_VERSION,
 		"protocol": WsServer.PROTOCOL,
+		"executable": OS.get_executable_path(),
 	})
 	if err != OK:
 		_teardown()

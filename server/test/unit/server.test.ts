@@ -61,7 +61,7 @@ function errorOf(result: CallToolResult): { code: string; message: string; hint?
 }
 
 describe("MCP server over the fake editor", () => {
-  it("lists the one hundred and eighty-four stable tools with input schemas", async () => {
+  it("lists the one hundred and ninety-two stable tools with input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual([
@@ -249,6 +249,14 @@ describe("MCP server over the fake editor", () => {
       "find_script_references",
       "detect_circular_dependencies",
       "get_project_statistics",
+      "get_godot_executable",
+      "run_headless_scene",
+      "run_headless_script",
+      "run_gut_tests",
+      "list_export_presets",
+      "get_export_info",
+      "export_project",
+      "export_patch_pck",
     ]);
     const setting = tools.find((t) => t.name === "set_project_setting");
     expect(setting?.inputSchema.required).toEqual(["name"]);

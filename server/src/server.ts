@@ -37,6 +37,8 @@ import { TILEMAP_TOOLS } from "./tools/tilemap.js";
 import { UI_TOOLS } from "./tools/ui.js";
 import { BATCH_TOOLS } from "./tools/batch.js";
 import { ANALYSIS_TOOLS } from "./tools/analysis.js";
+import { HEADLESS_TOOLS } from "./tools/headless.js";
+import { EXPORT_TOOLS } from "./tools/export.js";
 
 /** Every tool the server knows, in registration order. */
 export const ALL_TOOLS: readonly ToolDefinition[] = [
@@ -71,6 +73,8 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   ...UI_TOOLS,
   ...BATCH_TOOLS,
   ...ANALYSIS_TOOLS,
+  ...HEADLESS_TOOLS,
+  ...EXPORT_TOOLS,
 ];
 
 export interface CreateServerOptions {
@@ -170,10 +174,11 @@ export function createServer(config: ServerConfig, options: CreateServerOptions 
         description: tool.description,
         inputSchema: tool.input,
       },
-      async (args: unknown): Promise<CallToolResult> => {
+      async (args: unknown, extra: { signal?: AbortSignal }): Promise<CallToolResult> => {
         try {
           await checkMinGodot(tool, ctx);
-          const result = await tool.handler(args as never, ctx);
+          const callCtx: ToolContext = extra?.signal ? { ...ctx, signal: extra.signal } : ctx;
+          const result = await tool.handler(args as never, callCtx);
           return successResult(result);
         } catch (error) {
           return errorResult(error);

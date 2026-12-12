@@ -8,6 +8,8 @@ export type ToolStatus = "wip" | "stable" | "deferred";
 export interface ToolContext {
   editor: EditorClient;
   config: ServerConfig;
+  /** Aborted when the client cancels the call. */
+  signal?: AbortSignal;
 }
 
 export type ToolInputSchema = z.ZodObject<z.ZodRawShape>;

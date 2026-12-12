@@ -29,7 +29,6 @@ const ADDONS: String = "res://addons"
 const RECENT_SECONDS: int = 3
 const SHADER_EXTENSIONS: PackedStringArray = ["gdshader", "gdshaderinc"]
 const SCRIPT_EXTENSIONS: PackedStringArray = ["gd"]
-const EXPORT_PRESETS: String = "res://export_presets.cfg"
 
 ## path -> {"key": String, "data": Dictionary}
 var _cache: Dictionary = {}
@@ -502,8 +501,11 @@ func built_in(path: String) -> Array:
 
 ## What the project uses by its settings and export presets: [{"path",
 ## "from"}] (from: the setting name, "autoload <Name>" or "export preset
-## <name>"). Only paths of existing files.
-static func roots() -> Array:
+## <name>"). Only paths of existing files. export_presets is what the MCP
+## server read from export_presets.cfg ([{"name", "export_files",
+## "include_filter"}]); the server is the one reader of that file, so the
+## plugin never opens it.
+static func roots(export_presets: Array) -> Array:
 	var out: Array = []
 	var seen: Dictionary = {}
 	for info: Dictionary in ProjectSettings.get_property_list():
@@ -532,36 +534,31 @@ static func roots() -> Array:
 			if name.begins_with("autoload/"):
 				from = "autoload %s" % name.trim_prefix("autoload/")
 			out.append({"path": path, "from": from})
-	if FileAccess.file_exists(EXPORT_PRESETS):
-		var presets: ConfigFile = ConfigFile.new()
-		if presets.load(EXPORT_PRESETS) == OK:
-			for section: String in presets.get_sections():
-				if not section.begins_with("preset.") or section.ends_with(".options"):
-					continue
-				var preset_name: String = str(presets.get_value(section, "name", section))
-				var listed: Variant = presets.get_value(section, "export_files", PackedStringArray())
-				if listed is PackedStringArray or listed is Array:
-					for item: Variant in listed:
-						var file_path: String = resolve_path(str(item))
-						if exists(file_path) and not seen.has(file_path):
-							seen[file_path] = true
-							out.append({"path": file_path, "from": "export preset %s" % preset_name})
+	for preset: Variant in export_presets:
+		if not preset is Dictionary:
+			continue
+		var entry: Dictionary = preset
+		var preset_name: String = str(entry.get("name", ""))
+		var listed: Variant = entry.get("export_files", [])
+		if not listed is Array:
+			continue
+		for item: Variant in listed:
+			var file_path: String = resolve_path(str(item))
+			if exists(file_path) and not seen.has(file_path):
+				seen[file_path] = true
+				out.append({"path": file_path, "from": "export preset %s" % preset_name})
 	return out
 
 
 ## Include filters of export presets ("*.json, *.txt"): files that match
-## are exported whatever refers to them.
-static func export_include_patterns() -> Array[RegEx]:
+## are exported whatever refers to them. export_presets as in roots().
+static func export_include_patterns(export_presets: Array) -> Array[RegEx]:
 	var out: Array[RegEx] = []
-	if not FileAccess.file_exists(EXPORT_PRESETS):
-		return out
-	var presets: ConfigFile = ConfigFile.new()
-	if presets.load(EXPORT_PRESETS) != OK:
-		return out
-	for section: String in presets.get_sections():
-		if not section.begins_with("preset.") or section.ends_with(".options"):
+	for preset: Variant in export_presets:
+		if not preset is Dictionary:
 			continue
-		var filter_text: String = str(presets.get_value(section, "include_filter", ""))
+		var entry: Dictionary = preset
+		var filter_text: String = str(entry.get("include_filter", ""))
 		for part: String in filter_text.split(",", false):
 			var glob: String = part.strip_edges()
 			if glob.is_empty():

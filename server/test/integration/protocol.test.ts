@@ -33,6 +33,7 @@ describe("authentication", () => {
       godot_version: endpoint.godot_version,
       project_path: editor.projectDir,
       headless: true,
+      executable: endpoint.executable,
     });
     client.close();
   });

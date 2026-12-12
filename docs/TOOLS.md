@@ -132,10 +132,10 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 126 | `assign_shader_material` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
 | 127 | `set_shader_param` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
 | 128 | `get_shader_params` | Shader | M4a | stable | [wiki](wiki/Shader.md) |
-| 129 | `list_export_presets` | Export | M8 | planned |  |
-| 130 | `export_project` | Export | M8 | planned |  |
-| 131 | `export_patch_pck` | Export | M8 | planned |  |
-| 132 | `get_export_info` | Export | M8 | planned |  |
+| 129 | `list_export_presets` | Export | M8 | stable | [wiki](wiki/Export.md) |
+| 130 | `export_project` | Export | M8 | stable | [wiki](wiki/Export.md) |
+| 131 | `export_patch_pck` | Export | M8 | stable | [wiki](wiki/Export.md) |
+| 132 | `get_export_info` | Export | M8 | stable | [wiki](wiki/Export.md) |
 | 133 | `read_resource` | Resource | M4a | stable | [wiki](wiki/Resource.md) |
 | 134 | `edit_resource` | Resource | M4a | stable | [wiki](wiki/Resource.md) |
 | 135 | `create_resource` | Resource | M4a | stable | [wiki](wiki/Resource.md) |
@@ -193,10 +193,10 @@ Parity list: the 197 public tool names of Godot MCP Pro v1.22. Status: `planned`
 | 187 | `run_stress_test` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |
 | 188 | `set_game_speed` | Testing & QA | M5a | stable | [wiki](wiki/Runtime.md) |
 | 189 | `get_test_report` | Testing & QA | M5b | stable | [wiki](wiki/Testing.md) |
-| 190 | `run_headless_scene` | Headless | M8 | planned |  |
-| 191 | `run_headless_script` | Headless | M8 | planned |  |
-| 192 | `get_godot_executable` | Headless | M8 | planned |  |
-| 193 | `run_gut_tests` | Headless | M8 | planned |  |
+| 190 | `run_headless_scene` | Headless | M8 | stable | [wiki](wiki/Headless.md) |
+| 191 | `run_headless_script` | Headless | M8 | stable | [wiki](wiki/Headless.md) |
+| 192 | `get_godot_executable` | Headless | M8 | stable | [wiki](wiki/Headless.md) |
+| 193 | `run_gut_tests` | Headless | M8 | stable | [wiki](wiki/Headless.md) |
 | 194 | `list_android_devices` | Android | M8 | deferred | needs adb |
 | 195 | `get_android_preset_info` | Android | M8 | deferred | needs adb |
 | 196 | `deploy_to_android` | Android | M8 | deferred | needs adb |

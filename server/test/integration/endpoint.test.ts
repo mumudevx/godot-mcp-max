@@ -24,8 +24,10 @@ describe("endpoint file", () => {
   it("exists with every field, and the token is 64 hex characters", () => {
     const raw = JSON.parse(fs.readFileSync(endpointPath(editor.projectDir), "utf8")) as Record<string, unknown>;
     expect(Object.keys(raw).sort()).toEqual(
-      ["godot_version", "pid", "plugin_version", "port", "project_path", "protocol", "token"].sort(),
+      ["executable", "godot_version", "pid", "plugin_version", "port", "project_path", "protocol", "token"].sort(),
     );
+    // The editor's own executable, for the headless tools (M8).
+    expect(fs.statSync(raw.executable as string).isFile()).toBe(true);
     expect(raw.port).toBeGreaterThanOrEqual(6570);
     expect(raw.port).toBeLessThanOrEqual(6589);
     expect(raw.pid).toBe(editor.pid);

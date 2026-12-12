@@ -10,6 +10,8 @@ export interface HelloInfo {
   godot_version: string;
   project_path: string;
   headless: boolean;
+  /** OS.get_executable_path() of the editor (plugins from M8 on). */
+  executable?: string;
 }
 
 export interface EditorClientOptions {
@@ -277,6 +279,7 @@ export class EditorClient {
             godot_version: String(msg.godot_version ?? ""),
             project_path: String(msg.project_path ?? ""),
             headless: msg.headless === true,
+            ...(typeof msg.executable === "string" && msg.executable !== "" ? { executable: msg.executable } : {}),
           },
           pending: new Map(),
           pingTimer: undefined,

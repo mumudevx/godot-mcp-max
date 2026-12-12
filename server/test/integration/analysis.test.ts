@@ -300,11 +300,45 @@ describe("get_project_statistics", () => {
     expect(stats.addons).toEqual([expect.objectContaining({ path: "res://addons/godot_mcp_max", name: "Godot MCP Max", enabled: true })]);
     expect(stats.settings).toMatchObject({ name: "MCP Max Batch Fixture", renderer: "forward_plus", main_scene: MAIN, viewport: { width: 640, height: 360 } });
     expect(typeof stats.time_ms).toBe("number");
+    // node_types lists the top classes; node_types_total counts them all.
+    const all = await session.ok<Record<string, any>>("get_project_statistics", { top: 1000 });
+    expect(stats.node_types_total).toBe(Object.keys(all.node_types).length);
+    expect(Object.keys(stats.node_types).length).toBeLessThan(stats.node_types_total);
+    expect(all.node_types_total).toBe(stats.node_types_total);
     const props = await session.ok<Record<string, any>>("get_project_statistics", { include: "props/**", top: 2 });
     expect(props.files.total).toBe(40);
     expect(props.scenes.count).toBe(20);
     expect(props.scenes.largest).toHaveLength(2);
     expect(props.excluded).toBeUndefined();
+  });
+});
+
+describe("export presets as roots", () => {
+  // The server reads export_presets.cfg and sends what it read as the
+  // internal input export_presets; the plugin itself never opens the file.
+  const presets = [{ name: "Web", export_files: ["res://art/unused.png", "res://scripts/orphan.gd"], include_filter: "*.wav" }];
+
+  it("find_unused_resources counts listed files and include-filter matches as used", async () => {
+    const result = await session.ok<Unused>("find_unused_resources", { export_presets: presets });
+    expect(result.unused.map((u) => u.path)).toEqual(UNUSED_FILES.filter((f) => !["res://art/unused.png", "res://scripts/orphan.gd", "res://sound/unused.wav"].includes(f)));
+    expect(result.roots).toEqual(expect.arrayContaining([
+      { path: "res://art/unused.png", from: "export preset Web" },
+      { path: "res://scripts/orphan.gd", from: "export preset Web" },
+      { path: "res://sound/unused.wav", from: "export include filter" },
+    ]));
+    // Without the input there are no preset roots, even with a preset file on disk.
+    fs.writeFileSync(path.join(session.projectDir, "export_presets.cfg"), '[preset.0]\n\nname="Disk"\nplatform="Web"\nexport_files=PackedStringArray("res://art/unused.png")\n');
+    try {
+      expect((await session.ok<Unused>("find_unused_resources", {})).unused.map((u) => u.path)).toEqual(UNUSED_FILES);
+    } finally {
+      fs.rmSync(path.join(session.projectDir, "export_presets.cfg"));
+    }
+  });
+
+  it("find_script_references names the preset that lists the script, in export_presets.cfg", async () => {
+    const result = await session.ok<ScriptRefs>("find_script_references", { script: "res://scripts/orphan.gd", export_presets: presets });
+    expect(result.references).toEqual([{ kind: "project_setting", file: "res://export_presets.cfg", text: "export preset Web" }]);
+    expect((await session.fail("find_unused_resources", { export_presets: "nope" })).code).toBe("invalid_params");
   });
 });
 

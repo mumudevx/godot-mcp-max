@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { presetsForAnalysis } from "../headless/export-presets.js";
 import { defineTool, type ToolContext } from "./manifest.js";
 
 /**
@@ -15,6 +16,21 @@ const handler =
   (method: string) =>
   async (args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> =>
     ctx.editor.call<Record<string, unknown>>(method, args, { timeoutMs: TIMEOUT_MS });
+
+/**
+ * For tools whose roots include export presets: the server reads
+ * export_presets.cfg (it is the one reader of that file, shared with the
+ * export tools) and sends the presets' names, listed files and include
+ * filters along as export_presets.
+ */
+const withExportPresets =
+  (method: string) =>
+  async (args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> =>
+    ctx.editor.call<Record<string, unknown>>(
+      method,
+      { ...args, export_presets: presetsForAnalysis(ctx.editor.projectDir()) },
+      { timeoutMs: TIMEOUT_MS },
+    );
 
 const globs = (what: string) =>
   z
@@ -52,7 +68,7 @@ export const findUnusedResources = defineTool({
   }),
   minGodot: "4.5",
   usesEditor: true,
-  handler: handler("find_unused_resources"),
+  handler: withExportPresets("find_unused_resources"),
 });
 
 export const analyzeSignalFlow = defineTool({
@@ -130,7 +146,7 @@ export const findScriptReferences = defineTool({
   }),
   minGodot: "4.5",
   usesEditor: true,
-  handler: handler("find_script_references"),
+  handler: withExportPresets("find_script_references"),
 });
 
 export const detectCircularDependencies = defineTool({
@@ -167,7 +183,8 @@ export const getProjectStatistics = defineTool({
     "all variables and functions), resources by type, assets (textures, audio, models, bytes), the most used " +
     "node classes, autoloads, the project's input actions, addons (name, version, enabled, files, bytes) and " +
     "key settings (renderer, main scene, viewport, physics engines), with time_ms. The addons folder is counted " +
-    "only under addons unless include names it. top: how many to list in each ranking (default 10).",
+    "only under addons unless include names it. top: how many to list in each ranking (default 10); node_types " +
+    "lists the top most used classes and node_types_total says how many distinct classes there are.",
   input: z.object({
     include: globs("Only files matching"),
     exclude: globs("Leave out files matching"),

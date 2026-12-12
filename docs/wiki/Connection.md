@@ -32,13 +32,15 @@ When the editor opens the project, the plugin writes `<project>/.godot/mcp_max/e
   "project_path": "/private/var/folders/cn/wkvj8rcd2j1_9twkyf4sp5240000gn/T/godot-mcp-max-docs-ED1Q/my_game",
   "godot_version": "4.7.2-stable",
   "plugin_version": "0.1.0",
-  "protocol": 1
+  "protocol": 1,
+  "executable": "/Applications/Godot.app/Contents/MacOS/Godot"
 }
 ```
 
 - `port`: by default the plugin tries 6570, then each port up to 6589. To pin a port, set the project setting `godot_mcp_max/port` (an integer; 0 means automatic). A pinned port that is busy is an error in the Godot output, not a silent fallback.
 - `token`: 32 random bytes from Godot's `Crypto`, as 64 hex characters. A new token is made every time the plugin starts.
 - `pid`: the editor's process id.
+- `executable`: the editor's own executable (`OS.get_executable_path()`). The [headless and export tools](Headless.md#finding-godot) use it to find Godot when nothing more explicit is set. The hello handshake carries the same field.
 
 The plugin removes the file when the editor closes normally or the plugin is disabled. If the editor crashes, the file stays behind; the server then reports `connection_refused` (see below) until an editor writes a new one. The `.godot/` folder is already ignored by version control.
 

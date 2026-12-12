@@ -14,6 +14,8 @@ export interface Endpoint {
   godot_version: string;
   plugin_version: string;
   protocol: number;
+  /** OS.get_executable_path() of the editor (plugins from M8 on). */
+  executable?: string;
 }
 
 export interface FindProjectOptions {

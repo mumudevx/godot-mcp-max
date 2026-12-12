@@ -1,6 +1,7 @@
 # Node
 node_modules/
 server/dist/
+server/.cache/
 *.tsbuildinfo
 npm-debug.log*
 
