@@ -220,6 +220,10 @@ describe("install", () => {
     expect(() => parseArgs(["install", "a", "b"], {}, "/work")).toThrow(ConfigError);
     expect(() => parseArgs(["doctor", "--frobnicate"], {}, "/work")).toThrow(ConfigError);
     expect(clientConfiguration("/p", "/x/_npx/1/node_modules/godot-mcp-max/dist/index.js").join("\n")).toContain('"command": "npx"');
+    const printed = clientConfiguration("/p", "/x/dist/index.js").join("\n");
+    expect(printed).toContain("Sessions start with the minimal profile (the core, scene, script and editor toolsets)");
+    expect(printed).toContain("find_tools");
+    expect(printed).toContain("2d, 3d, ci or full");
   });
 });
 
@@ -247,6 +251,7 @@ describe("doctor failures (no editor)", () => {
     const c = byName(checks);
     expect(exitCode).toBe(1);
     expect(c.node).toMatchObject({ status: "fail", fix: expect.stringContaining("22") });
+    expect(c.server).toMatchObject({ status: "ok", message: expect.stringContaining("sessions start with the minimal profile (the default;") });
     expect(c.godot).toMatchObject({ status: "fail", message: expect.stringContaining("older than 4.5") });
     expect(c.addon).toMatchObject({ status: "fail", fix: expect.stringContaining("godot-mcp-max install") });
     expect(c.plugin).toMatchObject({ status: "fail" });
@@ -276,6 +281,15 @@ describe("doctor failures (no editor)", () => {
     expect(c.plugin!.status).toBe("ok");
     expect(c.bridge!.status).toBe("ok");
     expect(c.editor).toMatchObject({ status: "warn", message: expect.stringContaining("999999") });
+  });
+
+  it("the server line names the profile from the environment, and fails on one the server would refuse", async () => {
+    const dir = project();
+    const run = async (extra: Record<string, string>): Promise<Check> =>
+      byName((await runDoctor({ project: dir, godot: fakeGodot("4.7.2.stable.official.abc") }, { env: { ...env, ...extra }, cwd: dir, nodeVersion: "26.0.0", editorTimeoutMs: 200 })).checks).server!;
+    expect((await run({ GODOT_MCP_MAX_PROFILE: "2d" })).message).toContain("the 2d profile (GODOT_MCP_MAX_PROFILE)");
+    expect((await run({ GODOT_MCP_MAX_TOOLSETS: "core,vfx" })).message).toContain("the toolsets core, vfx (GODOT_MCP_MAX_TOOLSETS)");
+    expect(await run({ GODOT_MCP_MAX_PROFILE: "tiny" })).toMatchObject({ status: "fail", message: expect.stringContaining("Unknown profile") });
   });
 
   it("a --project that is not a project fails; none found from the working directory only warns", async () => {

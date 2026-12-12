@@ -2,7 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
-The first release: an editor addon and an MCP server with 208 tools in 22 toolsets. Godot 4.5 or newer, Node.js 22 or newer.
+The first release: an editor addon and an MCP server with 210 tools in 22 toolsets. Godot 4.5 or newer, Node.js 22 or newer.
 
 - **M0, foundation.** The editor addon (a WebSocket server on 127.0.0.1 with a per-session token), the endpoint file, the stdio MCP server, the tool manifest with statuses and toolsets, the test harness. `wait_for_editor`, `get_project_info`.
 - **M1, project, scene and node.** Project read and write tools, UIDs, autoloads, the input map; scene tools (create, open, save, play, instance, delete to the trash); node tools (add, delete, duplicate, move, rename, properties, resources, signals, groups, selection), each one undo step.
@@ -20,3 +20,8 @@ The first release: an editor addon and an MCP server with 208 tools in 22 toolse
   - Toolset profiles (`--profile minimal|2d|3d|ci|full`), and the always-listed `list_toolsets` and `enable_toolsets` to change the toolsets during a session. Shorter tool descriptions and a smaller `tools/list`.
   - `godot-mcp-max install <project>` (copies the addon, enables it with a minimal edit of `project.godot`, prints the client configuration) and `godot-mcp-max doctor`. The npm package carries the addon.
   - One version for the package, the addon and the handshake.
+- **M9d, minimal by default, with tool search.**
+  - The default profile is `minimal` (70 tools, about 91 KB of `tools/list` instead of 410 KB); `--profile full` lists every tool as before.
+  - `find_tools` (always listed) searches every tool, listed or not, by task words or part of a name: name matches first, then words weighted by field and rarity, with stemming, stop words and domain synonyms; no model. `enable: true` turns the found toolsets on; `schema: true` adds input schemas.
+  - `call_tool` (always listed) runs any tool by name through the server's own `tools/call` handler, turning its toolset on first, for clients that do not re-read the tool list.
+  - Server `instructions` at initialize say how many tools there are, how many are listed and how to find the rest. The `toolset_disabled` hint names `call_tool` and `find_tools`. `doctor` and `install` say which profile a session starts with.

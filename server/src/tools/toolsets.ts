@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { GodotError } from "../bridge/errors.js";
-import { defineTool, type ToolContext } from "./manifest.js";
+import { defineTool, type ToolContext, type ToolDefinition } from "./manifest.js";
 
 /** One toolset as list_toolsets reports it. */
 export interface ToolsetInfo {
@@ -25,9 +25,13 @@ export interface ToolsetSwitch {
   profiles(): Record<string, { toolsets: string[]; purpose: string }>;
   /** Turns toolsets on and off; throws GodotError invalid_params on unknown names. */
   apply(change: { enable: string[]; disable: string[]; profile?: string }): ToolsetChange;
+  /** Every tool registered in this session, whatever its toolset's state, in manifest order. */
+  catalogue(): readonly ToolDefinition[];
+  /** Whether a registered tool is listed (its toolset is on, or it is always on). */
+  listed(name: string): boolean;
 }
 
-function switchOf(ctx: ToolContext): ToolsetSwitch {
+export function switchOf(ctx: ToolContext): ToolsetSwitch {
   if (!ctx.toolsets) throw new GodotError("internal", "This server was built without toolset switching.");
   return ctx.toolsets;
 }
@@ -66,8 +70,8 @@ export const enableToolsets = defineTool({
   description:
     "Turns toolsets on or off for this session; the server then sends notifications/tools/list_changed and the " +
     "tool list shows the change. profile first replaces the current set with a profile's toolsets (minimal, 2d, " +
-    "3d, ci, full); enable and disable then apply. list_toolsets and enable_toolsets stay on. Unknown names are " +
-    "refused (invalid_params) and nothing changes. Runs in the server; needs no editor. Result: {enabled, " +
+    "3d, ci, full); enable and disable then apply. list_toolsets, enable_toolsets, find_tools and call_tool stay on. Unknown names are " +
+    "refused (invalid_params) and nothing changes. find_tools finds which toolset holds a tool. Runs in the server; needs no editor. Result: {enabled, " +
     "disabled (the toolsets this call changed), active_toolsets, tools_before, tools_after}.",
   input: z.object({
     enable: names.optional().describe("Toolsets to turn on, e.g. [\"visual\", \"lookdev\"]."),

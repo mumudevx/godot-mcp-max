@@ -3,7 +3,7 @@ import path from "node:path";
 import { EditorClient } from "../bridge/editor-client.js";
 import { ENDPOINT_RELATIVE_PATH, findProject } from "../bridge/discovery.js";
 import { GodotError } from "../bridge/errors.js";
-import { SERVER_VERSION, type DoctorArgs } from "../config.js";
+import { ConfigError, parseArgs, SERVER_VERSION, type DoctorArgs } from "../config.js";
 import { findGodot, realDeps, templatesDir, templatesDownloadHint, type GodotExecutable } from "../headless/executable.js";
 import { compareVersions } from "../tools/manifest.js";
 import { addonVersion, ADDON_NAME, pidAlive } from "./install.js";
@@ -180,6 +180,25 @@ function projectChecks(project: string): Check[] {
   return out;
 }
 
+/** The server version and the toolsets a session starts with, from the environment (the client's arguments are not known here). */
+function serverCheck(env: NodeJS.ProcessEnv, cwd: string): Check {
+  try {
+    const parsed = parseArgs([], env, cwd);
+    if (parsed.kind !== "run") return check("server", "ok", `godot-mcp-max ${SERVER_VERSION}.`);
+    const { profile, toolsets } = parsed.config;
+    const start =
+      profile === undefined
+        ? `the toolsets ${(toolsets ?? []).join(", ")} (GODOT_MCP_MAX_TOOLSETS)`
+        : env.GODOT_MCP_MAX_PROFILE?.trim()
+          ? `the ${profile} profile (GODOT_MCP_MAX_PROFILE)`
+          : `the ${profile} profile (the default; find_tools loads the other tools, --profile full lists them all)`;
+    return check("server", "ok", `godot-mcp-max ${SERVER_VERSION}; sessions start with ${start}.`);
+  } catch (err) {
+    if (!(err instanceof ConfigError)) throw err;
+    return check("server", "fail", `godot-mcp-max ${SERVER_VERSION} would not start: ${err.message}`, "Fix GODOT_MCP_MAX_PROFILE, GODOT_MCP_MAX_TOOLSETS or GODOT_MCP_MAX_TIMEOUT_MS.");
+  }
+}
+
 /** Runs every check. The exit code is 1 when any check fails. */
 export async function runDoctor(args: DoctorArgs, overrides: Partial<DoctorDeps> = {}): Promise<{ checks: Check[]; exitCode: number }> {
   const deps = { ...defaultDeps(), ...overrides };
@@ -189,7 +208,7 @@ export async function runDoctor(args: DoctorArgs, overrides: Partial<DoctorDeps>
   } else {
     checks.push(check("node", "ok", `Node.js ${deps.nodeVersion}.`));
   }
-  checks.push(check("server", "ok", `godot-mcp-max ${SERVER_VERSION}.`));
+  checks.push(serverCheck(deps.env, deps.cwd));
 
   let project: string | null = null;
   try {

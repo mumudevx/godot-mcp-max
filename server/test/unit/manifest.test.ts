@@ -78,6 +78,8 @@ describe("the shipped manifest", () => {
       ["set_input_action", "core", "stable"],
       ["list_toolsets", "core", "stable"],
       ["enable_toolsets", "core", "stable"],
+      ["find_tools", "core", "stable"],
+      ["call_tool", "core", "stable"],
       ["get_scene_tree", "scene", "stable"],
       ["get_scene_file_content", "scene", "stable"],
       ["create_scene", "scene", "stable"],

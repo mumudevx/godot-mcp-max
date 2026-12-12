@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ENDPOINT_RELATIVE_PATH, PROJECT_FILE } from "../bridge/discovery.js";
 import { PACKAGE_ROOT, SERVER_NAME, SERVER_VERSION, type InstallArgs } from "../config.js";
+import { DEFAULT_PROFILE, defaultToolsets, listWords, profileNames } from "../profiles.js";
 import { enablePlugin, ProjectFileError } from "./project-file.js";
 
 export const ADDON_NAME = "godot_mcp_max";
@@ -155,6 +156,10 @@ export function clientConfiguration(project: string, entry?: string): string[] {
     "As a plain command line:",
     "",
     `  ${[command, ...all].map(quote).join(" ")}`,
+    "",
+    `Sessions start with the ${DEFAULT_PROFILE} profile (the ${listWords(defaultToolsets())} toolsets); find_tools finds`,
+    `and loads the other tools when they are needed. To list more from the start, add "--profile" and one of`,
+    `${listWords(profileNames().filter((n) => n !== DEFAULT_PROFILE), "or")} to the arguments (godot-mcp-max --help lists the options).`,
   ];
 }
 

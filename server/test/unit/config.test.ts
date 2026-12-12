@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { ConfigError, parseArgs } from "../../src/config.js";
 
 describe("parseArgs", () => {
-  it("defaults to all toolsets, stable only, 30 s timeout", () => {
+  it("defaults to the minimal profile, stable only, 30 s timeout", () => {
     const parsed = parseArgs([], {}, "/tmp");
     expect(parsed.kind).toBe("run");
     if (parsed.kind !== "run") return;
-    expect(parsed.config.toolsets).toBeUndefined();
+    expect(parsed.config.profile).toBe("minimal");
+    expect(parsed.config.toolsets).toEqual(["core", "scene", "script", "editor"]);
     expect(parsed.config.includeWip).toBe(false);
     expect(parsed.config.requestTimeoutMs).toBe(30_000);
     expect(parsed.config.projectArg).toBeUndefined();

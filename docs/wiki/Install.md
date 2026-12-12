@@ -67,6 +67,10 @@ MCP client configuration (stdio). As JSON, the form most clients accept:
 As a plain command line:
 
   node /home/me/godot-mcp-max/server/dist/index.js --project /home/me/games/my-game
+
+Sessions start with the minimal profile (the core, scene, script and editor toolsets); find_tools finds
+and loads the other tools when they are needed. To list more from the start, add "--profile" and one of
+2d, 3d, ci or full to the arguments (godot-mcp-max --help lists the options).
 ```
 
 The edit it made to `project.godot` (the project already had an `[autoload]` section and no `[editor_plugins]`; the new section goes in name order, as Godot writes them):
@@ -110,7 +114,7 @@ Checks, one line each, with a fix for each problem. `fail` makes the exit code 1
 | Check | ok | warn | fail |
 |---|---|---|---|
 | `node` | Node.js 22 or newer | | older |
-| `server` | the server's version | | |
+| `server` | the server's version and the toolsets a session starts with (the default profile, or `GODOT_MCP_MAX_PROFILE` / `GODOT_MCP_MAX_TOOLSETS`) | | the environment names a profile the server would refuse |
 | `project` | the project found (`--project`, `GODOT_PROJECT`, or the folders above the working directory) | none found and none asked for (the project checks are skipped) | the project asked for is not a Godot project |
 | `godot` | Godot 4.5 or newer found (`--godot`, `GODOT_BIN`, `GODOT`, the open editor's executable, `PATH`, the usual install places) | | not found, not runnable, or older than 4.5 |
 | `templates` | export templates for that Godot version | missing | |
@@ -124,7 +128,7 @@ Before `install`, on a project without the addon (exit code 1):
 
 ```text
 ok    node      Node.js 26.13.1.
-ok    server    godot-mcp-max 0.1.0.
+ok    server    godot-mcp-max 0.1.0; sessions start with the minimal profile (the default; find_tools loads the other tools, --profile full lists them all).
 ok    project   Project /home/me/games/my-game.
 ok    godot     Godot 4.7.2-stable at /opt/homebrew/bin/godot (path).
 warn  templates No export templates in ~/Library/Application Support/Godot/export_templates/4.7.2.stable (only export_project and export_patch_pck need them).
@@ -145,7 +149,7 @@ After `install`, with an editor open on the project (exit code 0; this editor ra
 
 ```text
 ok    node      Node.js 26.13.1.
-ok    server    godot-mcp-max 0.1.0.
+ok    server    godot-mcp-max 0.1.0; sessions start with the minimal profile (the default; find_tools loads the other tools, --profile full lists them all).
 ok    project   Project /home/me/games/my-game.
 ok    godot     Godot 4.7.2-stable at /Applications/Godot.app/Contents/MacOS/Godot (endpoint).
 warn  templates No export templates in ~/Library/Application Support/Godot/export_templates/4.7.2.stable (only export_project and export_patch_pck need them).
@@ -162,7 +166,7 @@ ok    editor    The editor answers (Godot 4.7.2-stable, plugin 0.1.0, headless, 
 
 Every MCP client that runs stdio servers takes a command, its arguments and optionally environment variables; the JSON that `install` prints (`mcpServers` → a server name → `command` and `args`) is the form most clients read. Put it in the client's MCP configuration, or enter the same command and arguments in its settings.
 
-Useful arguments (all optional; see [Toolsets](Toolsets.md) for profiles):
+Without `--profile` a session starts on `minimal` (70 tools in `core`, `scene`, `script` and `editor`, `find_tools` and `call_tool` among them); the client finds and loads the other tools with `find_tools` when it needs them. A profile that fits the game lists more from the start. Useful arguments (all optional; see [Toolsets](Toolsets.md) for profiles, `find_tools` and `call_tool`):
 
 ```json
 {

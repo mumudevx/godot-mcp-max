@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { EditorClient } from "../bridge/editor-client.js";
 import type { ServerConfig } from "../config.js";
-import type { RichResult } from "./results.js";
+import type { PassThroughResult, RichResult } from "./results.js";
 import type { ToolsetSwitch } from "./toolsets.js";
 
 export type ToolStatus = "wip" | "stable" | "deferred";
@@ -11,8 +11,14 @@ export interface ToolContext {
   config: ServerConfig;
   /** Aborted when the client cancels the call. */
   signal?: AbortSignal;
-  /** The session's toolset switch (list_toolsets, enable_toolsets). */
+  /** The session's toolset switch (list_toolsets, enable_toolsets, find_tools). */
   toolsets?: ToolsetSwitch;
+  /**
+   * Calls a registered tool by name through the MCP server's own tools/call
+   * handler (schema validation included) and returns its result unchanged.
+   * The tool's toolset must be on. Used by call_tool.
+   */
+  callTool?: (name: string, args: unknown) => Promise<PassThroughResult["result"]>;
 }
 
 export type ToolInputSchema = z.ZodObject<z.ZodRawShape>;
@@ -27,12 +33,14 @@ export interface ToolDefinition<S extends ToolInputSchema = ToolInputSchema> {
   /** Written for a model: what the tool returns and when to use it. */
   description: string;
   input: S;
+  /** Extra words find_tools matches this tool by (never shown to clients), e.g. the names of a library's entries. */
+  keywords?: () => readonly string[];
   /** Lowest Godot version the tool works with, for example "4.5". */
   minGodot?: string;
   /** Set for tools that talk to the editor; the server checks minGodot first. */
   usesEditor?: boolean;
-  /** Returns the JSON result, or a RichResult to add images. */
-  handler: (args: z.infer<S>, ctx: ToolContext) => Promise<Record<string, unknown> | RichResult>;
+  /** Returns the JSON result, a RichResult to add images, or a PassThroughResult (call_tool). */
+  handler: (args: z.infer<S>, ctx: ToolContext) => Promise<Record<string, unknown> | RichResult | PassThroughResult>;
 }
 
 /** Declares a tool. Keeps the handler's argument type tied to its schema. */

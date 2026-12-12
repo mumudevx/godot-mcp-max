@@ -44,7 +44,8 @@ function serverEnv(): Record<string, string> {
 async function connect(): Promise<{ client: Client; transport: StdioClientTransport }> {
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [BUILT_SERVER, "--project", project],
+    // The headless and export toolsets are off in the default (minimal) profile.
+    args: [BUILT_SERVER, "--project", project, "--profile", "full"],
     env: serverEnv(),
     stderr: "pipe",
   });

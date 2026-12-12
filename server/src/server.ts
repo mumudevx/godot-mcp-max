@@ -2,7 +2,7 @@ import { McpServer, type RegisteredTool } from "@modelcontextprotocol/sdk/server
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { EditorClient } from "./bridge/editor-client.js";
 import { findProject } from "./bridge/discovery.js";
-import { RichResult } from "./tools/results.js";
+import { PassThroughResult, RichResult } from "./tools/results.js";
 import { GodotError } from "./bridge/errors.js";
 import { SERVER_NAME, SERVER_VERSION, type ServerConfig } from "./config.js";
 import { waitForEditor } from "./tools/connection.js";
@@ -42,6 +42,7 @@ import { EXPORT_TOOLS } from "./tools/export.js";
 import { LOOKDEV_TOOLS } from "./tools/lookdev.js";
 import { VFX_TOOLS } from "./tools/vfx.js";
 import { TOOLSET_TOOLS, type ToolsetChange, type ToolsetInfo, type ToolsetSwitch } from "./tools/toolsets.js";
+import { TOOL_SEARCH_TOOLS } from "./tools/tool-search.js";
 import { ALWAYS_ON_TOOLS, PROFILES, TOOLSET_PURPOSES, resolveToolsets } from "./profiles.js";
 
 /** Every tool the server knows, in registration order. */
@@ -60,6 +61,7 @@ export const ALL_TOOLS: readonly ToolDefinition[] = [
   getInputActions,
   setInputAction,
   ...TOOLSET_TOOLS,
+  ...TOOL_SEARCH_TOOLS,
   ...SCENE_TOOLS,
   ...NODE_TOOLS,
   ...SCRIPT_TOOLS,
@@ -110,7 +112,8 @@ function logToStderr(message: string): void {
  * Text block plus structuredContent carrying the same JSON. A RichResult
  * adds its images as image blocks after the text.
  */
-export function successResult(result: Record<string, unknown> | RichResult): CallToolResult {
+export function successResult(result: Record<string, unknown> | RichResult | PassThroughResult): CallToolResult {
+  if (result instanceof PassThroughResult) return result.result as CallToolResult;
   const structured = result instanceof RichResult ? result.structured : result;
   const images = result instanceof RichResult ? result.images : [];
   return {
@@ -159,6 +162,7 @@ class SessionToolsets implements ToolsetSwitch {
   private readonly active: Set<string>;
   private readonly byToolset = new Map<string, ToolDefinition[]>();
   private readonly registered = new Map<string, RegisteredTool>();
+  private readonly all: readonly ToolDefinition[];
 
   constructor(
     private readonly server: McpServer,
@@ -167,6 +171,7 @@ class SessionToolsets implements ToolsetSwitch {
     profile: string | undefined,
   ) {
     this.profile = profile;
+    this.all = [...tools];
     for (const tool of tools) {
       const list = this.byToolset.get(tool.toolset) ?? [];
       list.push(tool);
@@ -182,6 +187,15 @@ class SessionToolsets implements ToolsetSwitch {
 
   isListed(tool: ToolDefinition): boolean {
     return ALWAYS_ON_TOOLS.includes(tool.name) || this.active.has(tool.toolset);
+  }
+
+  catalogue(): readonly ToolDefinition[] {
+    return this.all;
+  }
+
+  listed(name: string): boolean {
+    const tool = this.all.find((t) => t.name === name);
+    return tool !== undefined && this.isListed(tool);
   }
 
   /** The toolset of a registered tool that is off, or null. */
@@ -277,11 +291,14 @@ function compactListing(tool: Record<string, unknown>): Record<string, unknown> 
  * Wraps the tools/list and tools/call handlers the MCP SDK installs (through
  * the public setRequestHandler): the listing drops the JSON Schema dialect
  * URL and the default "no task support" marker from every tool (about 18 KB
- * of 208 tools), and a call to a tool whose toolset is off is refused with
+ * of 210 tools), and a call to a tool whose toolset is off is refused with
  * the server's own error and a hint to turn the toolset on, before the SDK
- * answers "disabled".
+ * answers "disabled". The SDK's tools/call handler is kept in sdkCall for
+ * call_tool.
  */
-function wrapToolHandlers(server: McpServer, session: () => SessionToolsets): void {
+type CallHandler = (request: { method: "tools/call"; params: { name: string; arguments?: unknown } }, extra: unknown) => Promise<CallToolResult>;
+
+function wrapToolHandlers(server: McpServer, session: () => SessionToolsets, sdkCall: { handler?: CallHandler }): void {
   const inner = server.server;
   const original = inner.setRequestHandler.bind(inner) as (schema: unknown, handler: unknown) => void;
   type Handler = (request: never, extra: never) => unknown;
@@ -293,6 +310,10 @@ function wrapToolHandlers(server: McpServer, session: () => SessionToolsets): vo
       });
     }
     if (schema === CallToolRequestSchema) {
+      // call_tool runs tools through the SDK's own handler: same lookup,
+      // validation and errors as a direct call, and no second copy of any
+      // tool's handler.
+      sdkCall.handler = handler as unknown as CallHandler;
       return original(schema, (request: { params: { name: string } }, extra: never) => {
         const toolset = session().disabledToolset(request.params.name);
         if (toolset !== null) {
@@ -300,7 +321,8 @@ function wrapToolHandlers(server: McpServer, session: () => SessionToolsets): vo
             new GodotError(
               "toolset_disabled",
               `${request.params.name} belongs to the "${toolset}" toolset, which is off in this session.`,
-              `Call enable_toolsets with {"enable": ["${toolset}"]} first, then call ${request.params.name} again.`,
+              `Call enable_toolsets with {"enable": ["${toolset}"]} first, then call ${request.params.name} again; or call it ` +
+                `at once through call_tool {"name": "${request.params.name}", "arguments": {...}}. find_tools finds tools by what they do.`,
               { toolset },
             ),
           );
@@ -310,6 +332,27 @@ function wrapToolHandlers(server: McpServer, session: () => SessionToolsets): vo
     }
     return original(schema, handler);
   }) as typeof inner.setRequestHandler;
+}
+
+/**
+ * The server's instructions, sent at initialize: how many tools there are,
+ * how many this session lists, and how to find and load the rest.
+ */
+export function serverInstructions(tools: readonly ToolDefinition[], listed: number, config: Pick<ServerConfig, "profile" | "toolsets">): string {
+  const toolsets = new Set(tools.map((t) => t.toolset)).size;
+  const start = config.profile !== undefined ? `the ${config.profile} profile` : "the toolsets given at start";
+  const lines = [`godot-mcp-max drives a Godot 4 editor and project. It has ${tools.length} tools in ${toolsets} toolsets.`];
+  if (listed < tools.length) {
+    lines.push(
+      `This session lists ${listed} of them (${start}). For anything the listed tools do not cover, call find_tools with ` +
+        'words about the task, e.g. {"query": "outline shader"}: it searches every tool, listed or not.',
+      'Load what it finds with enable_toolsets {"enable": ["<toolset>"]} or find_tools with "enable": true. If the tool ' +
+        'list does not refresh, run any tool through call_tool {"name", "arguments"}.',
+    );
+  } else {
+    lines.push('All of them are listed. find_tools finds a tool by what it does, e.g. {"query": "outline shader"}.');
+  }
+  return lines.join("\n");
 }
 
 /** Builds the MCP server and registers the selected tools. */
@@ -336,9 +379,13 @@ export function createServer(config: ServerConfig, options: CreateServerOptions 
   // No tools capability in the options: the SDK then installs its tools/list
   // and tools/call handlers at the first registerTool, after wrapToolHandlers,
   // and declares tools {listChanged: true} itself.
-  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
+  const listedAtStart = (tool: ToolDefinition): boolean =>
+    ALWAYS_ON_TOOLS.includes(tool.name) || config.toolsets === undefined || config.toolsets.includes(tool.toolset);
+  const instructions = serverInstructions(registrable, registrable.filter(listedAtStart).length, config);
+  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, { instructions });
   const session = new SessionToolsets(server, registrable, config.toolsets, config.profile);
-  wrapToolHandlers(server, () => session);
+  const sdkCall: { handler?: CallHandler } = {};
+  wrapToolHandlers(server, () => session, sdkCall);
   const ctx: ToolContext = { editor, config, toolsets: session };
 
   for (const tool of registrable) {
@@ -352,7 +399,14 @@ export function createServer(config: ServerConfig, options: CreateServerOptions 
       async (args: unknown, extra: { signal?: AbortSignal }): Promise<CallToolResult> => {
         try {
           await checkMinGodot(tool, ctx);
-          const callCtx: ToolContext = extra?.signal ? { ...ctx, signal: extra.signal } : ctx;
+          const callCtx: ToolContext = {
+            ...ctx,
+            ...(extra?.signal ? { signal: extra.signal } : {}),
+            callTool: async (name, callArgs) => {
+              if (!sdkCall.handler) throw new GodotError("internal", "The tools/call handler is not installed.");
+              return sdkCall.handler({ method: "tools/call", params: { name, arguments: callArgs } }, extra);
+            },
+          };
           const result = await tool.handler(args as never, callCtx);
           return successResult(result);
         } catch (error) {

@@ -54,7 +54,7 @@ export const tilemapSetCell = defineTool({
   name: "tilemap_set_cell",
   toolset: "tilemap",
   status: "stable",
-  title: "Set tilemap cells",
+  title: "Paint or erase tilemap cells",
   description:
     "Sets or erases one cell (cell with tile) or up to 10000 (cells: [{cell, tile}], at most 4096 terrain cells). " +
     "Terrain tiles go through Godot's terrain painting, which also changes neighbouring cells to fit: those are " +

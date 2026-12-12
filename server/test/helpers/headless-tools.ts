@@ -28,7 +28,10 @@ export class HeadlessSession {
   static async start(projectDir: string, options: { argv?: string[]; env?: NodeJS.ProcessEnv } = {}): Promise<HeadlessSession> {
     const env = godotEnv(options.env);
     // GODOT_BIN of the test run is the Godot the server should use too.
-    const parsed = parseArgs(["--project", projectDir, ...(options.argv ?? [])], env, projectDir);
+    // The default profile is minimal; the headless and export toolsets are off in it.
+    const argv = options.argv ?? [];
+    const chosen = argv.some((a) => a.startsWith("--profile") || a.startsWith("--toolsets"));
+    const parsed = parseArgs(["--project", projectDir, ...(chosen ? [] : ["--profile", "full"]), ...argv], env, projectDir);
     if (parsed.kind !== "run") throw new Error("expected run");
     const created = createServer(parsed.config, { log: () => {} });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

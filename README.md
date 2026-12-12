@@ -1,6 +1,6 @@
 # godot-mcp-max
 
-An [MCP](https://modelcontextprotocol.io) server for the Godot 4 editor: 208 tools that let an MCP client read, build, run, test, look at and export a Godot project through the live editor.
+An [MCP](https://modelcontextprotocol.io) server for the Godot 4 editor: 210 tools that let an MCP client read, build, run, test, look at and export a Godot project through the live editor.
 An editor addon (`addons/godot_mcp_max/`) runs a local, token-protected WebSocket server inside the editor; the MCP server (`server/`, Node.js) talks to it over stdio for the client.
 The `headless` and `export` tools need no editor: the server starts a headless Godot itself.
 
@@ -36,19 +36,19 @@ Then open the project in the Godot editor. Details, every `doctor` check and upd
 
 ## Toolsets and profiles
 
-The tools are grouped into toolsets; a profile picks the toolsets a session starts with (`--profile`, or `GODOT_MCP_MAX_PROFILE`). A client can change them during a session with `list_toolsets` and `enable_toolsets`, which are always listed. Sizes are the server's `tools/list` answer.
+The tools are grouped into toolsets; a profile picks the toolsets a session starts with (`--profile`, or `GODOT_MCP_MAX_PROFILE`). The default is `minimal`: 70 tools, about 23k tokens. Four tools are listed in every session, so a client can reach the rest when it needs them: `find_tools` searches all 210 tools by what they do (`{"query": "outline shader"}`) and can turn their toolsets on, `list_toolsets` and `enable_toolsets` show and change the toolsets, and `call_tool` runs any tool by name, for clients that do not re-read the tool list. Sizes are the server's `tools/list` answer.
 
 | Profile | Toolsets | Tools | About |
 |---|---|---|---|
-| `minimal` | `core`, `scene`, `script`, `editor` | 68 | 22k tokens |
-| `2d` | minimal + `runtime`, `input`, `animation`, `physics`, `tilemap`, `ui`, `vfx` | 139 | 65k tokens |
-| `3d` | minimal + `runtime`, `input`, `animation`, `physics`, `visual`, `shader`, `lookdev`, `vfx` | 151 | 72k tokens |
-| `ci` | `headless`, `export`, `testing`, `analysis` | 21 | 9.5k tokens |
-| `full` (default) | all 22 | 208 | 102k tokens |
+| `minimal` (default) | `core`, `scene`, `script`, `editor` | 70 | 23k tokens |
+| `2d` | minimal + `runtime`, `input`, `animation`, `physics`, `tilemap`, `ui`, `vfx` | 141 | 66k tokens |
+| `3d` | minimal + `runtime`, `input`, `animation`, `physics`, `visual`, `shader`, `lookdev`, `vfx` | 153 | 73k tokens |
+| `ci` | `headless`, `export`, `testing`, `analysis` | 23 | 10k tokens |
+| `full` | all 22 | 210 | 102k tokens |
 
 | Toolset | Tools | What it covers | Profiles |
 |---|---|---|---|
-| `core` | 15 | Connection, project info and settings, files, autoloads, the input map, and these toolset switches. | minimal, 2d, 3d, full |
+| `core` | 17 | Connection, project info and settings, files, autoloads, the input map, the toolset switches and the tool search. | minimal, 2d, 3d, full |
 | `scene` | 27 | Scenes and nodes: read, create, open, save, play and stop scenes; add, edit, move and wire nodes. | minimal, 2d, 3d, full |
 | `script` | 11 | GDScript files: read, write, edit, attach, check and lint; the class reference; script editor tabs. | minimal, 2d, 3d, full |
 | `editor` | 15 | The editor itself: logs and errors, editor scripts, saving, reloading, dialogs, docks, camera, screenshots. | minimal, 2d, 3d, full |
@@ -75,7 +75,7 @@ More: [docs/wiki/Toolsets.md](docs/wiki/Toolsets.md).
 
 ## Status
 
-Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics) M8 (without an editor: headless scene, script and GUT test runs, export presets, release, debug, pack and patch exports), M9a (look development: rendering what the game draws from several views, over time and before and after, measuring images, checking shaders, light rigs and look presets), M9b (a shader and effect library: shader templates, full-screen post effects and ready effects built as scenes) and M9c (polish and packaging: toolset profiles, `install` and `doctor`, the npm package). Two hundred and eight tools are available. In the `core` toolset:
+Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools, M1c scene tools, M1d node tools), M2a (script tools and editor logs), M2b (editor tools), M3 (the running game), M4a (resources and shaders), M4b (3D scene helpers and particles), M5a (input simulation, the input map, values and signals over time) M5b (playtesting: input recording and replay, UI and world helpers, assertions, scripted playtests, stress tests, reports) M6a (animation: AnimationPlayer animations, AnimationTree state machines and blend trees, skeleton IK), M6b (physics, navigation and audio: collision shapes, layers, body types, navigation regions and agents, the audio bus layout and players) M7a (TileMap and UI: TileSets from a PNG, painting and reading tilemap cells, themes, control layout and an on-screen joystick) M7b (batch editing, refactoring and project analysis: finding nodes and references, changing many nodes or scene files at once, unused files, signal flow, cycles, statistics) M8 (without an editor: headless scene, script and GUT test runs, export presets, release, debug, pack and patch exports), M9a (look development: rendering what the game draws from several views, over time and before and after, measuring images, checking shaders, light rigs and look presets), M9b (a shader and effect library: shader templates, full-screen post effects and ready effects built as scenes) M9c (polish and packaging: toolset profiles, `install` and `doctor`, the npm package) and M9d (minimal by default, with tool search: `find_tools` and `call_tool`). Two hundred and ten tools are available. In the `core` toolset:
 
 | Tool | What it does |
 |---|---|
@@ -94,6 +94,8 @@ Milestones M0 (foundation), M1 (M1a project read tools, M1b project write tools,
 | `set_input_action` | Creates, changes or removes an input action; saved at once, shown in the Input Map tab and sent to running games. |
 | `list_toolsets` | Lists the toolsets with their purpose and tool count, which are on in this session, and the profiles. Always listed. |
 | `enable_toolsets` | Turns toolsets on or off, or switches to a profile, for this session; the client is told the tool list changed. Always listed. |
+| `find_tools` | Searches every tool, listed or not, by what it does or by part of its name, ranked without a model; can turn the toolsets of what it finds on and give their input schemas. Always listed. |
+| `call_tool` | Runs any tool by name, turning its toolset on first, with the tool's own validation and result. Always listed. |
 
 In the `scene` toolset:
 

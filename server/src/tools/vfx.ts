@@ -35,6 +35,15 @@ const matches = (query: string | undefined, ...fields: string[]): boolean => {
 
 const library = (ctx: ToolContext): string => libraryDir(ctx.editor ? () => ctx.editor.projectDir() : undefined);
 
+/** find_tools keywords: the names, titles and categories of the bundled library's entries. */
+const libraryWords = (read: (dir: string) => Array<{ name: string; title: string; category: string }>) => (): string[] => {
+  try {
+    return read(libraryDir(undefined)).flatMap((entry) => [entry.name, entry.title, entry.category]);
+  } catch {
+    return [];
+  }
+};
+
 export const TEMPLATE_CATEGORIES = ["surface", "stylized", "fx", "water", "canvas_2d", "post"] as const;
 export const RECIPE_CATEGORIES = ["impact", "fire", "magic", "weather", "ambient", "2d"] as const;
 export const POST_EFFECTS = [
@@ -54,6 +63,7 @@ export const listShaderTemplates = defineTool({
   toolset: "vfx",
   status: "stable",
   title: "List shader templates",
+  keywords: libraryWords(readTemplates),
   description:
     "Lists the shader library: ready shaders for surfaces (triplanar, detail_blend, emissive_pulse, vertex_wind), " +
     "stylized looks (toon, outline, fresnel_rim, matcap), effects (dissolve, hologram, force_field, energy_scroll, " +
@@ -88,6 +98,7 @@ export const createShaderFromTemplate = defineTool({
   toolset: "vfx",
   status: "stable",
   title: "Create a shader from the library",
+  keywords: libraryWords(readTemplates),
   description:
     "Writes a library shader template into the project as a plain, commented .gdshader (default " +
     "res://shaders/<template>.gdshader) that needs nothing from the addon at run time. params sets initial " +
@@ -166,6 +177,7 @@ export const listVfxRecipes = defineTool({
   toolset: "vfx",
   status: "stable",
   title: "List VFX recipes",
+  keywords: libraryWords(readRecipes),
   description:
     "Lists the effect recipes create_vfx builds: impact (explosion, hit_spark, muzzle_flash, dust_puff, " +
     "shockwave), fire (campfire, torch, fire_trail), magic (aura, portal, heal, pickup_sparkle, energy_orb, " +
@@ -206,6 +218,7 @@ export const createVfx = defineTool({
   toolset: "vfx",
   status: "stable",
   title: "Add an effect from the library",
+  keywords: libraryWords(readRecipes),
   description:
     "Builds a recipe (list_vfx_recipes) into the scene: particle systems, lights, meshes with library shaders and " +
     "an AnimationPlayer for values over the effect's life, under a root with a small controller script " +

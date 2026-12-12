@@ -48,8 +48,11 @@ function serverEnv(): Record<string, string> {
   return env;
 }
 
+/** The default profile is minimal; most tests here use tools of every toolset. */
+const FULL = ["--profile", "full"];
+
 async function connectClient(
-  extraArgs: string[] = [],
+  extraArgs: string[] = FULL,
   projectDir: string = project,
   extraEnv: Record<string, string> = {},
 ): Promise<Client> {
@@ -66,12 +69,14 @@ async function connectClient(
 }
 
 /** Listed whatever toolsets are on (toolset core). */
-const ALWAYS_ON = ["enable_toolsets", "list_toolsets"];
+const ALWAYS_ON = ["call_tool", "enable_toolsets", "find_tools", "list_toolsets"];
 const withAlwaysOn = (names: string[]): string[] => [...new Set([...names, ...ALWAYS_ON])].sort();
 
 const CORE_TOOLS = [
   "add_autoload",
+  "call_tool",
   "enable_toolsets",
+  "find_tools",
   "get_filesystem_tree",
   "get_input_actions",
   "get_project_info",
@@ -256,13 +261,13 @@ function errorText(result: CallToolResult): string {
 }
 
 describe("MCP over stdio against a real editor", () => {
-  it("tools/list returns exactly the two hundred and eight stable tools, with input schemas", async () => {
+  it("tools/list with --profile full returns exactly the two hundred and ten stable tools, with input schemas", async () => {
     const client = await connectClient();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
       [...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...RUNTIME_TOOL_NAMES, ...RESOURCE_TOOL_NAMES, ...SHADER_TOOL_NAMES, ...VISUAL_TOOL_NAMES, ...INPUT_TOOL_NAMES, ...TESTING_TOOL_NAMES, ...ANIMATION_TOOL_NAMES, ...PHYSICS_TOOL_NAMES, ...NAVIGATION_TOOL_NAMES, ...AUDIO_TOOL_NAMES, ...TILEMAP_TOOL_NAMES, ...UI_TOOL_NAMES, ...BATCH_TOOL_NAMES, ...ANALYSIS_TOOL_NAMES, ...HEADLESS_TOOL_NAMES, ...EXPORT_TOOL_NAMES, ...LOOKDEV_TOOL_NAMES, ...VFX_TOOL_NAMES].sort(),
     );
-    expect(tools).toHaveLength(208);
+    expect(tools).toHaveLength(210);
     const schema = (name: string): Record<string, unknown> => tools.find((t) => t.name === name)?.inputSchema.properties ?? {};
     expect(schema("get_filesystem_tree")).toMatchObject({
       path: { type: "string", default: "res://" },
@@ -309,7 +314,7 @@ describe("MCP over stdio against a real editor", () => {
     expect(Object.keys(info?.inputSchema.properties ?? {})).toEqual([]);
   });
 
-  it("--toolsets with an unknown toolset lists only the two always-on tools", async () => {
+  it("--toolsets with an unknown toolset lists only the four always-on tools", async () => {
     const client = await connectClient(["--toolsets", "no_such_toolset"]);
     expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(ALWAYS_ON);
   });
@@ -321,18 +326,75 @@ describe("MCP over stdio against a real editor", () => {
       changed++;
     });
     const before = (await client.listTools()).tools.map((t) => t.name);
-    expect(before).toHaveLength(68);
+    expect(before).toHaveLength(70);
     expect(before).not.toContain("create_vfx");
     const refused = (await client.callTool({ name: "create_vfx", arguments: { recipe: "torch" } })) as CallToolResult;
     expect(refused.isError).toBe(true);
     expect(JSON.parse(errorText(refused)).error).toMatchObject({ code: "toolset_disabled", hint: expect.stringContaining("enable_toolsets") });
     const enabled = (await client.callTool({ name: "enable_toolsets", arguments: { enable: ["vfx"] } })) as CallToolResult;
-    expect(enabled.structuredContent).toMatchObject({ enabled: ["vfx"], tools_before: 68, tools_after: 74 });
+    expect(enabled.structuredContent).toMatchObject({ enabled: ["vfx"], tools_before: 70, tools_after: 76 });
     await expect.poll(() => changed).toBe(1);
     const after = (await client.listTools()).tools.map((t) => t.name);
     expect(after.sort()).toEqual(withAlwaysOn([...before, ...VFX_TOOL_NAMES]));
     const listed = (await client.callTool({ name: "list_toolsets", arguments: {} })) as CallToolResult;
-    expect(listed.structuredContent).toMatchObject({ profile: "minimal", enabled_tools: 74, total_tools: 208 });
+    expect(listed.structuredContent).toMatchObject({ profile: "minimal", enabled_tools: 76, total_tools: 210 });
+  });
+
+  it("the default start is the minimal profile plus find_tools and call_tool; the instructions say how to find the rest", async () => {
+    const client = await connectClient([]);
+    const names = (await client.listTools()).tools.map((t) => t.name).sort();
+    expect(names).toEqual(withAlwaysOn([...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES]));
+    expect(names).toHaveLength(70);
+    const listed = (await client.callTool({ name: "list_toolsets", arguments: {} })) as CallToolResult;
+    expect(listed.structuredContent).toMatchObject({ profile: "minimal", enabled_tools: 70, total_tools: 210 });
+    const instructions = client.getInstructions() ?? "";
+    expect(instructions).toContain("210 tools");
+    expect(instructions).toContain("lists 70 of them (the minimal profile)");
+    expect(instructions).toContain("find_tools");
+    expect(instructions).toContain("call_tool");
+  });
+
+  it("find_tools over stdio finds a tool that is off; with enable: true the list grows and tools/list_changed arrives", async () => {
+    const client = await connectClient([]);
+    let changed = 0;
+    client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+      changed++;
+    });
+    const found = (await client.callTool({ name: "find_tools", arguments: { query: "make sparks when the sword hits" } })) as CallToolResult;
+    expect(found.isError).toBeFalsy();
+    const result = found.structuredContent as { tools: Array<{ name: string; toolset: string; enabled: boolean }>; hint: string };
+    expect(result.tools.slice(0, 3).map((t) => t.name)).toContain("create_vfx");
+    expect(result.tools.find((t) => t.name === "create_vfx")).toMatchObject({ toolset: "vfx", enabled: false });
+    expect(result.hint).toContain("enable_toolsets");
+    expect(changed).toBe(0);
+    const enabled = (await client.callTool({ name: "find_tools", arguments: { query: "make sparks when the sword hits", limit: 2, enable: true } })) as CallToolResult;
+    expect(enabled.structuredContent).toMatchObject({ enabled_now: ["vfx"], tools_before: 70, tools_after: 76 });
+    await expect.poll(() => changed).toBe(1);
+    expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(withAlwaysOn([...CORE_TOOLS, ...SCENE_TOOL_NAMES, ...SCRIPT_TOOL_NAMES, ...EDITOR_TOOL_NAMES, ...VFX_TOOL_NAMES]));
+  });
+
+  it("call_tool over stdio: a tool that is off runs and returns what a direct call returns; bad arguments and unknown names", async () => {
+    const client = await connectClient([]);
+    let changed = 0;
+    client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+      changed++;
+    });
+    const viaCall = (await client.callTool({ name: "call_tool", arguments: { name: "list_vfx_recipes", arguments: { category: "fire" } } })) as CallToolResult;
+    expect(viaCall.isError).toBeFalsy();
+    expect((viaCall.structuredContent as { recipes: Array<{ name: string }> }).recipes.map((r) => r.name).sort()).toEqual(["campfire", "fire_trail", "torch"]);
+    await expect.poll(() => changed).toBe(1);
+    const direct = (await client.callTool({ name: "list_vfx_recipes", arguments: { category: "fire" } })) as CallToolResult;
+    expect(viaCall).toEqual(direct);
+
+    // Bad arguments: the same validation error as a direct call, from a session where the tool is off.
+    const other = await connectClient([]);
+    const badViaCall = (await other.callTool({ name: "call_tool", arguments: { name: "list_vfx_recipes", arguments: { category: "ui_2d" } } })) as CallToolResult;
+    const badDirect = (await client.callTool({ name: "list_vfx_recipes", arguments: { category: "ui_2d" } })) as CallToolResult;
+    expect(badDirect.isError).toBe(true);
+    expect(badViaCall).toEqual(badDirect);
+
+    const unknown = (await client.callTool({ name: "call_tool", arguments: { name: "tilemap_set_cells", arguments: {} } })) as CallToolResult;
+    expect(JSON.parse(errorText(unknown)).error).toMatchObject({ code: "not_found", data: { nearest: expect.arrayContaining(["tilemap_set_cell"]) } });
   });
 
   it("--profile ci lists the headless, export, testing and analysis tools; an unknown profile stops the server", async () => {
@@ -430,6 +492,17 @@ describe("MCP over stdio against a real editor", () => {
       ],
       headless: true,
     });
+  });
+
+  it("call_tool runs an editor tool whose toolset is off with the result of a direct call", async () => {
+    const client = await connectClient([]);
+    const waited = (await client.callTool({ name: "wait_for_editor", arguments: { timeout_seconds: 60 } })) as CallToolResult;
+    expect(waited.isError, JSON.stringify(waited)).toBeFalsy();
+    const args = { dimension: "2d", include_usage: false };
+    const viaCall = (await client.callTool({ name: "call_tool", arguments: { name: "get_physics_layers", arguments: args } })) as CallToolResult;
+    expect(viaCall.isError, JSON.stringify(viaCall)).toBeFalsy();
+    const direct = (await client.callTool({ name: "get_physics_layers", arguments: args })) as CallToolResult;
+    expect(viaCall).toEqual(direct);
   });
 
   it("each project read tool works through the MCP client", async () => {
@@ -696,7 +769,7 @@ describe("MCP over stdio against a real editor", () => {
     });
     const editor = await startEditor({ projectDir: own, removeProjectOnStop: true, env: { GODOT_MCP_MAX_TEST_SCREENSHOT: "generated" } });
     try {
-      const client = await connectClient([], own);
+      const client = await connectClient(FULL, own);
       const listed = (await client.listTools()).tools.map((t) => t.name);
       expect(listed).toEqual(expect.arrayContaining(EDITOR_TOOL_NAMES));
       const callRaw = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
@@ -750,7 +823,7 @@ describe("MCP over stdio against a real editor", () => {
     const own = await createTestProject({ mutate: (dir) => addRuntimeFixture(dir) });
     const editor = await startEditor({ projectDir: own, removeProjectOnStop: true, env: { GODOT_MCP_MAX_TEST_SCREENSHOT: "generated" } });
     try {
-      const client = await connectClient([], own);
+      const client = await connectClient(FULL, own);
       const listed = (await client.listTools()).tools;
       expect(listed.map((t) => t.name)).toEqual(expect.arrayContaining(RUNTIME_TOOL_NAMES));
       for (const name of RUNTIME_TOOL_NAMES.filter((n) => n !== "get_editor_performance")) {
@@ -890,7 +963,7 @@ describe("MCP over stdio against a real editor", () => {
     const own = await createTestProject({ mutate: (dir) => addResourceFixture(dir) });
     const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
     try {
-      const client = await connectClient([], own);
+      const client = await connectClient(FULL, own);
       const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
         const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
         expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
@@ -921,7 +994,7 @@ describe("MCP over stdio against a real editor", () => {
     const own = await createTestProject({ mutate: (dir) => addVisualFixture(dir, { "e2e_world.tscn": "world" }) });
     const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
     try {
-      const client = await connectClient([], own);
+      const client = await connectClient(FULL, own);
       const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
         const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
         expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
@@ -1111,7 +1184,7 @@ describe("MCP over stdio against a real editor", () => {
     const own = await createTestProject({ mutate: (dir) => addRuntimeFixture(dir) });
     const editor = await startEditor({ projectDir: own, removeProjectOnStop: true });
     try {
-      const client = await connectClient([], own);
+      const client = await connectClient(FULL, own);
       const call = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
         const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
         expect(result.isError, `${name}: ${JSON.stringify(result.content).slice(0, 600)}`).toBeFalsy();
@@ -1233,7 +1306,7 @@ describe("MCP over stdio against a real editor", () => {
     fs.rmSync(path.join(copy, ".godot", "mcp_max"), { recursive: true, force: true });
     const fresh = await startEditor({ projectDir: copy, removeProjectOnStop: true });
     try {
-      const other = await connectClient([], copy);
+      const other = await connectClient(FULL, copy);
       const opened = (await other.callTool({ name: "open_scene", arguments: { path: scene } })) as CallToolResult;
       expect(opened.isError, JSON.stringify(opened.content)).toBeFalsy();
       const reloaded = (await other.callTool({ name: "get_scene_tree", arguments: {} })) as CallToolResult;

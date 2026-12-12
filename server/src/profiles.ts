@@ -6,7 +6,7 @@
 
 /** One line per toolset, as list_toolsets reports it. Order is the display order. */
 export const TOOLSET_PURPOSES: Readonly<Record<string, string>> = {
-  core: "Connection, project info and settings, files, autoloads, the input map, and these toolset switches.",
+  core: "Connection, project info and settings, files, autoloads, the input map, the toolset switches and the tool search.",
   scene: "Scenes and nodes: read, create, open, save, play and stop scenes; add, edit, move and wire nodes.",
   script: "GDScript files: read, write, edit, attach, check and lint; the class reference; script editor tabs.",
   editor: "The editor itself: logs and errors, editor scripts, saving, reloading, dialogs, docks, camera, screenshots.",
@@ -30,19 +30,19 @@ export const TOOLSET_PURPOSES: Readonly<Record<string, string>> = {
   vfx: "The shader and effect library: shader templates, post effects and ready effects built as scenes.",
 };
 
-/** Tools that are listed whatever toolsets are on, so a client can always ask for more. */
-export const ALWAYS_ON_TOOLS: readonly string[] = ["list_toolsets", "enable_toolsets"];
+/** Tools that are listed whatever toolsets are on, so a client can always find and load more. */
+export const ALWAYS_ON_TOOLS: readonly string[] = ["list_toolsets", "enable_toolsets", "find_tools", "call_tool"];
 
 const MINIMAL = ["core", "scene", "script", "editor"];
 
 /**
- * Profiles: the toolsets a session starts with. "full" (the default) is every
- * toolset. The always-on tools are present in every profile.
+ * Profiles: the toolsets a session starts with. "minimal" is the default;
+ * "full" is every toolset. The always-on tools are present in every profile.
  */
 export const PROFILES: Readonly<Record<string, { toolsets: readonly string[] | "all"; purpose: string }>> = {
   minimal: {
     toolsets: MINIMAL,
-    purpose: "Connect, read and change the project, scenes, nodes and scripts, play scenes, read the editor's logs and screenshots.",
+    purpose: "The default. Connect, read and change the project, scenes, nodes and scripts, play scenes, read the editor's logs and screenshots; find_tools finds the rest.",
   },
   "2d": {
     toolsets: [...MINIMAL, "runtime", "input", "animation", "physics", "tilemap", "ui", "vfx"],
@@ -56,23 +56,38 @@ export const PROFILES: Readonly<Record<string, { toolsets: readonly string[] | "
     toolsets: ["headless", "export", "testing", "analysis"],
     purpose: "Continuous integration: headless runs, GUT tests and exports with no editor; analysis and testing when a headless editor is running.",
   },
-  full: { toolsets: "all", purpose: "Every toolset (the default)." },
+  full: { toolsets: "all", purpose: "Every toolset." },
 };
 
-export const DEFAULT_PROFILE = "full";
+/** The profile of a session started with neither a profile nor a toolset list. */
+export const DEFAULT_PROFILE = "minimal";
 
 export function profileNames(): string[] {
   return Object.keys(PROFILES);
 }
 
+/** The default profile's toolsets. */
+export function defaultToolsets(): string[] {
+  const toolsets = PROFILES[DEFAULT_PROFILE]!.toolsets;
+  return toolsets === "all" ? ["every toolset"] : [...toolsets];
+}
+
+/** "a, b and c". */
+export function listWords(items: readonly string[], last = "and"): string {
+  return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} ${last} ${items[items.length - 1]}`;
+}
+
 /**
  * The toolsets a session starts with. A profile alone gives its toolsets;
  * --toolsets alone gives exactly those (as before profiles existed); both
- * together give the profile's toolsets plus the listed ones. Undefined means
- * every toolset.
+ * together give the profile's toolsets plus the listed ones; neither gives
+ * the default profile's. Undefined means every toolset.
  */
 export function resolveToolsets(profile: string | undefined, toolsets: readonly string[] | undefined): string[] | undefined {
-  if (profile === undefined) return toolsets ? [...toolsets] : undefined;
+  if (profile === undefined) {
+    if (toolsets) return [...toolsets];
+    profile = DEFAULT_PROFILE;
+  }
   const entry = PROFILES[profile];
   if (!entry) throw new Error(`unknown profile ${profile}`);
   if (entry.toolsets === "all") return undefined;

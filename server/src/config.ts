@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_PROFILE, PROFILES, profileNames, resolveToolsets } from "./profiles.js";
+import { DEFAULT_PROFILE, PROFILES, defaultToolsets, listWords, profileNames, resolveToolsets } from "./profiles.js";
 
 export const SERVER_NAME = "godot-mcp-max";
 
@@ -27,7 +27,7 @@ export interface ServerConfig {
   godotArg?: string;
   /** Toolsets on at the start of a session; undefined means all. */
   toolsets?: string[];
-  /** The profile named with --profile or GODOT_MCP_MAX_PROFILE, if any. */
+  /** The profile named with --profile or GODOT_MCP_MAX_PROFILE, or the default one when no toolsets are listed either. */
   profile?: string;
   /** Register tools whose status is "wip" as well. */
   includeWip: boolean;
@@ -83,15 +83,19 @@ Server options:
                       Default: env GODOT_BIN, then GODOT, then the connected
                       editor's executable, PATH and the usual install places.
   --profile <name>    The toolsets a session starts with: ${profileNames().join(", ")}.
-                      Default: env GODOT_MCP_MAX_PROFILE, else ${DEFAULT_PROFILE}.
+                      Default: env GODOT_MCP_MAX_PROFILE, else ${DEFAULT_PROFILE}
+                      (${listWords(defaultToolsets())});
+                      full is every toolset.
   --toolsets <a,b>    Alone: only these toolsets. With --profile: these
                       toolsets in addition to the profile's.
                       Default: env GODOT_MCP_MAX_TOOLSETS.
   --help              Show this help.
   --version           Show the version.
 
-A client can turn toolsets on and off during a session with the always-listed
-tools list_toolsets and enable_toolsets.
+Every session lists four tools whatever its toolsets: find_tools searches all
+tools by what they do, list_toolsets and enable_toolsets show the toolsets and
+turn them on and off, and call_tool calls any tool by name, turning its
+toolset on first.
 
 Install options:
   --force             Replace an addon of another version, and edit
@@ -158,7 +162,9 @@ export function parseArgs(
   const toolsetsRaw = toolsetsArg ?? env.GODOT_MCP_MAX_TOOLSETS;
   const listed = toolsetsRaw !== undefined && toolsetsRaw.trim() !== "" ? splitList(toolsetsRaw) : undefined;
   const profileRaw = (profileArg ?? env.GODOT_MCP_MAX_PROFILE)?.trim();
-  const profile = profileRaw !== undefined && profileRaw !== "" ? profileRaw : undefined;
+  const named = profileRaw !== undefined && profileRaw !== "" ? profileRaw : undefined;
+  // Neither a profile nor a toolset list: the default profile.
+  const profile = named ?? (listed === undefined ? DEFAULT_PROFILE : undefined);
   if (profile !== undefined && !PROFILES[profile]) {
     throw new ConfigError(`Unknown profile "${profile}". Known profiles: ${profileNames().join(", ")}.`);
   }

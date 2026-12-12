@@ -21,6 +21,14 @@ export class RichResult {
   ) {}
 }
 
+/**
+ * A finished MCP tool result that server.ts returns as it is. call_tool uses
+ * it to hand back exactly what the tool it called returned.
+ */
+export class PassThroughResult {
+  constructor(readonly result: { content: unknown[]; isError?: boolean; structuredContent?: Record<string, unknown> } & Record<string, unknown>) {}
+}
+
 const MIME_BY_EXTENSION: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",

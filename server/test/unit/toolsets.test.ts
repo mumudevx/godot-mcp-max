@@ -38,7 +38,7 @@ async function connect(argv: string[] = [], env: NodeJS.ProcessEnv = {}): Promis
 }
 
 const stable = ALL_TOOLS.filter((t) => t.status === "stable");
-const ALWAYS = ["list_toolsets", "enable_toolsets"];
+const ALWAYS = ["list_toolsets", "enable_toolsets", "find_tools", "call_tool"];
 function namesOf(toolsets: readonly string[]): string[] {
   return stable.filter((t) => toolsets.includes(t.toolset) || ALWAYS.includes(t.name)).map((t) => t.name);
 }
@@ -61,21 +61,23 @@ describe("profiles", () => {
     }
   });
 
-  it("each profile lists its toolsets' tools plus the two always-on tools", async () => {
+  it("each profile lists its toolsets' tools plus the four always-on tools", async () => {
     for (const [name, profile] of Object.entries(PROFILES)) {
       const { client } = await connect(["--profile", name]);
       const expected = profile.toolsets === "all" ? stable.map((t) => t.name) : namesOf(profile.toolsets);
       expect(await listed(client), name).toEqual(expected);
     }
-    expect(namesOf(PROFILES.minimal!.toolsets as string[])).toHaveLength(68);
-    expect(stable).toHaveLength(208);
+    expect(namesOf(PROFILES.minimal!.toolsets as string[])).toHaveLength(70);
+    expect(stable).toHaveLength(210);
   });
 
   it("the profile comes from GODOT_MCP_MAX_PROFILE too; the flag wins", async () => {
     expect(config([], { GODOT_MCP_MAX_PROFILE: "ci" }).toolsets).toEqual(["headless", "export", "testing", "analysis"]);
     expect(config(["--profile", "minimal"], { GODOT_MCP_MAX_PROFILE: "ci" }).toolsets).toEqual(["core", "scene", "script", "editor"]);
     expect(config(["--profile=full"]).toolsets).toBeUndefined();
-    expect(config([]).toolsets).toBeUndefined();
+    // Neither a profile nor toolsets: the default profile, minimal.
+    expect(config([]).toolsets).toEqual(["core", "scene", "script", "editor"]);
+    expect(config([]).profile).toBe("minimal");
   });
 
   it("--toolsets alone replaces; with a profile it adds", async () => {
@@ -101,11 +103,11 @@ describe("list_toolsets and enable_toolsets", () => {
     expect(result.profile).toBe("minimal");
     expect(toolsets.map((t) => t.name)).toEqual(Object.keys(TOOLSET_PURPOSES));
     expect(toolsets.filter((t) => t.enabled).map((t) => t.name)).toEqual(["core", "scene", "script", "editor"]);
-    expect(toolsets.find((t) => t.name === "core")).toMatchObject({ tools: 15, enabled: true });
+    expect(toolsets.find((t) => t.name === "core")).toMatchObject({ tools: 17, enabled: true });
     expect(toolsets.find((t) => t.name === "vfx")).toMatchObject({ tools: 6, enabled: false });
     for (const t of toolsets) expect(t.purpose.length).toBeGreaterThan(20);
-    expect(result.enabled_tools).toBe(68);
-    expect(result.total_tools).toBe(208);
+    expect(result.enabled_tools).toBe(70);
+    expect(result.total_tools).toBe(210);
     expect(Object.keys(result.profiles as object)).toEqual(["minimal", "2d", "3d", "ci", "full"]);
   });
 
@@ -114,7 +116,7 @@ describe("list_toolsets and enable_toolsets", () => {
     const before = await listed(client);
     expect(before).not.toContain("create_vfx");
     const on = structured(await client.callTool({ name: "enable_toolsets", arguments: { enable: ["vfx", "lookdev"] } }));
-    expect(on).toMatchObject({ enabled: ["lookdev", "vfx"], disabled: [], tools_before: 68, tools_after: 82 });
+    expect(on).toMatchObject({ enabled: ["lookdev", "vfx"], disabled: [], tools_before: 70, tools_after: 84 });
     await expect.poll(() => notifications.length).toBe(1);
     const after = await listed(client);
     expect(after).toEqual(namesOf(["core", "scene", "script", "editor", "lookdev", "vfx"]));
@@ -130,7 +132,7 @@ describe("list_toolsets and enable_toolsets", () => {
     // Nothing changes: no notification.
     structured(await client.callTool({ name: "enable_toolsets", arguments: { disable: ["core"] } }));
     const profile = structured(await client.callTool({ name: "enable_toolsets", arguments: { profile: "full" } }));
-    expect(profile.tools_after).toBe(208);
+    expect(profile.tools_after).toBe(210);
     await expect.poll(() => notifications.length).toBe(3);
     expect(await listed(client)).toEqual(stable.map((t) => t.name));
   });
@@ -159,7 +161,7 @@ describe("list_toolsets and enable_toolsets", () => {
   });
 
   it("the listing carries no $schema dialect or default execution marker", async () => {
-    const { client } = await connect();
+    const { client } = await connect(["--profile", "full"]);
     for (const tool of (await client.listTools()).tools) {
       expect(tool.inputSchema).not.toHaveProperty("$schema");
       expect(tool).not.toHaveProperty("execution");
