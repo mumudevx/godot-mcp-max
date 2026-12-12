@@ -44,10 +44,10 @@ describe("GDScript analyzer", () => {
       `config_version=5\n\n[debug]\n\ngdscript/warnings/directory_rules={}\n${settings}\n`,
     );
     let imported = await runGodot(["--headless", "--path", project, "--import"], { projectDir: project });
-    if (imported.code === null) {
-      // The engine crashed while importing, which it does now and then (seen
-      // on Godot 4.5: "Pure virtual function called!" at exit). Once more, as
-      // createTestProject does.
+    // The engine crashed while importing, which Godot 4.5 on macOS does now
+    // and then at exit ("Pure virtual function called!", see
+    // createTestProject). Again, a few times, as createTestProject does.
+    for (let attempt = 1; imported.code === null && attempt < 5; attempt++) {
       console.warn(`godot --import of ${project} ended on signal ${imported.signal ?? "unknown"}; running it again.`);
       imported = await runGodot(["--headless", "--path", project, "--import"], { projectDir: project });
     }

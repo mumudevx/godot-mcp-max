@@ -39,6 +39,10 @@ const PREVIEW_MAX_SIZE: int = 1024
 const PREVIEW_WAIT_MS: int = 10000
 const IMPORT_DEFAULT_TIMEOUT_MS: int = 30000
 const IMPORT_MAX_TIMEOUT_MS: int = 300000
+## How long a file may wait while the editor is idle before wait_for_import
+## scans again, and how often it does.
+const IMPORT_IDLE_RESCAN_MS: int = 1000
+const IMPORT_IDLE_RESCANS: int = 3
 const MAX_IMPORT_PATHS: int = 500
 ## Resource properties no tool may set: the editor manages them.
 const MANAGED_PROPERTIES: Dictionary[String, String] = {
@@ -601,13 +605,18 @@ func wait_for_import(params: Dictionary) -> Variant:
 			imported_now[file] = true
 	efs.resources_reimported.connect(on_imported)
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	if rescan == true and not efs.is_scanning():
-		efs.scan()
-		# The scan starts on a later frame; wait until it has run.
-		var scan_started: int = Time.get_ticks_msec()
-		while not efs.is_scanning() and Time.get_ticks_msec() - scan_started < 250:
-			await tree.process_frame
 	var unimported: PackedStringArray = _unimported_on_disk() if wanted.is_empty() else PackedStringArray()
+	if rescan == true:
+		# A scan that is already running (the editor's first scan, or one
+		# started before the files were copied in) may have passed their
+		# folder; scan() does nothing until it ends (seen on macOS with Godot
+		# 4.6: the files stayed pending until the timeout). So wait for it,
+		# then scan.
+		while efs.is_scanning() and Time.get_ticks_msec() < deadline:
+			await tree.process_frame
+		await _start_scan(efs)
+	var rescans_left: int = IMPORT_IDLE_RESCANS
+	var idle_since: int = -1
 	var files: Array = []
 	var done: bool = false
 	while true:
@@ -615,19 +624,42 @@ func wait_for_import(params: Dictionary) -> Variant:
 		var targets: PackedStringArray = wanted if not wanted.is_empty() else _default_targets(unimported, imported_now)
 		files = []
 		var pending: bool = busy
+		var unknown_pending: bool = false
 		for file: String in targets:
 			var state: Dictionary = _import_state(file, busy, since)
 			if state["state"] == "pending":
 				pending = true
+				if not busy:
+					unknown_pending = true
 			files.append(state)
 		if not pending:
 			done = true
 			break
 		if Time.get_ticks_msec() >= deadline:
 			break
+		# A file still waits while the editor does nothing: no scan has seen
+		# it yet. Scan again (a few times at most).
+		if rescan == true and unknown_pending and rescans_left > 0:
+			if idle_since < 0:
+				idle_since = Time.get_ticks_msec()
+			elif Time.get_ticks_msec() - idle_since >= IMPORT_IDLE_RESCAN_MS:
+				rescans_left -= 1
+				idle_since = -1
+				await _start_scan(efs)
+		else:
+			idle_since = -1
 		await tree.process_frame
 	efs.resources_reimported.disconnect(on_imported)
 	return {"done": done, "files": files, "waited_ms": Time.get_ticks_msec() - started}
+
+
+## Asks for a scan and waits (a few frames at most) until it has started.
+static func _start_scan(efs: EditorFileSystem) -> void:
+	efs.scan()
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var scan_started: int = Time.get_ticks_msec()
+	while not efs.is_scanning() and Time.get_ticks_msec() - scan_started < 250:
+		await tree.process_frame
 
 
 ## Without paths: the importable files that had no import yet when the wait

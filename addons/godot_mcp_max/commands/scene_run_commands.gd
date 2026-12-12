@@ -37,7 +37,11 @@ const DEFAULT_TIMEOUT: int = 30
 ## How long play_scene watches a started game for an early exit or a stop at
 ## a script error.
 const STARTUP_WATCH_SECONDS: float = 1.0
+## The autoload name of the game bridge (see plugin.gd).
+const BRIDGE_AUTOLOAD: String = "GodotMcpMaxBridge"
 const STOP_TIMEOUT_SECONDS: float = 10.0
+## How long a stop waits for the debugger to end a closed session.
+const STOPPED_GRACE_MSEC: int = 3000
 const SAVE_BEFORE_RUNNING: String = "run/auto_save/save_before_running"
 ## Set by internal.set_play_auto_save in tests, so they can try both values
 ## without changing the developer's editor settings: -1 reads the setting,
@@ -195,6 +199,16 @@ func play_scene(params: Dictionary) -> Variant:
 		if _session != null and _session.breaked_count > breaked_before:
 			break
 		await tree.process_frame
+	# A game with the bridge greets the editor when its autoloads are ready.
+	# That can come after the first second on a busy machine (seen on macOS
+	# CI runners); wait for it, so the runtime tools answer as soon as this
+	# call returns. A game without the bridge never greets: no wait.
+	if _session != null and ProjectSettings.has_setting("autoload/" + BRIDGE_AUTOLOAD):
+		var hello_until: int = mini(deadline, Time.get_ticks_msec() + GameSession.HELLO_WAIT_MSEC)
+		while Time.get_ticks_msec() < hello_until and EditorInterface.is_playing_scene() and not _session.all_greeted():
+			if _session.breaked_count > breaked_before:
+				break
+			await tree.process_frame
 	if pid <= 0 and EditorInterface.is_playing_scene():
 		pid = GameProcess.find_game_pid()
 
@@ -324,8 +338,17 @@ func _stop_game() -> Errors.McpError:
 	EditorInterface.stop_playing_scene()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var deadline: int = Time.get_ticks_msec() + int(STOP_TIMEOUT_SECONDS * 1000.0)
+	var inactive_since: int = -1
 	while Time.get_ticks_msec() < deadline:
 		var session_done: bool = _session == null or not _session.any_active()
+		# Wait until the debugger has also ended the session (see
+		# GameSession.all_stopped), else a game started next is stopped by
+		# it. Should a session never report its end, the stop goes on after
+		# STOPPED_GRACE_MSEC.
+		if session_done and _session != null and not _session.all_stopped():
+			if inactive_since < 0:
+				inactive_since = Time.get_ticks_msec()
+			session_done = Time.get_ticks_msec() - inactive_since >= STOPPED_GRACE_MSEC
 		if not EditorInterface.is_playing_scene() and session_done and not GameProcess.is_alive(pid):
 			return null
 		await tree.create_timer(0.05).timeout

@@ -31,6 +31,7 @@ Differences that need no action, because the addon handles them:
 - Godot 4.5 strings can hold U+0000; the addon escapes it as `\u0000`. Godot 4.6 and later turn it into U+FFFD.
 - In Godot 4.5, a compile check of a script with `class_name` reported that the class hides itself; `lint_gdscript`'s compile fallback leaves the file's own `class_name` out on 4.5.
 - Error columns from the GDScript language server differ before Godot 4.7 for some errors (the start of the statement instead of the faulty expression).
+- Godot 4.5 on macOS often crashes while it writes its class reference with descriptions (`--dump-extension-api-with-docs`): generating the docs creates and deletes the iOS export platform, whose device poll thread then calls into the deleted object. There `get_class_reference` dumps the API without descriptions and takes the descriptions from the editor's help cache (`editor_doc_cache-4.5.res` in the editor's cache folder); the text is the same.
 
 ## Getting the server
 

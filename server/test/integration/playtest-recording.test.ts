@@ -46,6 +46,8 @@ interface Replayed {
 }
 
 type Trail = Array<[number, number, number]>;
+/** [process frame, move axis, jump just pressed], one entry per change. */
+type Inputs = Array<[number, number, boolean]>;
 
 let session: ToolSession;
 
@@ -73,6 +75,18 @@ async function movedTrail(): Promise<Trail> {
   const first = trail.findIndex((entry) => Math.abs(entry[1] - startX) > 0.001);
   expect(first, "the character never moved").toBeGreaterThan(0);
   return trail.slice(first);
+}
+
+/**
+ * The input the character read in its _process from the first frame it read
+ * a move: each change as [frames since then, move axis, jump just pressed].
+ */
+async function frameInputs(): Promise<Inputs> {
+  const inputs = await inGame<Inputs>(session, 'return scene.get_node("Player").inputs');
+  const first = inputs.findIndex((entry) => entry[1] !== 0);
+  expect(first, "the character never read a move").toBeGreaterThanOrEqual(0);
+  const start = (inputs[first] as Inputs[number])[0];
+  return inputs.slice(first).map(([frame, axis, jump]) => [frame - start, axis, jump]);
 }
 
 const PLAY = [
@@ -167,6 +181,7 @@ describe("recording", () => {
 describe("replay", () => {
   let recording: Recording;
   let recorded: Trail;
+  let recordedInputs: Inputs;
 
   beforeAll(async () => {
     await freshLevel();
@@ -174,6 +189,7 @@ describe("replay", () => {
     await session.ok("simulate_sequence", { steps: PLAY });
     recording = (await session.ok<Stopped>("stop_recording")).recording as Recording;
     recorded = await movedTrail();
+    recordedInputs = await frameInputs();
   });
 
   /** Largest distance between the recorded and the replayed path, tick by tick. */
@@ -190,38 +206,59 @@ describe("replay", () => {
   /** Physics ticks per frame of a run: above 1 the game ran slower than its physics rate. */
   const ticksPerFrame = (run: { frames: number; physics_ticks: number }): number => run.physics_ticks / Math.max(1, run.frames);
 
-  // Measured on a fast machine (headless game, 60 physics ticks per second,
-  // about 140 frames per second): physics_tick repeats the path exactly;
-  // frame and time can shift an event by one physics tick (5 px of the
-  // 300 px/s run) each. Input reaches the game once per frame, so when the
-  // game runs slower than its physics rate (a loaded CI machine: several
-  // ticks per frame) an event can land up to a frame's worth of ticks later,
-  // in the recording and in the replay. The tolerance then grows by those
-  // ticks, from the frame and tick counts both runs report.
-  for (const [timing, tolerance] of [
-    ["physics_tick", 0.5],
-    ["frame", 25],
-    ["time", 25],
-  ] as const) {
-    it(`replays the session in a fresh game by ${timing}, along the recorded path`, async () => {
-      await freshLevel();
-      const replayed = await session.ok<Replayed>("replay_recording", { recording, timing });
-      expect(replayed).toMatchObject({ completed: true, timing, events_replayed: recording.events.length, held: [], source: "inline" });
-      const trail = await movedTrail();
-      const worst = deviation(trail);
-      const slowest = Math.max(ticksPerFrame(recording), ticksPerFrame(replayed));
-      const keptUp = slowest <= 1.05;
-      // 5 px per tick, a frame's worth of ticks in the recording and in the replay.
-      const lateTicks = 2 * Math.ceil(slowest);
-      const allowed = keptUp ? tolerance : timing === "physics_tick" ? 5 * lateTicks : tolerance + 15 * lateTicks;
-      const note = `${timing}: largest deviation ${worst} px, ${slowest.toFixed(2)} ticks per frame (allowed ${allowed} px)`;
-      if (!keptUp) console.log(`playtest-recording: the game ran slower than its physics rate; ${note}`);
-      expect(worst, note).toBeLessThanOrEqual(allowed);
-      const end = recorded[Math.min(recorded.length, trail.length) - 1] as Trail[number];
-      const replayEnd = trail[Math.min(recorded.length, trail.length) - 1] as Trail[number];
-      expect(Math.abs(end[1] - replayEnd[1]), note).toBeLessThanOrEqual(allowed);
-    });
-  }
+  // physics_tick sends each event when as many physics ticks have run as in
+  // the recording, so the physics path repeats exactly (measured: 0 px).
+  //
+  // frame keeps the frame numbers. How many physics ticks run in a frame
+  // depends on how fast the machine renders the frames at that moment (a
+  // headless game on a fast machine: about 0.4 ticks per frame; a loaded CI
+  // runner: 1.05 to 1.2), so an event sent on the recorded frame meets
+  // physics on another tick, and the shift grows with every frame since the
+  // start (0.2 ticks per frame over 100 frames is 20 ticks, 100 px of the
+  // 300 px/s run): the physics path is not what frame timing keeps. What it
+  // keeps is checked instead: the input the game reads in _process changes
+  // on the same frames as in the recording.
+  //
+  // time keeps the milliseconds: each event lands within a frame of its
+  // recorded time, and physics ticks follow the clock, so the path may shift
+  // by one physics tick (5 px) per event, or by a frame's worth of ticks
+  // when the game runs slower than its physics rate (several ticks per
+  // frame), in the recording and in the replay.
+  it("replays the session in a fresh game by physics_tick, along the recorded path", async () => {
+    await freshLevel();
+    const replayed = await session.ok<Replayed>("replay_recording", { recording, timing: "physics_tick" });
+    expect(replayed).toMatchObject({ completed: true, timing: "physics_tick", events_replayed: recording.events.length, held: [], source: "inline" });
+    const trail = await movedTrail();
+    expect(deviation(trail)).toBeLessThanOrEqual(0.5);
+    const last = Math.min(recorded.length, trail.length) - 1;
+    expect(Math.abs((recorded[last] as Trail[number])[1] - (trail[last] as Trail[number])[1])).toBeLessThanOrEqual(0.5);
+  });
+
+  it("replays the session in a fresh game by frame: the game reads each input on the recorded frame", async () => {
+    await freshLevel();
+    const replayed = await session.ok<Replayed>("replay_recording", { recording, timing: "frame" });
+    expect(replayed).toMatchObject({ completed: true, timing: "frame", events_replayed: recording.events.length, held: [], source: "inline" });
+    // The move right, the jump, the stop, the move left, the stop.
+    expect(recordedInputs.length).toBeGreaterThanOrEqual(6);
+    expect(await frameInputs()).toEqual(recordedInputs);
+    expect(replayed.frames).toBeGreaterThanOrEqual(recording.frames);
+  });
+
+  it("replays the session in a fresh game by time, along the recorded path", async () => {
+    await freshLevel();
+    const replayed = await session.ok<Replayed>("replay_recording", { recording, timing: "time" });
+    expect(replayed).toMatchObject({ completed: true, timing: "time", events_replayed: recording.events.length, held: [], source: "inline" });
+    const trail = await movedTrail();
+    const worst = deviation(trail);
+    const slowest = Math.max(ticksPerFrame(recording), ticksPerFrame(replayed));
+    // 5 px per tick: a few ticks over all events, plus a frame's worth of
+    // ticks in the recording and in the replay when a frame runs more than one.
+    const allowed = slowest <= 1.05 ? 25 : 25 + 15 * 2 * Math.ceil(slowest);
+    const note = `time: largest deviation ${worst} px, ${slowest.toFixed(2)} ticks per frame (allowed ${allowed} px)`;
+    expect(worst, note).toBeLessThanOrEqual(allowed);
+    const last = Math.min(recorded.length, trail.length) - 1;
+    expect(Math.abs((recorded[last] as Trail[number])[1] - (trail[last] as Trail[number])[1]), note).toBeLessThanOrEqual(allowed);
+  });
 
   it("replays a file at double speed, a range of events, and checks checkpoints", async () => {
     fs.mkdirSync(path.join(session.projectDir, "recordings"), { recursive: true });

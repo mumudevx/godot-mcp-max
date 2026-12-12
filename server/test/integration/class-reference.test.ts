@@ -59,7 +59,8 @@ describe("get_class_reference", () => {
   it("describes an engine class with the descriptions of the editor's Godot version", async () => {
     const info = await session.ok<{ godot_version: { string: string } }>("get_project_info");
     const ref = await session.ok<Reference>("get_class_reference", { class: "Node2D", limit: 1000 });
-    expect(ref).toMatchObject({ class: "Node2D", kind: "engine", inherits: ["CanvasItem", "Node", "Object"], descriptions: true, truncated: false });
+    // When the dump failed, the result says why (descriptions_unavailable).
+    expect(ref, String((ref as { descriptions_unavailable?: unknown }).descriptions_unavailable)).toMatchObject({ class: "Node2D", kind: "engine", inherits: ["CanvasItem", "Node", "Object"], descriptions: true, truncated: false });
     expect(ref.godot_version).toBe(info.godot_version.string);
     expect(ref.brief).toMatch(/2D game object/);
     expect(ref.description).toMatch(/transform/);

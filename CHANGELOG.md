@@ -40,5 +40,10 @@ The first release: an editor addon and an MCP server with 210 tools in 22 toolse
     - `codec` sampling waits for the editor's startup scene restore;
     - the language server connection waits for a slow editor and reconnects once when the server drops it;
     - `read_script` reports `unsaved_in_editor: false` for a script that is not open;
-    - script tools wait up to 10 s, not 120 frames, for a new `class_name` to be registered.
+    - script tools wait up to 10 s, not 120 frames, for a new `class_name` to be registered;
+    - `play_scene` with `restart: true`, or right after `stop_scene`, no longer comes back with `exited_early`: a stop now waits until the editor's debugger has also ended the session, whose late end used to stop the next game;
+    - `play_scene` waits for the game bridge's hello, so the runtime tools answer as soon as it returns;
+    - a file written into a new folder while another scan runs (the editor's first scan, for example) is still indexed: `create_shader` and the other file tools no longer return `uid: null` then, and `wait_for_import` no longer waits for such a file until its timeout;
+    - `get_class_reference` retries the class reference dump once and says why it failed (exit code and output of the engine) in `descriptions_unavailable`.
+  - Fixed on Godot 4.5 on macOS: `get_class_reference` had no descriptions when the engine crashed while dumping them (a 4.5 bug in the iOS export platform's device poll thread, frequent on a loaded machine); it now dumps without descriptions there and reads them from the editor's help cache.
   - CI (`.github/workflows/ci.yml`) runs typecheck, build, unit, integration and end-to-end tests on Linux and macOS with each of the three versions, headless. `GODOT_MCP_MAX_TEST_WORKERS` and `GODOT_MCP_MAX_TEST_SLOW` adapt the suites to slow machines. Timing-based tests now measure what they wait for instead of assuming a fast machine. `docs/ci-example.yml` is gone.

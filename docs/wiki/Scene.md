@@ -1135,7 +1135,7 @@ The main scene (`{"path": "res://main.tscn"}`):
 
 Toolset `scene`, status `stable`, needs Godot 4.5 or newer.
 
-Runs the game from the editor, as the Run buttons do, and returns once the game has started and connected to the editor's debugger, after watching its first second.
+Runs the game from the editor, as the Run buttons do, and returns once the game has started and connected to the editor's debugger, after watching its first second. When the project has the game bridge autoload, it also waits (up to 5 s) for the bridge to greet the editor, so the runtime tools answer at once.
 
 ### Parameters
 
@@ -1252,7 +1252,7 @@ A second call while the game runs:
 
 Toolset `scene`, status `stable`, needs Godot 4.5 or newer.
 
-Stops the game started from the editor and returns once its process has ended. A game paused at a script error is stopped too. Calling it with no game running is not an error.
+Stops the game started from the editor and returns once its process has ended and the editor's debugger has closed its session (so a `play_scene` right after it is not stopped by that). A game paused at a script error is stopped too. Calling it with no game running is not an error.
 
 ### Parameters
 

@@ -227,12 +227,19 @@ describe("click_button_by_text", () => {
   });
 
   it("wait_ms waits for a button to appear", async () => {
+    // The button appears 1 s after the game ran the script. Part of that
+    // second passes before the click call arrives (the script's reply and
+    // the next request; on a loaded CI runner 150 ms), so the click waits at
+    // least the rest, less a frame or two.
+    const sent = Date.now();
     await inGame(
       session,
-      'var b = Button.new()\nb.name = "Late"\nb.text = "Late Button"\nb.position = Vector2(1000, 600)\nb.size = Vector2(150, 40)\nscene.get_tree().create_timer(0.3).timeout.connect(func() -> void: scene.add_child(b))\nreturn true',
+      'var b = Button.new()\nb.name = "Late"\nb.text = "Late Button"\nb.position = Vector2(1000, 600)\nb.size = Vector2(150, 40)\nscene.get_tree().create_timer(1.0).timeout.connect(func() -> void: scene.add_child(b))\nreturn true',
     );
-    const late = await session.ok<Clicked>("click_button_by_text", { text: "Late Button", wait_ms: 3000 });
-    expect(late.waited_ms).toBeGreaterThanOrEqual(200);
+    const late = await session.ok<Clicked>("click_button_by_text", { text: "Late Button", wait_ms: 5000 });
+    const lag = Date.now() - sent - late.waited_ms;
+    expect(late.waited_ms, `${lag} ms passed outside the wait`).toBeGreaterThanOrEqual(Math.max(1, 1000 - lag - 100));
+    expect(late.waited_ms).toBeLessThan(5000);
     expect(late.pressed_emitted).toBe(true);
     expect((await session.fail("click_button_by_text", { text: "Never", wait_ms: 200 })).code).toBe("not_found");
   });

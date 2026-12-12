@@ -10,6 +10,8 @@ const Errors := preload("res://addons/godot_mcp_max/core/errors.gd")
 
 ## How long a request waits for a running scan before giving up.
 const SCAN_WAIT_SECONDS: float = 20.0
+## How many scans file_written() asks for until the index has a new folder.
+const NEW_FOLDER_SCANS: int = 3
 
 ## Set once the editor's first scan has ended (wait_for_startup).
 static var _started: bool = false
@@ -109,8 +111,22 @@ static func file_written(res_path: String) -> void:
 			# the same task again, which the engine logs as "Task
 			# 'update_scripts_classes' already exists" (seen in a windowed
 			# editor on Godot 4.7.2).
-			efs.scan()
-			await wait_until_ready()
+			# scan() does nothing while another scan runs, and a scan that
+			# started before the folder was written may miss it (a shader
+			# created in a new folder had no UID, seen once on Linux with
+			# Godot 4.5). So scan again until the index has the folder.
+			var dir: String = res_path.get_base_dir()
+			for attempt: int in NEW_FOLDER_SCANS:
+				efs.scan()
+				await wait_until_ready()
+				if efs.get_filesystem_path(dir) != null:
+					break
+			if efs.get_filesystem_path(dir) != null and efs.get_file_type(res_path).is_empty():
+				# The folder is known but the file not (written while the
+				# scan ran); leave the scan's last step first (see above).
+				var tree: SceneTree = Engine.get_main_loop() as SceneTree
+				await tree.process_frame
+				efs.update_file(res_path)
 		else:
 			efs.update_file(res_path)
 	var uid: int = ResourceLoader.get_resource_uid(res_path)

@@ -68,7 +68,7 @@ describe("shader files", () => {
         const file = res(`templates/${type}_${name}.gdshader`);
         const created = await session.ok<Created>("create_shader", { path: file, shader_type: type, template: name });
         expect(created, `${type}/${name}: ${JSON.stringify(created.errors)}`).toMatchObject({ path: file, created: true, overwritten: false, template: name, shader_type: type, valid: true, checked: true, errors: [] });
-        expect(created.uid).toMatch(/^uid:\/\//);
+        expect(created.uid, `${type}/${name} has a UID`).toMatch(/^uid:\/\//);
         expect(created.revision).toBe(revisionOf(fileBytes(session, file)));
         if (name !== "blank") expect(created.uniforms.length, `${type}/${name} exposes uniforms`).toBeGreaterThan(0);
       }

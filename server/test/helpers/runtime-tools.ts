@@ -84,6 +84,7 @@ export async function startRuntimeSession(
 export interface Played {
   playing: boolean;
   pid?: number;
+  restarted?: boolean;
   stopped_at_error?: boolean;
 }
 

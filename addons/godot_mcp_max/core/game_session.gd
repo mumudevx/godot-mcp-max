@@ -48,6 +48,8 @@ var breaked_count: int = 0
 var _errors_before: int = 0
 var _first_error_id: int = 0
 var _connected: Dictionary[int, bool] = {}
+## Sessions that started and have not sent their stopped signal yet.
+var _not_stopped: Dictionary[int, bool] = {}
 ## The hello of the game in each session, while it runs.
 var _hello: Dictionary[int, Dictionary] = {}
 ## can_debug of the latest break of each session (false: a script error).
@@ -74,12 +76,14 @@ func _setup_session(session_id: int) -> void:
 
 func _on_started(session_id: int) -> void:
 	started_count += 1
+	_not_stopped[session_id] = true
 	# The hello may arrive before this signal; it is cleared on stop only.
 	_break_can_debug.erase(session_id)
 
 
 func _on_stopped(session_id: int) -> void:
 	stopped_count += 1
+	_not_stopped.erase(session_id)
 	_hello.erase(session_id)
 
 
@@ -132,6 +136,17 @@ func any_active() -> bool:
 	return false
 
 
+## True when every session that started has also ended in the editor's
+## debugger. A session is inactive as soon as its connection closes, but the
+## debugger notices that in a later frame; only then does it end the session,
+## and when no other session is active it ends the run as well (in the editor's
+## code, EditorNode::notify_all_debug_sessions_exited calls stop_playing). A
+## game started before that is stopped by it at once (seen on Godot 4.5 and
+## 4.6 on loaded machines).
+func all_stopped() -> bool:
+	return _not_stopped.is_empty()
+
+
 ## True when a connected game is stopped in the debugger.
 func any_breaked() -> bool:
 	for session_id: int in _connected:
@@ -180,6 +195,14 @@ func active_sessions() -> Array[int]:
 			ids.append(session_id)
 	ids.sort()
 	return ids
+
+
+## True when the game in every active session has sent its hello.
+func all_greeted() -> bool:
+	for session_id: int in active_sessions():
+		if not _hello.has(session_id):
+			return false
+	return true
 
 
 ## The hello of the game in a session, or an empty Dictionary.

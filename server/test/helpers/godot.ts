@@ -12,6 +12,8 @@ import { WINDOWED_EDITOR_ARGS } from "./windowed.js";
 export const GODOT_BIN = process.env.GODOT_BIN || "godot";
 
 const IMPORT_TIMEOUT_MS = 120_000;
+/** How often createTestProject runs an import that crashed (see there). */
+const IMPORT_ATTEMPTS = 5;
 const ENDPOINT_TIMEOUT_MS = 60_000;
 const KILL_ESCALATION_MS = 5_000;
 
@@ -87,8 +89,11 @@ export async function createTestProject(options: CreateProjectOptions = {}): Pro
   options.mutate?.(dir);
   const importArgs = ["--headless", "--path", dir, "--import"];
   let result = await runGodot(importArgs, { timeoutMs: IMPORT_TIMEOUT_MS, projectDir: dir });
-  if (result.code === null) {
-    // The import ended on a signal (the engine crashed, which it does now and then while importing under load). Once more.
+  // The import ended on a signal: Godot 4.5 on macOS aborts now and then when
+  // an editor process quits ("Pure virtual function called" in the iOS export
+  // platform's device poll thread), most often on a loaded machine. Again,
+  // a few times.
+  for (let attempt = 1; result.code === null && attempt < IMPORT_ATTEMPTS; attempt++) {
     console.warn(`godot --import of ${dir} ended on signal ${result.signal ?? "unknown"}; running it again.`);
     result = await runGodot(importArgs, { timeoutMs: IMPORT_TIMEOUT_MS, projectDir: dir });
   }

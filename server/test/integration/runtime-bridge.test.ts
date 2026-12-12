@@ -236,4 +236,28 @@ describe("play and stop", () => {
     expect(new Set(pids).size).toBe(10);
     expect(gameProcessesOf(session.editor.pid)).toEqual([]);
   });
+
+  // The editor's debugger ends a closed session a frame or more after the
+  // connection closes, and then ends the current run too when no session is
+  // active. A stop now waits for that, so a game started right after a stop
+  // keeps running (before, about one restart in twenty on a loaded machine
+  // came back with exited_early).
+  it("restarts ten times in a row, and every restarted game keeps running", async () => {
+    await playGame(session);
+    const pids: number[] = [];
+    for (let i = 0; i < 10; i++) {
+      const played = await playGame(session, RUNTIME_MAIN, { restart: true });
+      expect(played.restarted).toBe(true);
+      pids.push(played.pid as number);
+      const state = await bridgeState(session);
+      expect(state.playing).toBe(true);
+      expect(state.sessions.map((s) => s.hello?.pid)).toEqual([played.pid]);
+    }
+    await session.ok("stop_scene");
+    pids.push((await playGame(session)).pid as number);
+    expect((await bridgeState(session)).playing).toBe(true);
+    await session.ok("stop_scene");
+    expect(new Set(pids).size).toBe(11);
+    await waitGamesGone(pids);
+  });
 });
