@@ -34,6 +34,42 @@ Put the printed configuration into your MCP client, for example:
 
 Then open the project in the Godot editor. Details, every `doctor` check and updating: [docs/wiki/Install.md](docs/wiki/Install.md).
 
+## Set up with an AI agent
+
+If you work with an AI coding agent that can run shell commands and edit its own MCP configuration, paste this prompt into it, with the path of your project:
+
+```text
+Set up the godot-mcp-max MCP server for my Godot project at /path/to/your/game.
+
+1. Check the requirements: Node.js 22 or newer (`node --version`) and Godot 4.5 or newer (`godot --version`). If one is missing or too old, stop and tell me.
+2. Run `npx -y godot-mcp-max install /path/to/your/game`. It copies the addon into the project, enables the plugin and the game bridge autoload in project.godot, and prints an MCP client configuration. Do not edit project.godot by hand.
+3. Add the printed configuration to this client's MCP server settings under the name "godot". Keep the default profile unless I ask for another one.
+4. Run `npx -y godot-mcp-max doctor --project /path/to/your/game` and show me every line that is not "ok".
+5. Tell me to open the project in the Godot editor and to restart or reload this client so the new server is loaded. Do not start the editor yourself.
+6. After I confirm, call `wait_for_editor`, then `get_project_info`, and tell me the Godot version and the project name you see.
+```
+
+The agent needs the editor open for most tools; only the `headless` and `export` tools work without it.
+
+## Guide for agents
+
+Rules worth giving an agent that uses this server, for example in its project instructions file. They are written to the agent:
+
+```markdown
+## Working with the Godot editor (godot-mcp-max)
+
+- Start every session with `wait_for_editor`, then `get_project_info`. If the editor is not connected, ask the user to open the project; do not start an editor yourself.
+- The session lists only part of the 210 tools. When no listed tool fits the task, call `find_tools` with words about the task (`{"query": "outline shader"}`), then `enable_toolsets` for the toolset it names. If the tool list does not refresh, run the tool through `call_tool {"name", "arguments"}`.
+- Read before you write: `get_scene_tree` and `get_node_properties` for scenes, `read_script` for scripts. Node paths are relative to the scene root.
+- Change scenes, nodes and resources with the tools, not by editing `.tscn` or `.tres` files as text: tool changes go through the editor's undo history and keep the open scene in step with the file.
+- After every script change call `validate_script`; after every batch of changes call `get_editor_errors`. Fix what they report before going on.
+- Prove that a change works by running it: `play_scene`, then `get_game_screenshot`, `get_game_scene_tree` or `assert_node_state`, then `get_output_log` for runtime errors, then `stop_scene`. A scene needs a camera for a useful screenshot.
+- Look at your own visual work. After lighting, material, shader or effect changes take `get_editor_screenshot` or a `capture_*` picture and check it; `analyze_image` gives numbers (brightness, contrast, saturation) when a picture is hard to judge.
+- Save with `save_scene` or `save_all` when a step is done, and say which scenes and files you changed.
+- An error answer has `code`, `message` and `hint`. Read the hint: it usually names the fix, such as the valid values or the toolset to enable.
+- For tests and exports with no editor open, use the `headless` and `export` toolsets (`run_headless_scene`, `run_gut_tests`, `export_project`).
+```
+
 ## Toolsets and profiles
 
 The tools are grouped into toolsets; a profile picks the toolsets a session starts with (`--profile`, or `GODOT_MCP_MAX_PROFILE`). The default is `minimal`: 70 tools, about 23k tokens. Four tools are listed in every session, so a client can reach the rest when it needs them: `find_tools` searches all 210 tools by what they do (`{"query": "outline shader"}`) and can turn their toolsets on, `list_toolsets` and `enable_toolsets` show and change the toolsets, and `call_tool` runs any tool by name, for clients that do not re-read the tool list. Sizes are the server's `tools/list` answer.
