@@ -137,14 +137,35 @@ static func unlock(path: String) -> void:
 static func after_write(path: String, text: String, recompile: bool) -> Dictionary:
 	await EditorFiles.file_written(path)
 	var reloaded: bool = false
-	if ResourceLoader.has_cached(path):
-		var script: Script = ResourceLoader.load(path) as Script
-		if script != null and script.source_code != text:
+	for script: Script in _loaded_copies(path):
+		if script.source_code != text:
 			script.source_code = text
 			if recompile:
 				script.reload(true)
 				reloaded = true
 	return {"resource_reloaded": reloaded}
+
+
+## The loaded script resources of path: the one in the resource cache and
+## the ones the script editor's tabs edit. These are usually one object, but
+## the cache does not always list it: on a loaded machine with Godot 4.7.2,
+## the script of an open tab was missing from the resource cache
+## (has_cached false) while ResourceLoader.load still returned it through
+## GDScript's own cache, so its tab reopened with the old text. A script that
+## is in neither is not loaded, and is left alone (loading broken text would
+## log its errors).
+static func _loaded_copies(path: String) -> Array[Script]:
+	var out: Array[Script] = []
+	if ResourceLoader.has_cached(path):
+		var cached: Script = ResourceLoader.load(path) as Script
+		if cached != null:
+			out.append(cached)
+	var se: ScriptEditor = EditorInterface.get_script_editor()
+	if se != null:
+		for open: Script in se.get_open_scripts():
+			if open != null and open.resource_path == path and not out.has(open):
+				out.append(open)
+	return out
 
 
 ## Waits until a class_name declared in a written script is in the global

@@ -234,6 +234,21 @@ describe("replay", () => {
     expect(Math.abs((recorded[last] as Trail[number])[1] - (trail[last] as Trail[number])[1])).toBeLessThanOrEqual(0.5);
   });
 
+  // Several physics steps in one frame (here a game limited to 7 frames per
+  // second, about 9 steps a frame) used to deliver an event a tick late; the
+  // replay now sends each event at the end of the right physics tick.
+  it("replays by physics_tick exactly when the game runs several physics ticks per frame", async () => {
+    await freshLevel();
+    await inGame(session, "Engine.max_fps = 7\nreturn true");
+    try {
+      const replayed = await session.ok<Replayed>("replay_recording", { recording, timing: "physics_tick" });
+      expect(replayed.physics_ticks / replayed.frames).toBeGreaterThan(3);
+      expect(deviation(await movedTrail())).toBeLessThanOrEqual(0.5);
+    } finally {
+      await inGame(session, "Engine.max_fps = 0\nreturn true");
+    }
+  });
+
   it("replays the session in a fresh game by frame: the game reads each input on the recorded frame", async () => {
     await freshLevel();
     const replayed = await session.ok<Replayed>("replay_recording", { recording, timing: "frame" });

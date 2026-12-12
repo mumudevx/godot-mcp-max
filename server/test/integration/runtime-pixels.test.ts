@@ -9,6 +9,7 @@ import { RichResult } from "../../src/tools/results.js";
 import { captureFrames, getGameScreenshot, recordFrames } from "../../src/tools/runtime.js";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { playGame, RUNTIME_ALLOWED_ERRORS, startRuntimeSession } from "../helpers/runtime-tools.js";
+import { slowLimit } from "../helpers/slow.js";
 
 // get_game_screenshot, capture_frames and record_frames. A headless game
 // draws nothing (its refusal is tested in runtime-inspect), so here the game
@@ -218,7 +219,7 @@ describe("with a game that stopped drawing", () => {
       expect(err.message).toMatch(/drew no frame within \d+ ms/);
       expect(err.data).toMatchObject({ can_draw: true });
       expect(took, method).toBeGreaterThanOrEqual(1900);
-      expect(took, method).toBeLessThan(8000);
+      expect(took, method).toBeLessThan(2000 + slowLimit(6000));
     }
     // The game keeps answering.
     expect((await session.ok<{ returned: number }>("execute_game_script", { code: "return 1 + 1" })).returned).toBe(2);

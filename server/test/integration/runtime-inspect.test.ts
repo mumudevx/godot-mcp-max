@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { playGame, RUNTIME_ALLOWED_ERRORS, startRuntimeSession } from "../helpers/runtime-tools.js";
+import { slowLimit } from "../helpers/slow.js";
 
 // The read-only runtime tools against the fixture game: get_game_scene_tree,
 // get_game_node_properties, batch_get_properties, find_nodes_by_script,
@@ -348,7 +349,7 @@ describe("wait_for_node", () => {
     const result = await session.ok<{ found: boolean; waited_ms: number }>("wait_for_node", { path: "Ghost", timeout_ms: 300 });
     expect(result.found).toBe(false);
     expect(result.waited_ms).toBeGreaterThanOrEqual(300);
-    expect(result.waited_ms).toBeLessThan(2_000);
+    expect(result.waited_ms).toBeLessThan(300 + slowLimit(1_700));
     expect(await session.ok("wait_for_node", { path: "Ghost", timeout_ms: 0 })).toMatchObject({ found: false });
   });
 

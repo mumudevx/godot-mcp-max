@@ -237,7 +237,7 @@ describe("3D scene helpers", () => {
       expect(node(d, "Top").properties.projection).toBe(1);
       await session.ok("set_editor_camera", { position: [4, 5, 6], look_at: [0, 0, 0] });
       const copied = await session.ok<CameraResult>("setup_camera_3d", { name: "FromView", from_editor_view: true, current: true });
-      expect(vec(copied.position).map((v) => Math.round(v))).toEqual([4, 5, 6]);
+      expect(vec(copied.position).map((v) => Math.round(v) + 0)).toEqual([4, 5, 6]);
       expect(copied.other_current_cameras).toEqual(["Camera3D"]);
       await rejected(session, "setup_camera_3d", { from_editor_view: true, position: [1, 1, 1] }, "invalid_params");
       await rejected(session, "setup_camera_3d", { look_at: [0, 0, 0], rotation_degrees: [0, 0, 0] }, "invalid_params");
@@ -254,7 +254,7 @@ describe("3D scene helpers", () => {
       await session.ok("add_mesh_instance", { primitive: "box", name: "Far", position: [20, 0, -15], mesh_properties: { size: [2, 2, 2] } });
       const focused = await session.ok<FocusResult>("focus_node", { path: "Far" });
       expect(focused).toMatchObject({ path: "Far", view: "3d", selected: true });
-      expect(vec(focused.camera.pivot).map((v) => Math.round(v))).toEqual([20, 0, -15]);
+      expect(vec(focused.camera.pivot).map((v) => Math.round(v) + 0)).toEqual([20, 0, -15]);
       const near = Number(focused.camera.distance);
       const wide = await session.ok<FocusResult>("focus_node", { path: "Far", distance_factor: 3, select: false });
       expect(Number(wide.camera.distance)).toBeGreaterThan(near * 2.5);

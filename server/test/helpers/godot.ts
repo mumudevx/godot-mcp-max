@@ -93,14 +93,37 @@ export async function createTestProject(options: CreateProjectOptions = {}): Pro
   // an editor process quits ("Pure virtual function called" in the iOS export
   // platform's device poll thread), most often on a loaded machine. Again,
   // a few times.
+  // On a heavily loaded machine that abort came at the end of every one of
+  // five imports of the same project in a row: the poll thread is slow then,
+  // so it is still running when the editor quits. The abort comes after the
+  // import has finished and saved its caches, so an import that ended so and
+  // left them is used.
   for (let attempt = 1; result.code === null && attempt < IMPORT_ATTEMPTS; attempt++) {
+    if (abortedAfterImport(dir, result)) break;
     console.warn(`godot --import of ${dir} ended on signal ${result.signal ?? "unknown"}; running it again.`);
     result = await runGodot(importArgs, { timeoutMs: IMPORT_TIMEOUT_MS, projectDir: dir });
+  }
+  if (abortedAfterImport(dir, result)) {
+    console.warn(`godot --import of ${dir} aborted while quitting (Godot 4.5 iOS export poll thread), after the import; using it.`);
+    return dir;
   }
   if (result.code !== 0) {
     throw new Error(`godot --import failed with code ${result.code} (signal ${result.signal ?? "none"}):\n${result.output}`);
   }
   return dir;
+}
+
+/**
+ * True when an import ended with the abort of Godot 4.5's iOS export poll
+ * thread ("Pure virtual function called!") after it had finished: the editor
+ * writes its file system cache and UID cache at the end of the import scan,
+ * before it quits.
+ */
+function abortedAfterImport(dir: string, result: RunResult): boolean {
+  if (result.code !== null || !result.output.includes("Pure virtual function called")) return false;
+  const editorDir = path.join(dir, ".godot", "editor");
+  const hasFsCache = fs.existsSync(editorDir) && fs.readdirSync(editorDir).some((name) => /^filesystem_cache\d+$/.test(name));
+  return hasFsCache && fs.existsSync(path.join(dir, ".godot", "uid_cache.bin"));
 }
 
 export function removeTestProject(dir: string): void {

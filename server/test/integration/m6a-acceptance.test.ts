@@ -35,10 +35,12 @@ async function buildHero(session: ToolSession): Promise<void> {
     loop_mode: "linear",
     tracks: [body([[0, v2(0, 0)], [0.25, v2(8, 0)], [0.5, v2(0, 0)]]), { node: "Body/Rect", property: "color", keys: [{ time: 0, value: "white" }, { time: 0.25, value: "blue" }, { time: 0.5, value: "white" }] }],
   });
-  // The jump lasts 1.2 s, long enough that the body is still in the air
-  // when monitoring starts a few round trips after the key press on a slow
-  // machine (CI saw 0.5 s between the press and the first sample).
-  await session.ok("create_animation", { player: "AnimationPlayer", name: "jump", length: 1.2, tracks: [body([[0, v2(0, 0)], [0.6, v2(0, -30)], [1.2, v2(0, 0)]])] });
+  // The jump rises in 0.2 s and stays up until 2.8 s, so the body is still
+  // in the air when monitoring starts a few round trips after the key press
+  // on a slow machine (CI saw 0.5 s, and later 0.85 s, between the press and
+  // the first sample; with a jump that peaked at 0.6 s the samples began
+  // above -20).
+  await session.ok("create_animation", { player: "AnimationPlayer", name: "jump", length: 3, tracks: [body([[0, v2(0, 0)], [0.2, v2(0, -30)], [2.8, v2(0, -30)], [3, v2(0, 0)]])] });
   const tree = await session.ok<{ posed?: unknown[] }>("create_animation_tree", {
     player: "AnimationPlayer",
     states: [

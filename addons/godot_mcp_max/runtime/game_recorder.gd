@@ -17,12 +17,16 @@ extends RefCounted
 ## started, taken when it was delivered. A replay sends an event with
 ## Input.parse_input_event during the frame before the one it should be
 ## delivered in, so:
-## - timing "physics_tick" sends it when as many physics ticks have run as
-##   when it was recorded: the physics steps see every press and release on
-##   the same tick as in the recording, which is what makes a physics game
-##   replay the same way (events of one tick keep their frame spacing); at
-##   another speed the tick rate and Engine.time_scale change together, so
-##   each tick still covers the recorded game time;
+## - timing "physics_tick" sends it at the end of the physics tick after
+##   which it was delivered in the recording (a node that runs last in each
+##   tick, TickEnd), and delivers it at once (Input.flush_buffered_events):
+##   the next physics step sees every press and release, is_action_just_
+##   pressed included, on the same tick as in the recording, which is what
+##   makes a physics game replay the same way. Sending in the frame instead
+##   was a tick late whenever a frame ran several physics steps (a slow or
+##   loaded machine, a low max_fps). Events of one tick are sent together.
+##   At another speed the tick rate and Engine.time_scale change together,
+##   so each tick still covers the recorded game time;
 ## - timing "frame" keeps the frame numbers (exact for _process, but a frame
 ##   is not a fixed time, so physics sees the inputs on other ticks);
 ## - timing "time" keeps the milliseconds (within a frame).
@@ -53,6 +57,21 @@ const MAX_CHECKPOINTS: int = 200
 const MAX_SPEED: float = 10.0
 const MIN_SPEED: float = 0.1
 const PROGRESS_MSEC: int = 250
+
+## Emits ended at the end of every physics tick: its _physics_process runs
+## after every other node's (the highest priority number), and nothing reads
+## input between it and the next tick.
+class TickEnd extends Node:
+	signal ended
+
+	func _init() -> void:
+		name = "GodotMcpMaxTickEnd"
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		process_physics_priority = 1 << 30
+
+	func _physics_process(_delta: float) -> void:
+		ended.emit()
+
 
 var _input: GameInput = null
 var _resolve: Callable = Callable()
@@ -715,8 +734,11 @@ func _run_replay(setup: Dictionary, progress: Callable) -> Dictionary:
 	var sent_frame: Array[int] = []
 	var pending_checks: Array = []
 	var results: Array = []
-	var prev_entry: Dictionary = {}
-	var prev_sent_frame: int = -1
+	var tick_end: TickEnd = null
+	if timing == "physics_tick":
+		tick_end = TickEnd.new()
+		var bridge: Node = GameInput.root().get_node_or_null("GodotMcpMaxBridge")
+		(bridge if bridge != null else GameInput.root()).add_child(tick_end)
 	while true:
 		var rel_frame: int = Engine.get_process_frames() - start_frame
 		var rel_tick: int = Engine.get_physics_frames() - start_tick
@@ -728,9 +750,6 @@ func _run_replay(setup: Dictionary, progress: Callable) -> Dictionary:
 			match timing:
 				"physics_tick":
 					ready = rel_tick >= due[1] - base[1]
-					# Events of one tick keep the frames between them.
-					if ready and not prev_entry.is_empty() and Params.whole(prev_entry["tick"]) == due[1]:
-						ready = rel_frame - prev_sent_frame >= due[0] - Params.whole(prev_entry["frame"])
 				"frame":
 					ready = rel_frame >= due[0] - base[0] - 1
 				_:
@@ -744,10 +763,10 @@ func _run_replay(setup: Dictionary, progress: Callable) -> Dictionary:
 			if event is InputEventMouseMotion or event is InputEventMouseButton:
 				var mouse: InputEventMouse = event
 				_input.set_pointer(GameInput.root().get_final_transform().affine_inverse() * mouse.position)
-			prev_entry = entry
-			prev_sent_frame = rel_frame
 			sent_frame.append(Engine.get_process_frames())
 			sent += 1
+		if tick_end != null:
+			Input.flush_buffered_events()
 		# Checkpoints: at_event once the event has been delivered, at_ms by
 		# the replay's clock.
 		for check: Dictionary in checkpoints:
@@ -786,7 +805,12 @@ func _run_replay(setup: Dictionary, progress: Callable) -> Dictionary:
 			break
 		# A checkpoint past the end of the recording is waited for only up to
 		# its own time.
-		await main_loop.process_frame
+		if tick_end != null:
+			await tick_end.ended
+		else:
+			await main_loop.process_frame
+	if tick_end != null:
+		tick_end.queue_free()
 	# Release what the replay left pressed, then let it arrive.
 	var released: Array = _release_pressed(pressed, op)
 	if op.sent > 0:

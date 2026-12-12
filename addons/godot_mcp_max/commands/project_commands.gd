@@ -40,7 +40,14 @@ func get_project_info(_params: Dictionary) -> Variant:
 		info["main_scene"] = null
 		info["main_scene_uid"] = null
 	elif main_scene_raw.begins_with("uid://"):
-		info["main_scene"] = resolve_uid(main_scene_raw)
+		var resolved: Variant = resolve_uid(main_scene_raw)
+		if resolved == null:
+			# Right after the editor starts, the UIDs of the project's files
+			# may not be known until its first scan ends (seen on a loaded
+			# machine with Godot 4.5: main_scene null).
+			await EditorFiles.wait_for_startup()
+			resolved = resolve_uid(main_scene_raw)
+		info["main_scene"] = resolved
 		info["main_scene_uid"] = main_scene_raw
 	else:
 		info["main_scene"] = main_scene_raw

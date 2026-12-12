@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ToolSession } from "../helpers/project-tools.js";
 import { bridgeState, playGame } from "../helpers/runtime-tools.js";
 import { inGame, INPUT_ALLOWED_ERRORS, INPUT_MAIN, startInputSession } from "../helpers/input-tools.js";
+import { eventually } from "../helpers/eventually.js";
 
 // monitor_properties, watch_signals and set_game_speed against the input
 // fixture's Emitter (signals of every arity, a counter per physics frame) and
@@ -123,7 +124,9 @@ describe("monitor_properties", () => {
   });
 
   it("follows a value changed by simulated input while it samples", async () => {
-    const running = monitor({ targets: [{ path: "Player", property: "position:x" }], duration_ms: 800 });
+    // Long enough that the input call, sent 150 ms later, ends well inside it
+    // on a loaded machine too.
+    const running = monitor({ targets: [{ path: "Player", property: "position:x" }], duration_ms: 2500 });
     await sleep(150);
     await session.ok("simulate_action", { action: "move_right", duration_ms: 300 });
     const result = await running;
@@ -135,7 +138,7 @@ describe("monitor_properties", () => {
   });
 
   it("marks a node freed while it is sampled as gone", async () => {
-    const running = monitor({ targets: [{ path: "Emitter", property: "counter" }], duration_ms: 1000 });
+    const running = monitor({ targets: [{ path: "Emitter", property: "counter" }], duration_ms: 4000 });
     await sleep(300);
     await session.ok("set_game_node_property", { path: "Emitter", property: "vanish", value: true });
     const result = await running;
@@ -237,7 +240,9 @@ describe("watch_signals", () => {
     const running = watch({ targets: [{ path: "Emitter" }], duration_ms: 10000 });
     await sleep(300);
     await session.ok("set_game_node_property", { path: "Emitter", property: "emit_rounds", value: 2 });
-    await sleep(700);
+    // Both rounds are out once the label names the second (a frame apart).
+    await eventually(async () => expect(await inGame(session, 'return scene.get_node("Emitter").label')).toBe("round 1"));
+    await sleep(200);
     await session.ok("stop_scene");
     const result = await running;
     expect(result.ended_by).toBe("game_exited");

@@ -59,6 +59,22 @@ describe("log tools", () => {
 
   beforeAll(async () => {
     session = await startScriptSession();
+    // These tests count entries and sequence numbers exactly, so they start
+    // once the editor has said what it says while starting: on Linux with
+    // Godot 4.5 the "loading_editor_layout" progress lines came a few
+    // seconds after the plugin answered, in the middle of the first test.
+    // Wait until the log has been still for 2 s (60 s at most).
+    const deadline = Date.now() + 60_000;
+    let last = (await session.ok<OutputLog>("get_output_log", { limit: 1 })).next;
+    let stillSince = Date.now();
+    while (Date.now() - stillSince < 2_000 && Date.now() < deadline) {
+      await sleep(200);
+      const next = (await session.ok<OutputLog>("get_output_log", { limit: 1 })).next;
+      if (next !== last) {
+        last = next;
+        stillSince = Date.now();
+      }
+    }
   });
 
   afterEach(async () => {

@@ -217,9 +217,28 @@ describe("execute_game_script", () => {
   });
 
   it("awaits frames and timers", async () => {
-    const result = await run("var start: int = scene.ticks\nawait tree.process_frame\nawait tree.create_timer(0.1).timeout\nreturn scene.ticks > start");
-    expect(result.returned).toBe(true);
-    expect(result.duration_ms).toBeGreaterThanOrEqual(100);
+    // A SceneTreeTimer counts the frames' process time, and the first frame
+    // it counts began before it was created: it can fire up to one frame
+    // early by the wall clock (CI: 87 ms for 0.1 s). So the script reports
+    // the wall time it waited and the longest frame meanwhile.
+    const result = await run(
+      [
+        "var start: int = scene.ticks",
+        "await tree.process_frame",
+        "var longest: Array = [scene.get_process_delta_time()]",
+        "var track: Callable = func() -> void: longest[0] = maxf(longest[0], scene.get_process_delta_time())",
+        "tree.process_frame.connect(track)",
+        "var began: int = Time.get_ticks_usec()",
+        "await tree.create_timer(0.1).timeout",
+        "var waited: float = (Time.get_ticks_usec() - began) / 1000.0",
+        "tree.process_frame.disconnect(track)",
+        "return [scene.ticks > start, waited, longest[0] * 1000.0]",
+      ].join("\n"),
+    );
+    const [advanced, waitedMs, longestFrameMs] = result.returned as [boolean, number, number];
+    expect(advanced).toBe(true);
+    expect(waitedMs + longestFrameMs + 1, `waited ${waitedMs} ms, longest frame ${longestFrameMs} ms`).toBeGreaterThanOrEqual(100);
+    expect(result.duration_ms).toBeGreaterThanOrEqual(Math.floor(waitedMs));
   });
 
   it("times out with timeout, the output so far, and a note that the code may still run", async () => {

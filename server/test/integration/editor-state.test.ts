@@ -6,6 +6,7 @@ import type { ToolSession } from "../helpers/project-tools.js";
 import { LEVEL } from "../helpers/node-tools.js";
 import { godotAtLeast } from "../helpers/godot-version.js";
 import { describeSince } from "../helpers/version-gate.js";
+import { eventually } from "../helpers/eventually.js";
 
 interface Signal {
   name: string;
@@ -182,8 +183,7 @@ describe("set_auto_dismiss", () => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(await session.ok("internal.dialog_state", { id: opened.id })).toMatchObject({ visible: true });
     await session.ok("set_auto_dismiss", { enabled: true });
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(await session.ok("internal.dialog_state", { id: opened.id })).toMatchObject({ visible: false, canceled: true });
+    await eventually(async () => expect(await session.ok("internal.dialog_state", { id: opened.id })).toMatchObject({ visible: false, canceled: true }));
     await session.ok("set_auto_dismiss", { enabled: false });
   });
 

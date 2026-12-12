@@ -27,17 +27,23 @@ describe("concurrency", () => {
     const client = await RawClient.authenticated(endpoint.port, endpoint.token);
     try {
       const seconds = [0.5, 0.05, 0.35, 0.2, 0.45, 0.1, 0.3, 0.0, 0.4, 0.15];
-      const started = Date.now();
       seconds.forEach((s, i) => client.sendJson({ id: 100 + i, method: "internal.sleep", params: { seconds: s } }));
       const replies = await Promise.all(seconds.map((_, i) => client.waitFor((m) => (m as { id?: unknown }).id === 100 + i)));
-      const elapsed = Date.now() - started;
       replies.forEach((reply, i) => expect(reply).toEqual({ id: 100 + i, ok: true, result: { slept: seconds[i] } }));
-      // They overlapped: far less than the 2.5 s they would take one by one.
-      expect(elapsed).toBeLessThan(1_500);
-      // Responses arrive in order of completion, not of sending.
-      const order = client.messages.map((m) => (m as { id?: number }).id).filter((id) => id !== undefined);
-      const byLength = [...seconds.keys()].sort((a, b) => (seconds[a] as number) - (seconds[b] as number)).map((i) => 100 + i);
-      expect(order).toEqual(byLength);
+      // Responses arrive in order of completion, not of sending (which also
+      // shows that they overlapped; the wall time does not, on a loaded
+      // machine). Timers are
+      // checked once per frame, so two that end less than a frame apart may
+      // come back in either order (a loaded machine has frames of 50 ms and
+      // more); calls at least 0.2 s apart keep their order.
+      const order = client.messages.map((m) => (m as { id?: number }).id).filter((id): id is number => id !== undefined);
+      expect([...order].sort()).toEqual(seconds.map((_, i) => 100 + i));
+      for (let a = 0; a < order.length; a++) {
+        for (let b = a + 1; b < order.length; b++) {
+          const [first, later] = [seconds[(order[a] as number) - 100] as number, seconds[(order[b] as number) - 100] as number];
+          expect(first - later, `id ${order[a]} (${first} s) came before id ${order[b]} (${later} s)`).toBeLessThan(0.2);
+        }
+      }
     } finally {
       client.close();
     }
@@ -47,15 +53,19 @@ describe("concurrency", () => {
     const a = new EditorClient({ locateProject: () => editor.projectDir });
     const b = new EditorClient({ locateProject: () => editor.projectDir });
     try {
-      const started = Date.now();
+      // Each reply notes when it came. The echoes come back while both
+      // sleeps still run, whatever the speed of the machine.
+      const done: string[] = [];
+      const note = <T>(label: string, p: Promise<T>): Promise<T> => p.then((v) => (done.push(label), v));
       const [ra, rb, ia, ib] = await Promise.all([
-        a.call<{ slept: number }>("internal.sleep", { seconds: 0.4 }),
-        b.call<{ slept: number }>("internal.sleep", { seconds: 0.3 }),
-        a.call<{ value: string }>("internal.echo", { value: "from a" }),
-        b.call<{ value: string }>("internal.echo", { value: "from b" }),
+        note("sleep a", a.call<{ slept: number }>("internal.sleep", { seconds: 1.5 })),
+        note("sleep b", b.call<{ slept: number }>("internal.sleep", { seconds: 1.0 })),
+        note("echo a", a.call<{ value: string }>("internal.echo", { value: "from a" })),
+        note("echo b", b.call<{ value: string }>("internal.echo", { value: "from b" })),
       ]);
-      expect(Date.now() - started).toBeLessThan(1_500);
-      expect([ra.slept, rb.slept, ia.value, ib.value]).toEqual([0.4, 0.3, "from a", "from b"]);
+      expect([ra.slept, rb.slept, ia.value, ib.value]).toEqual([1.5, 1.0, "from a", "from b"]);
+      expect(done.slice(2)).toEqual(["sleep b", "sleep a"]);
+      expect([...done.slice(0, 2)].sort()).toEqual(["echo a", "echo b"]);
       a.close();
       // Closing one client leaves the other working.
       await expect(b.call("internal.echo", { value: 1 })).resolves.toEqual({ value: 1 });

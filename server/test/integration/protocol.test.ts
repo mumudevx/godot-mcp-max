@@ -3,6 +3,7 @@ import type { Endpoint } from "../../src/bridge/discovery.js";
 import { expectNoUnexpectedErrors, fetchLogs } from "../helpers/editor-logs.js";
 import { assertNoEditorsLeft, startEditor, type GodotEditor } from "../helpers/godot.js";
 import { RawClient } from "../helpers/raw-client.js";
+import { slowLimit } from "../helpers/slow.js";
 
 let editor: GodotEditor;
 let endpoint: Endpoint;
@@ -79,7 +80,7 @@ describe("authentication", () => {
     const client = await RawClient.open(endpoint.port);
     const closed = await client.closed;
     expect(closed.atMs).toBeGreaterThanOrEqual(2_800);
-    expect(closed.atMs).toBeLessThan(4_500);
+    expect(closed.atMs).toBeLessThan(3_000 + slowLimit(1_500));
     expect(client.messages).toMatchObject([{ type: "hello_error", code: "unauthorized" }]);
   });
 

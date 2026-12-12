@@ -6,6 +6,7 @@ import type { ServerConfig } from "../../src/config.js";
 import { compareScreenshots, getEditorScreenshot } from "../../src/tools/editor.js";
 import type { ToolContext } from "../../src/tools/manifest.js";
 import { ToolSession } from "../helpers/project-tools.js";
+import { slowLimit } from "../helpers/slow.js";
 
 let session: ToolSession;
 let client: EditorClient;
@@ -184,7 +185,7 @@ describe("compare_screenshots", () => {
     const result = await compare({ a, b });
     const elapsed = performance.now() - started;
     expect(result.bounding_box).toEqual({ x: 100, y: 100, width: 400, height: 300 });
-    expect(elapsed, `took ${Math.round(elapsed)} ms`).toBeLessThan(2_000);
+    expect(elapsed, `took ${Math.round(elapsed)} ms`).toBeLessThan(slowLimit(2_000));
     console.info(`compare_screenshots 1920x1080: ${Math.round(elapsed)} ms`);
   });
 

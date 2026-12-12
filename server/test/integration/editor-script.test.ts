@@ -118,9 +118,27 @@ describe("execute_editor_script", () => {
   });
 
   it("awaits frames and timers", async () => {
-    const result = await run("await tree.process_frame\nawait tree.create_timer(0.1).timeout\nreturn \"done\"");
-    expect(result.returned).toBe("done");
-    expect(result.duration_ms).toBeGreaterThanOrEqual(90);
+    // A SceneTreeTimer counts the frames' process time, and the first frame
+    // it counts began before it was created, so by the wall clock it can end
+    // up to one frame early. The code reports the wall time it waited and
+    // the longest frame meanwhile.
+    const result = await run(
+      [
+        "await tree.process_frame",
+        "var longest: Array = [tree.root.get_process_delta_time()]",
+        "var track: Callable = func() -> void: longest[0] = maxf(longest[0], tree.root.get_process_delta_time())",
+        "tree.process_frame.connect(track)",
+        "var began: int = Time.get_ticks_usec()",
+        "await tree.create_timer(0.1).timeout",
+        "var waited: float = (Time.get_ticks_usec() - began) / 1000.0",
+        "tree.process_frame.disconnect(track)",
+        'return ["done", waited, longest[0] * 1000.0]',
+      ].join("\n"),
+    );
+    const [done, waitedMs, longestFrameMs] = result.returned as [string, number, number];
+    expect(done).toBe("done");
+    expect(waitedMs + longestFrameMs + 1, `waited ${waitedMs} ms, longest frame ${longestFrameMs} ms`).toBeGreaterThanOrEqual(100);
+    expect(result.duration_ms).toBeGreaterThanOrEqual(Math.floor(waitedMs));
   });
 
   it("times out with timeout, the output so far, and a note that the code may still run", async () => {

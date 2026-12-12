@@ -14,6 +14,7 @@ import {
   probeState,
   startInputSession,
 } from "../helpers/input-tools.js";
+import { eventually } from "../helpers/eventually.js";
 
 // simulate_sequence, and that no simulated input stays pressed: after a
 // call the client gave up on, a stop_scene during a hold, a script error
@@ -212,8 +213,7 @@ describe("simulate_sequence", () => {
     expect(result.steps.map((s) => s.kind)).toEqual(["key"]);
     // Continued, the sequence finishes in the game and releases W.
     await session.ok("internal.debugger_continue");
-    await sleep(1800);
-    expectReleased(await probeState(session));
+    await eventually(async () => expectReleased(await probeState(session)));
   });
 });
 
@@ -223,8 +223,7 @@ describe("no stuck inputs", () => {
   it("a call the client gave up on still releases when its hold ends", async () => {
     await expect(session.client.request("gave-up", "simulate_key", { key: "W", duration_ms: 1500 }, 300)).rejects.toThrow();
     expect((await probeState(session)).key_w).toBe(true);
-    await sleep(1600);
-    expectReleased(await probeState(session));
+    await eventually(async () => expectReleased(await probeState(session)));
   });
 
   it("stop_scene during a hold ends the call with game_exited and leaves nothing behind", async () => {
@@ -248,11 +247,12 @@ describe("no stuck inputs", () => {
     const answer = (await tap) as { ok: boolean; error?: { code: string } };
     expect(answer.error?.code).toBe("game_paused");
     await session.ok("internal.debugger_continue");
-    await sleep(1000);
-    const state = await probeState(session);
-    // The timed tap ended in the game; the key held on purpose is still held until released.
-    expect(state.jump).toBe(false);
-    expect(state.key_w).toBe(true);
+    // The timed tap ends in the game; the key held on purpose is still held until released.
+    await eventually(async () => {
+      const state = await probeState(session);
+      expect(state.jump).toBe(false);
+      expect(state.key_w).toBe(true);
+    });
     await session.ok("simulate_key", { release_all: true });
     expectReleased(await probeState(session));
   });
@@ -267,9 +267,11 @@ describe("no stuck inputs", () => {
     expect((await probeState(session)).key_w).toBe(true);
     session.client.close();
     await session.client.closed;
+    // No client is connected now, so nothing can ask whether the editor saw
+    // the disconnect; give it a moment before connecting again.
     await sleep(500);
     session.client = await RawClient.authenticated(endpoint.port, endpoint.token);
-    expectReleased(await probeState(session));
+    await eventually(async () => expectReleased(await probeState(session)));
   });
 
   it("the plugin's release (when it is disabled) releases every game's held inputs", async () => {
@@ -277,7 +279,6 @@ describe("no stuck inputs", () => {
     await session.ok("simulate_mouse_click", { position: [640, 640], action: "press" });
     expect(await probeState(session)).toMatchObject({ jump: true, mouse_left: true });
     expect(await session.ok("internal.release_inputs_everywhere")).toEqual({ sent: 1 });
-    await sleep(300);
-    expectReleased(await probeState(session));
+    await eventually(async () => expectReleased(await probeState(session)));
   });
 });

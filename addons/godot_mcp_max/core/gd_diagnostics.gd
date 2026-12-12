@@ -31,9 +31,14 @@ extends RefCounted
 ##    .godot/mcp_max/); another project's server reports it missing.
 ##
 ## 2. A throwaway GDScript compiled with reload(), when no language server of
-##    this editor answers. Its path is set with set_path_cache() (without
-##    taking over the cached script of that path) so relative preloads and a
-##    class_name resolve as for the real file. It reports errors only, with
+##    this editor answers. Its path is a stand-in next to the real file
+##    (SCRATCH_NAME in the same folder; never written), so relative preloads
+##    resolve as for the real file. Not the real path: compiling a script
+##    whose path has no script in GDScript's cache puts it in that cache, and
+##    ResourceLoader.load of the real file then returned the throwaway text
+##    (so a script tab opened later showed it instead of the file). The
+##    class_name of the file's own global class is left out of the text,
+##    since the stand-in would hide that class. It reports errors only, with
 ##    line numbers but no columns; analyzer warnings are not available this
 ##    way. The engine prints the errors to the Output panel; the plugin keeps
 ##    them out of its own log buffer with a capture. Static initialisers of a
@@ -46,6 +51,8 @@ const LaunchArgs := preload("res://addons/godot_mcp_max/core/launch_args.gd")
 
 const BACKEND_LSP: String = "language_server"
 const BACKEND_COMPILE: String = "compile"
+## File name of the stand-in path of a compile diagnosis (see above).
+const SCRATCH_NAME: String = ".godot_mcp_max_check.gd"
 const DEFAULT_PORT: int = 6005
 const CONNECT_TIMEOUT_MS: int = 5000
 const REPLY_TIMEOUT_MS: int = 10000
@@ -395,7 +402,7 @@ func _find_header_end() -> int:
 func _compile_diagnose(path: String, text: String) -> Dictionary:
 	var script: GDScript = GDScript.new()
 	script.source_code = _without_own_class_name(path, text)
-	script.set_path_cache(path)
+	script.set_path_cache(path.get_base_dir().path_join(SCRATCH_NAME))
 	if _log_buffer != null:
 		_log_buffer.begin_capture()
 	var err: Error = script.reload()
@@ -420,18 +427,12 @@ func _compile_diagnose(path: String, text: String) -> Dictionary:
 	}
 
 
-## Before Godot 4.6, set_path_cache() does not give a GDScript its script
-## path, so the analyzer takes the class_name of the file's own global class
-## as hiding that class. On those versions the class_name of a text whose
-## path is that class's file is left out (the lines stay; this backend reports
-## no columns); names of the class then resolve to the global class, the same
-## file.
+## The analyzer takes the class_name of the file's own global class as
+## hiding that class, since the throwaway script's path is not the file's.
+## So the class_name of a text whose path is that class's file is left out
+## (the lines stay; this backend reports no columns); names of the class then
+## resolve to the global class, the same file.
 static func _without_own_class_name(path: String, text: String) -> String:
-	var info: Dictionary = Engine.get_version_info()
-	var major: int = info["major"]
-	var minor: int = info["minor"]
-	if major > 4 or (major == 4 and minor >= 6):
-		return text
 	var own: Array[String] = []
 	for entry: Dictionary in ProjectSettings.get_global_class_list():
 		if str(entry.get("path", "")) == path:
