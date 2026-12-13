@@ -157,7 +157,11 @@ describe("animation at runtime", () => {
     expect(await state()).toBe("Jump");
     const probe = await session.ok<{ returned: string[] }>("execute_game_script", { code: 'return scene.get_node("Probe").visited' });
     // Godot 4.5 reports an empty current state before the machine starts.
-    expect(probe.returned.filter((s) => s !== "Start" && s !== "")).toEqual(["Idle", "Walk", "Idle", "Jump"]);
+    const visited = probe.returned.filter((s) => s !== "Start" && s !== "");
+    expect(visited.slice(0, 4)).toEqual(["Idle", "Walk", "Idle", "Jump"]);
+    // Jump lasts 0.6 s and returns to Idle at its end: on a slow machine it can
+    // already be back in Idle by the time the probe is read.
+    expect(visited.slice(4)).toEqual(visited.length > 4 ? ["Idle"] : []);
     await session.ok("execute_game_script", { code: "await tree.create_timer(0.8).timeout" });
     expect(await state()).toBe("Idle");
     const start = await session.ok<GameTreeState>("set_tree_parameter", { path: "Tree", game: true, parameters: {}, start: { to: "Walk" } });
