@@ -13,11 +13,11 @@ The `headless` and `export` tools need no editor: the server starts a headless G
 ## Quick start
 
 ```sh
-npx -y godot-mcp-max install /path/to/your/game    # copies and enables the addon, prints the client configuration
-npx -y godot-mcp-max doctor --project /path/to/your/game
+npx -y https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz install /path/to/your/game    # copies and enables the addon, prints the client configuration
+npx -y https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz doctor --project /path/to/your/game
 ```
 
-(Before the npm package is published, use a clone instead: `cd server && npm ci && npm run build`, then `node server/dist/index.js install /path/to/your/game`.)
+The package is the tarball attached to each [GitHub release](https://github.com/mumudevx/godot-mcp-max/releases); `npx` downloads and runs it, so nothing is installed globally. To move to a newer release, change the version in the address (twice). From a clone instead: `cd server && npm ci && npm run build`, then `node server/dist/index.js install /path/to/your/game`.
 
 Put the printed configuration into your MCP client, for example:
 
@@ -26,7 +26,7 @@ Put the printed configuration into your MCP client, for example:
   "mcpServers": {
     "godot": {
       "command": "npx",
-      "args": ["-y", "godot-mcp-max", "--project", "/path/to/your/game", "--profile", "2d"]
+      "args": ["-y", "https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz", "--project", "/path/to/your/game", "--profile", "2d"]
     }
   }
 }
@@ -42,9 +42,9 @@ If you work with an AI coding agent that can run shell commands and edit its own
 Set up the godot-mcp-max MCP server for my Godot project at /path/to/your/game.
 
 1. Check the requirements: Node.js 22 or newer (`node --version`) and Godot 4.5 or newer (`godot --version`). If one is missing or too old, stop and tell me.
-2. Run `npx -y godot-mcp-max install /path/to/your/game`. It copies the addon into the project, enables the plugin and the game bridge autoload in project.godot, and prints an MCP client configuration. Do not edit project.godot by hand.
+2. Run `npx -y https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz install /path/to/your/game`. It copies the addon into the project, enables the plugin and the game bridge autoload in project.godot, and prints an MCP client configuration. Do not edit project.godot by hand.
 3. Add the printed configuration to this client's MCP server settings under the name "godot". Keep the default profile unless I ask for another one.
-4. Run `npx -y godot-mcp-max doctor --project /path/to/your/game` and show me every line that is not "ok".
+4. Run `npx -y https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz doctor --project /path/to/your/game` and show me every line that is not "ok".
 5. Tell me to open the project in the Godot editor and to restart or reload this client so the new server is loaded. Do not start the editor yourself.
 6. After I confirm, call `wait_for_editor`, then `get_project_info`, and tell me the Godot version and the project name you see.
 ```
@@ -469,7 +469,7 @@ or disable the plugin before exporting. Excluding the whole folder while the aut
 
 ### 2. The MCP server
 
-From npm: `npx -y godot-mcp-max` (once published). From a clone:
+From a release: `npx -y https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz`. From a clone:
 
 ```sh
 cd server

@@ -219,7 +219,9 @@ describe("install", () => {
     expect(() => parseArgs(["install"], {}, "/work")).toThrow(ConfigError);
     expect(() => parseArgs(["install", "a", "b"], {}, "/work")).toThrow(ConfigError);
     expect(() => parseArgs(["doctor", "--frobnicate"], {}, "/work")).toThrow(ConfigError);
-    expect(clientConfiguration("/p", "/x/_npx/1/node_modules/godot-mcp-max/dist/index.js").join("\n")).toContain('"command": "npx"');
+    const fromNpx = clientConfiguration("/p", "/x/_npx/1/node_modules/godot-mcp-max/dist/index.js").join("\n");
+    expect(fromNpx).toContain('"command": "npx"');
+    expect(fromNpx).toContain(`https://github.com/mumudevx/godot-mcp-max/releases/download/v${SERVER_VERSION}/godot-mcp-max-${SERVER_VERSION}.tgz`);
     const printed = clientConfiguration("/p", "/x/dist/index.js").join("\n");
     expect(printed).toContain("Sessions start with the minimal profile (the core, scene, script and editor toolsets)");
     expect(printed).toContain("find_tools");

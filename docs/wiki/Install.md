@@ -34,10 +34,10 @@ Differences that need no action, because the addon handles them:
 
 ## Getting the server
 
-From npm (once published):
+From a release (the tarball attached to each [GitHub release](https://github.com/mumudevx/godot-mcp-max/releases); change the version in the address, twice, for another release):
 
 ```sh
-npx -y godot-mcp-max --version
+npx -y https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz --version
 ```
 
 From a clone of the repository:
@@ -49,7 +49,7 @@ npm run build        # compiles to dist/ and copies the addon into server/addons
 node dist/index.js --version
 ```
 
-In the commands below, `godot-mcp-max` stands for either `npx -y godot-mcp-max` or `node <clone>/server/dist/index.js`.
+In the commands below, `godot-mcp-max` stands for either `npx -y https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz` or `node <clone>/server/dist/index.js`.
 
 ## install
 
@@ -127,7 +127,7 @@ The addon 0.1.0 is already in /home/me/games/my-game/addons/godot_mcp_max; left 
 The plugin is already enabled in project.godot.
 ```
 
-When the server runs from `npx`, the configuration it prints uses `npx -y godot-mcp-max` as the command instead of `node <path>`.
+When the server runs from `npx`, the configuration it prints uses `npx -y <the release tarball's address for the running version>` as the command instead of `node <path>`.
 
 Exit code 0 when installed (or already installed), 1 with `install refused: <reason>` on stderr otherwise.
 
@@ -201,7 +201,7 @@ Without `--profile` a session starts on `minimal` (70 tools in `core`, `scene`, 
   "mcpServers": {
     "godot": {
       "command": "npx",
-      "args": ["-y", "godot-mcp-max", "--project", "/home/me/games/my-game", "--profile", "2d"]
+      "args": ["-y", "https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz", "--project", "/home/me/games/my-game", "--profile", "2d"]
     }
   }
 }
@@ -214,7 +214,7 @@ The same through environment variables, for clients that set them per server:
   "mcpServers": {
     "godot": {
       "command": "npx",
-      "args": ["-y", "godot-mcp-max"],
+      "args": ["-y", "https://github.com/mumudevx/godot-mcp-max/releases/download/v0.1.0/godot-mcp-max-0.1.0.tgz"],
       "env": { "GODOT_PROJECT": "/home/me/games/my-game", "GODOT_MCP_MAX_PROFILE": "2d" }
     }
   }

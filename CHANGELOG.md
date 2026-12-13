@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-13)
 
 The first release: an editor addon and an MCP server with 210 tools in 22 toolsets. Godot 4.5 or newer, Node.js 22 or newer.
 

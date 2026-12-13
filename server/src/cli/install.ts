@@ -125,6 +125,14 @@ function copyAddon(from: string, to: string): void {
 }
 
 /** The command that starts this server, for the client configuration. */
+/**
+ * Where a release's package is downloaded from: the tarball attached to the
+ * GitHub release of that version. `npx -y <this URL>` runs the server.
+ */
+export function releasePackageUrl(version: string = SERVER_VERSION): string {
+  return `https://github.com/mumudevx/${SERVER_NAME}/releases/download/v${version}/${SERVER_NAME}-${version}.tgz`;
+}
+
 export function serverCommand(entry: string = process.argv[1] ?? path.join(PACKAGE_ROOT, "dist", "index.js")): {
   command: string;
   args: string[];
@@ -135,7 +143,7 @@ export function serverCommand(entry: string = process.argv[1] ?? path.join(PACKA
   } catch {
     // Keep it as given.
   }
-  if (script.split(path.sep).includes("_npx")) return { command: "npx", args: ["-y", SERVER_NAME] };
+  if (script.split(path.sep).includes("_npx")) return { command: "npx", args: ["-y", releasePackageUrl()] };
   return { command: "node", args: [script] };
 }
 

@@ -1,11 +1,11 @@
 # Releasing
 
-The steps a maintainer runs to publish a release. None of them has been run yet: nothing is published, there is no tag, no npm package and no Asset Library entry.
+The steps a maintainer runs to publish a release. Releases are GitHub releases with the package tarball attached; the package is not on npm and there is no Asset Library entry yet.
 
 ## Open items before the first release
 
 1. ~~Choose a licence.~~ Done: MIT. `LICENSE` is at the repository root and in the addon folder, `server/package.json` names it, and `npm run build` copies `LICENSE` and `README.md` into `server/` so the npm package carries both.
-2. Decide the npm package name and owner (`godot-mcp-max`, unscoped, as `server/package.json` has it now; check that it is free with `npm view godot-mcp-max`).
+2. npm: not used so far. If the package is published there later (`godot-mcp-max` is unscoped in `server/package.json`), `npx -y godot-mcp-max` becomes the short form of the install command.
 3. ~~Set up CI.~~ Done: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs the typecheck, build and the unit, integration and e2e suites, headless, on Linux and macOS with Godot 4.5, 4.6 and 4.7.2, on every push to `main`, on pull requests and by hand.
 
 ## Where the version lives
@@ -69,13 +69,14 @@ All commands run in `server/` unless noted.
    git push origin main v0.2.0
    ```
 
-7. **Publish to npm** (needs an npm account with publish rights and two-factor authentication):
+7. **Publish the GitHub release** with the package tarball attached (releases are distributed from GitHub; the package is not on npm):
 
    ```sh
-   npm publish --access public
+   cd server && npm run build && npm pack
+   gh release create v0.2.0 godot-mcp-max-0.2.0.tgz --title "godot-mcp-max 0.2.0" --notes-file <notes from CHANGELOG.md>
    ```
 
-   Then check from a clean folder: `npx -y godot-mcp-max@0.2.0 --version`.
+   Then check from a clean folder: `npx -y https://github.com/mumudevx/godot-mcp-max/releases/download/v0.2.0/godot-mcp-max-0.2.0.tgz --version`. The release address with the version appears in `README.md` and `docs/wiki/Install.md`: update it there in the release commit (step 6). `install` prints the address of the running version by itself.
 
 8. **Godot Asset Library.** Submit the addon at https://godotengine.org/asset-library/asset/submit (an account on the Asset Library is needed). The fields:
 
@@ -91,7 +92,7 @@ All commands run in `server/` unless noted.
    | Download commit | the full commit hash of the release tag |
    | Icon URL | a 128 x 128 or larger PNG in the repository (none exists yet: add one) |
    | License | MIT |
-   | Description | what it is in three lines (from the README), that the MCP server is installed with `npx godot-mcp-max install <project>` or from npm, and the requirements |
+   | Description | what it is in three lines (from the README), that the MCP server is installed with `npx -y <release tarball address> install <project>`, and the requirements |
 
    The Asset Library downloads the repository archive at that commit and installs everything under `addons/`, which here is only `addons/godot_mcp_max`. The test fixtures live in `test/fixtures/` and are not installed. A `.gitattributes` with `export-ignore` for `server/`, `test/` and `docs/` keeps the download small; add it before the first submission. Updates are submitted as a new version of the same asset with the new commit hash.
 
